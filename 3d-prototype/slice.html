@@ -1,0 +1,629 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<title>RIFTBORNE — 3D</title>
+<style>
+  :root{
+    --ink:#eaf1fb; --muted:#9fb0c8; --line:rgba(140,165,205,.22);
+    --gold:#e0bb52; --blue:#4a90e2;
+    --panel:linear-gradient(180deg,rgba(22,30,46,.82),rgba(13,19,32,.9));
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;overflow:hidden;background:#0a0e16;color:var(--ink);
+    font-family:"Inter",system-ui,Segoe UI,Roboto,sans-serif;user-select:none;-webkit-user-select:none;}
+  #app{position:fixed;inset:0}
+  canvas{display:block}
+  /* drag-select rectangle */
+  #selbox{position:fixed;border:1.5px solid rgba(120,200,255,.9);background:rgba(120,200,255,.14);
+    border-radius:2px;pointer-events:none;display:none;z-index:5}
+
+  /* ---- HUD ---- */
+  #top{position:fixed;top:0;left:0;right:0;height:46px;z-index:6;display:flex;align-items:center;gap:22px;
+    padding:0 18px;background:linear-gradient(180deg,rgba(11,16,26,.92),rgba(11,16,26,.35));
+    border-bottom:1px solid var(--line);backdrop-filter:blur(8px)}
+  #top .logo{font-weight:800;letter-spacing:3px;font-size:15px}
+  #top .logo b{color:var(--gold)}
+  .res{display:flex;align-items:center;gap:7px;font-size:13px;font-weight:600}
+  .res .dot{width:11px;height:11px;border-radius:3px;box-shadow:0 0 8px currentColor}
+  .res.gold{color:#f6c453} .res.wood{color:#86c98e} .res.food{color:#9ec7ff}
+  #obj{margin-left:auto;font-size:12px;color:var(--muted)}
+  #obj b{color:var(--ink)}
+
+  #mini{position:fixed;top:60px;right:14px;width:188px;z-index:6;padding:8px;border-radius:14px;
+    background:var(--panel);border:1px solid var(--line);box-shadow:0 12px 40px rgba(0,0,0,.5)}
+  #mini .cap{font-size:9.5px;letter-spacing:2px;color:var(--muted);text-transform:uppercase;margin:0 0 5px 3px}
+  #minicv{display:block;width:100%;border-radius:8px;border:1px solid var(--line);background:#0c1610}
+
+  #bar{position:fixed;left:50%;bottom:0;transform:translateX(-50%);z-index:6;min-width:560px;max-width:80vw;
+    display:flex;gap:14px;padding:12px 16px 14px;border-radius:16px 16px 0 0;
+    background:var(--panel);border:1px solid var(--line);border-bottom:none;
+    box-shadow:0 -10px 40px rgba(0,0,0,.55);transition:transform .28s cubic-bezier(.4,0,.2,1)}
+  #bar.collapsed{transform:translateX(-50%) translateY(100%)}
+  #bartab{position:absolute;top:-22px;left:50%;transform:translateX(-50%);width:56px;height:22px;
+    display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:13px;color:var(--ink);
+    background:var(--panel);border:1px solid var(--line);border-bottom:none;border-radius:9px 9px 0 0}
+  #bartab:hover{color:#fff}
+  #portrait{width:84px;height:84px;border-radius:13px;flex:none;border:1px solid var(--line);
+    background:radial-gradient(circle at 50% 35%,#243049,#0c1320);display:flex;align-items:center;justify-content:center;
+    font-size:34px}
+  #cardtext{display:flex;flex-direction:column;min-width:170px;justify-content:center}
+  #cname{font-weight:800;font-size:16px}
+  #cdesc{color:var(--muted);font-size:12px;margin-top:2px;max-width:230px}
+  #cmds{display:flex;flex-wrap:wrap;gap:8px;align-content:center;max-width:300px}
+  .cmd{width:62px;height:36px;border-radius:9px;border:1px solid var(--line);cursor:pointer;
+    background:linear-gradient(180deg,#1d273b,#141d2e);color:var(--ink);font-size:12px;font-weight:600;
+    display:flex;align-items:center;justify-content:center;gap:5px;transition:.12s}
+  .cmd:hover{border-color:var(--gold);color:#fff;transform:translateY(-1px)}
+
+  #hint{position:fixed;left:14px;bottom:14px;z-index:6;font-size:11.5px;color:var(--muted);
+    background:rgba(11,16,26,.6);border:1px solid var(--line);border-radius:10px;padding:8px 11px;backdrop-filter:blur(6px);max-width:320px;line-height:1.7}
+  #hint b{color:var(--ink)}
+  kbd{display:inline-block;min-width:15px;text-align:center;padding:1px 5px;border-radius:5px;border:1px solid var(--line);
+    background:#0e1626;font-size:10.5px;font-weight:700}
+  #loading{position:fixed;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:10px;
+    background:#0a0e16;color:var(--muted);font-size:14px}
+  #loading .l{font-weight:800;letter-spacing:4px;color:var(--ink);font-size:22px}
+  #loading .l b{color:var(--gold)}
+</style>
+<script type="importmap">
+{ "imports": { "three": "./lib/three.module.js" } }
+</script>
+</head>
+<body>
+<div id="app"></div>
+<div id="selbox"></div>
+
+<div id="top">
+  <div class="logo">RIFT<b>BORNE</b></div>
+  <div class="res gold"><span class="dot" style="background:#f6c453"></span><span id="r-gold">500</span></div>
+  <div class="res wood"><span class="dot" style="background:#86c98e"></span><span id="r-wood">300</span></div>
+  <div class="res food"><span class="dot" style="background:#9ec7ff"></span><span id="r-food">5 / 20</span></div>
+  <div id="obj">Objective: <b>raze the Hollow Court keep</b></div>
+</div>
+
+<div id="mini"><div class="cap">Aethel shard</div><canvas id="minicv" width="188" height="120"></canvas></div>
+
+<div id="bar">
+  <div id="bartab" title="Hide panel">▾</div>
+  <div id="portrait">⚔</div>
+  <div id="cardtext"><div id="cname">Selection</div><div id="cdesc">Left-drag to box-select · right-click to move</div></div>
+  <div id="cmds"></div>
+</div>
+
+<div id="hint">
+  <b>3D prototype</b> · <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> / edges pan · <kbd>Q</kbd><kbd>E</kbd> rotate · wheel zoom<br>
+  <b>Left-click / drag</b> select · <b>right-click</b> move · units cast real shadows
+</div>
+
+<div id="loading"><div class="l">RIFT<b>BORNE</b></div><div>loading 3D engine…</div></div>
+
+<script type="module">
+import * as THREE from 'three';
+
+const $ = id => document.getElementById(id);
+
+// ============================================================== RENDERER / SCENE
+const app = $('app');
+const renderer = new THREE.WebGLRenderer({ antialias:true, powerPreference:'high-performance' });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
+app.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color('#bcd0e8');
+scene.fog = new THREE.Fog('#bcd0e8', 140, 320);
+
+const camera = new THREE.PerspectiveCamera(48, innerWidth/innerHeight, 0.5, 1000);
+
+// ============================================================== LIGHTING
+const hemi = new THREE.HemisphereLight('#cfe2ff', '#3a4a32', 0.85);
+scene.add(hemi);
+
+const sun = new THREE.DirectionalLight('#fff1d6', 2.0);
+sun.position.set(60, 90, 40);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.camera.near = 10; sun.shadow.camera.far = 320;
+const SH = 130;
+sun.shadow.camera.left = -SH; sun.shadow.camera.right = SH;
+sun.shadow.camera.top = SH; sun.shadow.camera.bottom = -SH;
+sun.shadow.bias = -0.0004;
+sun.shadow.normalBias = 0.6;
+scene.add(sun);
+scene.add(sun.target);
+
+// ============================================================== TERRAIN
+// gentle rolling hills from cheap layered sine "noise"
+function noise(a, b){
+  return Math.sin(a*0.05)*1.7 + Math.cos(b*0.045)*1.35 + Math.sin((a+b)*0.024)*0.9 + Math.sin(a*0.12+b*0.09)*0.35;
+}
+// world height at (x,z). Geometry is rotated -90° about X, so vertex (x,y)->world (x, h, -y).
+const worldHeight = (x, z) => noise(x, -z);
+
+const MAP = 260;
+const segs = 200;
+const terrainGeo = new THREE.PlaneGeometry(MAP, MAP, segs, segs);
+{
+  const pos = terrainGeo.attributes.position;
+  const colors = [];
+  const cLow = new THREE.Color('#4a7233'), cHi = new THREE.Color('#6f9a48'), cRock = new THREE.Color('#8f9281');
+  for (let i=0;i<pos.count;i++){
+    const x = pos.getX(i), y = pos.getY(i);
+    const h = noise(x, y);
+    pos.setZ(i, h);
+    // colour by height + a little dirt on steep bits
+    const t = THREE.MathUtils.clamp((h+3)/6, 0, 1);
+    const c = cLow.clone().lerp(cHi, t);
+    if (h > 2.4) c.lerp(cRock, (h-2.4)*0.5);
+    colors.push(c.r, c.g, c.b);
+  }
+  terrainGeo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  terrainGeo.rotateX(-Math.PI/2);
+  terrainGeo.computeVertexNormals();
+}
+const terrain = new THREE.Mesh(
+  terrainGeo,
+  new THREE.MeshStandardMaterial({ vertexColors:true, roughness:0.97, metalness:0.0, flatShading:false })
+);
+terrain.receiveShadow = true;
+scene.add(terrain);
+
+// faint water plane in a couple of low spots — just a translucent disc
+function pond(x, z, r){
+  const m = new THREE.Mesh(
+    new THREE.CircleGeometry(r, 40),
+    new THREE.MeshStandardMaterial({ color:'#2f5d86', roughness:0.25, metalness:0.4, transparent:true, opacity:0.92 })
+  );
+  m.rotation.x = -Math.PI/2;
+  m.position.set(x, worldHeight(x,z)-0.5, z);
+  m.receiveShadow = true;
+  scene.add(m);
+}
+pond(70, -60, 16); pond(-80, 60, 13);
+
+// ============================================================== DECORATION (trees, rocks)
+const trunkMat = new THREE.MeshStandardMaterial({ color:'#5a3f28', roughness:1 });
+const leafMat  = new THREE.MeshStandardMaterial({ color:'#3f7a3e', roughness:1 });
+const leafMat2 = new THREE.MeshStandardMaterial({ color:'#356b39', roughness:1 });
+const rockMat  = new THREE.MeshStandardMaterial({ color:'#7e8694', roughness:1 });
+const treeTrunkGeo = new THREE.CylinderGeometry(0.28, 0.4, 2.2, 6);
+const treeLeafGeo  = new THREE.ConeGeometry(2.1, 4.2, 7);
+const treeLeafGeo2 = new THREE.ConeGeometry(1.5, 3.0, 7);
+const rockGeo = new THREE.DodecahedronGeometry(1, 0);
+
+function tree(x, z, s=1){
+  const g = new THREE.Group();
+  const t = new THREE.Mesh(treeTrunkGeo, trunkMat); t.position.y = 1.1; t.castShadow = true;
+  const l = new THREE.Mesh(treeLeafGeo, leafMat); l.position.y = 3.4; l.castShadow = true;
+  const l2 = new THREE.Mesh(treeLeafGeo2, leafMat2); l2.position.y = 5.0; l2.castShadow = true;
+  g.add(t, l, l2);
+  g.scale.setScalar(s);
+  g.position.set(x, worldHeight(x,z), z);
+  g.rotation.y = Math.sin(x*z)*3;
+  scene.add(g);
+}
+function rock(x, z, s=1){
+  const m = new THREE.Mesh(rockGeo, rockMat);
+  m.scale.set(s*(0.8+0.5*Math.abs(Math.sin(x))), s*(0.6+0.4*Math.abs(Math.cos(z))), s);
+  m.position.set(x, worldHeight(x,z)+0.3*s, z);
+  m.rotation.set(Math.sin(x), Math.cos(z), Math.sin(z));
+  m.castShadow = true; m.receiveShadow = true;
+  scene.add(m);
+}
+// scatter deterministic dressing, skipping the base build zone
+let seed = 1337;
+const rand = () => (seed = (seed*1664525 + 1013904223) % 4294967296) / 4294967296;
+for (let i=0;i<120;i++){
+  const x = (rand()-0.5)*MAP*0.92, z = (rand()-0.5)*MAP*0.92;
+  if (Math.hypot(x-(-70), z-70) < 30) continue;     // player base
+  if (Math.hypot(x-70, z-(-70)) < 26) continue;      // enemy base
+  if (Math.hypot(x-70, z-(-60)) < 18) continue;      // pond
+  if (rand() < 0.7) tree(x, z, 0.7+rand()*0.8); else rock(x, z, 0.6+rand()*0.9);
+}
+
+// ============================================================== MATERIALS (kingdom)
+const MAT = {
+  stone:   new THREE.MeshStandardMaterial({ color:'#9098a6', roughness:0.92 }),
+  stoneDk: new THREE.MeshStandardMaterial({ color:'#6c7382', roughness:0.95 }),
+  roofP:   new THREE.MeshStandardMaterial({ color:'#2f63c0', roughness:0.55 }),
+  roofE:   new THREE.MeshStandardMaterial({ color:'#c0472a', roughness:0.55 }),
+  gold:    new THREE.MeshStandardMaterial({ color:'#d8b44a', roughness:0.35, metalness:0.6 }),
+  wood:    new THREE.MeshStandardMaterial({ color:'#5a3f22', roughness:1 }),
+  win:     new THREE.MeshStandardMaterial({ color:'#ffd98a', emissive:'#ffb347', emissiveIntensity:0.9, roughness:0.4 }),
+  skin:    new THREE.MeshStandardMaterial({ color:'#e8c39c', roughness:0.85 }),
+  steel:   new THREE.MeshStandardMaterial({ color:'#aab4c4', roughness:0.5, metalness:0.5 }),
+  pBlue:   new THREE.MeshStandardMaterial({ color:'#4a90e2', roughness:0.6 }),
+  eRed:    new THREE.MeshStandardMaterial({ color:'#e0623a', roughness:0.6 }),
+  crystal: new THREE.MeshStandardMaterial({ color:'#8fe0ff', emissive:'#3aa6d8', emissiveIntensity:0.8, roughness:0.2, metalness:0.3 }),
+};
+const roofMat = owner => owner===0 ? MAT.roofP : MAT.roofE;
+function setShadow(o){ o.traverse(c=>{ if(c.isMesh){ c.castShadow=true; c.receiveShadow=true; } }); }
+
+// reusable small geos
+const boxWin = new THREE.BoxGeometry(0.7,1.1,0.25);
+function addWindows(group, w, y, z, n){
+  for(let i=0;i<n;i++){
+    const m = new THREE.Mesh(boxWin, MAT.win);
+    m.position.set(-w/2 + (i+0.5)*(w/n), y, z);
+    group.add(m);
+  }
+}
+function banner(group, x, y, owner){
+  const b = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 2.0), new THREE.MeshStandardMaterial({ color: owner===0?'#2f63c0':'#c0472a', roughness:0.8, side:THREE.DoubleSide }));
+  b.position.set(x, y, 0); group.add(b);
+  const p = new THREE.Mesh(new THREE.CylinderGeometry(0.06,0.06,2.4,5), MAT.gold);
+  p.position.set(x-0.6, y, 0); group.add(p);
+}
+
+// ============================================================== BUILDINGS
+function makeTower(owner){
+  const g = new THREE.Group();
+  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(2.0, 2.4, 8, 14), MAT.stone);
+  shaft.position.y = 4; g.add(shaft);
+  // crenellation ring
+  const cren = new THREE.Mesh(new THREE.CylinderGeometry(2.3, 2.3, 1.0, 14, 1, true), MAT.stoneDk);
+  cren.position.y = 8.2; g.add(cren);
+  // gold band
+  const band = new THREE.Mesh(new THREE.TorusGeometry(2.15, 0.13, 6, 18), MAT.gold);
+  band.rotation.x = Math.PI/2; band.position.y = 8.0; g.add(band);
+  // blue cone roof + finial
+  const roof = new THREE.Mesh(new THREE.ConeGeometry(2.9, 4.0, 16), roofMat(owner));
+  roof.position.y = 10.8; g.add(roof);
+  const fin = new THREE.Mesh(new THREE.SphereGeometry(0.35, 10, 8), MAT.gold);
+  fin.position.y = 13.1; g.add(fin);
+  // glowing arrow-slit
+  const slit = new THREE.Mesh(new THREE.BoxGeometry(0.5, 1.6, 0.25), MAT.win);
+  slit.position.set(0, 5.2, 2.3); g.add(slit);
+  return g;
+}
+function makeKeep(owner){
+  const g = new THREE.Group();
+  const base = new THREE.Mesh(new THREE.BoxGeometry(11, 7, 9), MAT.stone);
+  base.position.y = 3.5; g.add(base);
+  // flanking turrets
+  for (const sx of [-1,1]){
+    const t = new THREE.Mesh(new THREE.CylinderGeometry(1.7,1.9,9,12), MAT.stone);
+    t.position.set(sx*5.5, 4.5, 2.5); g.add(t);
+    const r = new THREE.Mesh(new THREE.ConeGeometry(2.3,3.6,14), roofMat(owner));
+    r.position.set(sx*5.5, 10.6, 2.5); g.add(r);
+    const f = new THREE.Mesh(new THREE.SphereGeometry(0.3,8,6), MAT.gold); f.position.set(sx*5.5,12.5,2.5); g.add(f);
+  }
+  // main blue pitched roof (a wide low pyramid)
+  const roof = new THREE.Mesh(new THREE.ConeGeometry(8.2, 5.5, 4), roofMat(owner));
+  roof.rotation.y = Math.PI/4; roof.position.y = 9.8; g.add(roof);
+  const finial = new THREE.Mesh(new THREE.SphereGeometry(0.45,10,8), MAT.gold); finial.position.y = 13; g.add(finial);
+  // gold cornice
+  const cor = new THREE.Mesh(new THREE.BoxGeometry(11.4, 0.5, 9.4), MAT.gold); cor.position.y = 7.1; g.add(cor);
+  // door + windows
+  const door = new THREE.Mesh(new THREE.BoxGeometry(2.2, 3.2, 0.4), MAT.wood); door.position.set(0,1.9,4.55); g.add(door);
+  const arch = new THREE.Mesh(new THREE.CylinderGeometry(1.1,1.1,0.4,12,1,false,0,Math.PI), MAT.gold);
+  arch.rotation.z = Math.PI; arch.position.set(0,3.5,4.55); g.add(arch);
+  addWindows(g, 7, 4.2, 4.6, 3);
+  banner(g, 0, 9.5, owner);
+  return g;
+}
+function makeBarracks(owner){
+  const g = new THREE.Group();
+  const base = new THREE.Mesh(new THREE.BoxGeometry(9, 5, 7), MAT.stone); base.position.y = 2.5; g.add(base);
+  const roof = new THREE.Mesh(new THREE.BoxGeometry(9.6, 0.6, 7.6), MAT.gold); roof.position.y = 5.1; g.add(roof);
+  const pitch = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 4.0, 9.4, 3), roofMat(owner));
+  pitch.rotation.z = Math.PI/2; pitch.position.y = 7.0; g.add(pitch);
+  const door = new THREE.Mesh(new THREE.BoxGeometry(2, 3, 0.4), MAT.wood); door.position.set(0,1.5,3.55); g.add(door);
+  addWindows(g, 6, 3, 3.6, 2);
+  // crossed swords emblem (two thin gold boxes)
+  for (const r of [0.7,-0.7]){
+    const s = new THREE.Mesh(new THREE.BoxGeometry(0.18, 2.4, 0.1), MAT.gold);
+    s.position.set(0, 3.4, 3.62); s.rotation.z = r; g.add(s);
+  }
+  banner(g, -3.6, 4.5, owner);
+  return g;
+}
+function makeSpire(owner){
+  const g = new THREE.Group();
+  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(1.6,2.2,9,12), MAT.stone); shaft.position.y=4.5; g.add(shaft);
+  const roof = new THREE.Mesh(new THREE.ConeGeometry(2.4,3,12), roofMat(owner)); roof.position.y=10.3; g.add(roof);
+  const cry = new THREE.Mesh(new THREE.OctahedronGeometry(1.5,0), MAT.crystal); cry.position.y=13.2; g.add(cry);
+  const halo = new THREE.PointLight('#8fe0ff', 6, 22); halo.position.y=13.2; g.add(halo);
+  g.userData.spin = cry;
+  return g;
+}
+
+// ============================================================== UNITS
+function makeUnit(type, owner){
+  const g = new THREE.Group();
+  const col = owner===0 ? MAT.pBlue : MAT.eRed;
+  // body
+  const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.55, 1.0, 4, 10), col);
+  body.position.y = 1.15; g.add(body);
+  // belt (gold)
+  const belt = new THREE.Mesh(new THREE.TorusGeometry(0.56, 0.09, 6, 14), MAT.gold);
+  belt.rotation.x = Math.PI/2; belt.position.y = 1.0; g.add(belt);
+  // head
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.42, 12, 10), MAT.skin); head.position.y = 2.25; g.add(head);
+
+  if (type==='soldier' || type==='knight'){
+    const helm = new THREE.Mesh(new THREE.SphereGeometry(0.46,12,8,0,Math.PI*2,0,Math.PI*0.55), MAT.steel);
+    helm.position.y = 2.42; g.add(helm);
+    const plume = new THREE.Mesh(new THREE.ConeGeometry(0.16,0.7,6), col); plume.position.set(0,2.95,0); g.add(plume);
+    // sword
+    const sw = new THREE.Mesh(new THREE.BoxGeometry(0.12,1.7,0.12), MAT.steel); sw.position.set(0.75,1.6,0.2); sw.rotation.z=-0.3; g.add(sw);
+    const cg = new THREE.Mesh(new THREE.BoxGeometry(0.5,0.12,0.12), MAT.gold); cg.position.set(0.72,0.95,0.2); g.add(cg);
+    if (type==='knight'){
+      const shield = new THREE.Mesh(new THREE.CylinderGeometry(0.55,0.55,0.12,16), col);
+      shield.rotation.z = Math.PI/2; shield.position.set(-0.7,1.2,0.15); g.add(shield);
+      const boss = new THREE.Mesh(new THREE.SphereGeometry(0.16,8,6), MAT.gold); boss.position.set(-0.78,1.2,0.15); g.add(boss);
+    }
+  } else if (type==='worker'){
+    const hat = new THREE.Mesh(new THREE.ConeGeometry(0.55,0.4,12), new THREE.MeshStandardMaterial({color:'#caa24e',roughness:1}));
+    hat.position.y = 2.5; g.add(hat);
+    const pick = new THREE.Mesh(new THREE.BoxGeometry(0.1,1.4,0.1), MAT.wood); pick.position.set(0.6,1.7,0.1); pick.rotation.z=-0.4; g.add(pick);
+  } else if (type==='mage'){
+    const hat = new THREE.Mesh(new THREE.ConeGeometry(0.5,1.1,12), new THREE.MeshStandardMaterial({color:'#2f4e9e',roughness:0.7}));
+    hat.position.y = 2.85; g.add(hat);
+    const orb = new THREE.Mesh(new THREE.SphereGeometry(0.22,12,10), MAT.crystal); orb.position.set(0.7,2.1,0.1); g.add(orb);
+    const staff = new THREE.Mesh(new THREE.CylinderGeometry(0.06,0.06,2.2,6), MAT.wood); staff.position.set(0.7,1.5,0.1); g.add(staff);
+  }
+  // selection ring (hidden until selected)
+  const ring = new THREE.Mesh(
+    new THREE.RingGeometry(0.9, 1.15, 28),
+    new THREE.MeshBasicMaterial({ color: owner===0?'#7fd0ff':'#ff9a6a', transparent:true, opacity:0.95, side:THREE.DoubleSide })
+  );
+  ring.rotation.x = -Math.PI/2; ring.position.y = 0.06; ring.visible = false; g.add(ring);
+
+  g.userData = { kind:'unit', type, owner, speed: type==='worker'?9:type==='knight'?7:8.5,
+                 target:null, ring, selected:false };
+  setShadow(g);
+  return g;
+}
+
+// ============================================================== PLACE WORLD
+const units = [];
+const buildings = [];
+function place(obj, x, z, ry=0){
+  obj.position.set(x, worldHeight(x,z), z);
+  obj.rotation.y = ry;
+  scene.add(obj);
+  return obj;
+}
+function addBuilding(b, x, z, owner, type){ place(b,x,z); b.userData={kind:'building',owner,type}; buildings.push(b); return b; }
+function addUnit(type, owner, x, z){ const u = makeUnit(type,owner); place(u,x,z); units.push(u); return u; }
+
+// player base (around -70, 70)
+addBuilding(makeKeep(0), -78, 78, 0, 'keep');
+addBuilding(makeBarracks(0), -60, 80, 0, 'barracks');
+addBuilding(makeSpire(0), -86, 62, 0, 'spire');
+addBuilding(makeTower(0), -56, 64, 0, 'tower');
+addBuilding(makeTower(0), -90, 90, 0, 'tower');
+for (let i=0;i<4;i++) addUnit('worker', 0, -70+i*2.4, 70);
+addUnit('soldier', 0, -64, 72); addUnit('soldier', 0, -62, 75);
+addUnit('knight', 0, -66, 68); addUnit('mage', 0, -68, 64);
+
+// enemy base (around 70, -70)
+addBuilding(makeKeep(1), 78, -78, 1, 'keep');
+addBuilding(makeBarracks(1), 60, -80, 1, 'barracks');
+addBuilding(makeTower(1), 56, -64, 1, 'tower');
+addUnit('soldier', 1, 64, -72); addUnit('knight', 1, 66, -68); addUnit('mage', 1, 68, -64);
+
+// ============================================================== RTS CAMERA RIG
+const cam = {
+  focus: new THREE.Vector3(-70, worldHeight(-70,70), 70),
+  dist: 70, yaw: Math.PI*0.25, pitch: 0.92, // pitch from horizontal
+  minDist: 28, maxDist: 150,
+};
+function updateCamera(){
+  const h = Math.cos(cam.pitch)*cam.dist;
+  const y = Math.sin(cam.pitch)*cam.dist;
+  camera.position.set(
+    cam.focus.x + Math.sin(cam.yaw)*h,
+    cam.focus.y + y,
+    cam.focus.z + Math.cos(cam.yaw)*h
+  );
+  camera.lookAt(cam.focus);
+  // keep the sun following the focus so shadows stay crisp over the base
+  sun.position.set(cam.focus.x+60, 95, cam.focus.z+40);
+  sun.target.position.copy(cam.focus);
+}
+
+// ============================================================== INPUT
+const keys = {};
+addEventListener('keydown', e => {
+  keys[e.key.toLowerCase()] = true;
+  if (e.key.toLowerCase()==='h') toggleBar();
+});
+addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
+
+const raycaster = new THREE.Raycaster();
+const ndc = new THREE.Vector2();
+function setNdc(cx, cy){ ndc.set((cx/innerWidth)*2-1, -(cy/innerHeight)*2+1); }
+function groundPoint(cx, cy){
+  setNdc(cx, cy); raycaster.setFromCamera(ndc, camera);
+  const hit = raycaster.intersectObject(terrain, false)[0];
+  return hit ? hit.point : null;
+}
+function unitAt(cx, cy){
+  setNdc(cx, cy); raycaster.setFromCamera(ndc, camera);
+  const hits = raycaster.intersectObjects(units, true);
+  if (!hits.length) return null;
+  let o = hits[0].object; while (o && !o.userData.kind) o = o.parent; return o;
+}
+
+// selection
+let selected = [];
+function clearSel(){ for (const u of selected){ u.userData.selected=false; u.userData.ring.visible=false; } selected=[]; updateHUD(); }
+function selectUnits(list){
+  clearSel();
+  selected = list.filter(u=>u.userData.owner===0);
+  for (const u of selected){ u.userData.selected=true; u.userData.ring.visible=true; }
+  updateHUD();
+}
+
+// mouse: left = select / box-select, right = move
+let down=null, dragging=false;
+const selboxEl = $('selbox');
+renderer.domElement.addEventListener('mousedown', e => {
+  if (e.button===0){ down={x:e.clientX,y:e.clientY}; dragging=false; }
+});
+addEventListener('mousemove', e => {
+  if (down){
+    if (Math.hypot(e.clientX-down.x, e.clientY-down.y) > 5) dragging=true;
+    if (dragging){
+      const x=Math.min(down.x,e.clientX), y=Math.min(down.y,e.clientY);
+      selboxEl.style.display='block';
+      selboxEl.style.left=x+'px'; selboxEl.style.top=y+'px';
+      selboxEl.style.width=Math.abs(e.clientX-down.x)+'px';
+      selboxEl.style.height=Math.abs(e.clientY-down.y)+'px';
+    }
+  }
+  mouse.x=e.clientX; mouse.y=e.clientY;
+});
+addEventListener('mouseup', e => {
+  if (e.button===0 && down){
+    selboxEl.style.display='none';
+    if (dragging){
+      const x0=Math.min(down.x,e.clientX), x1=Math.max(down.x,e.clientX);
+      const y0=Math.min(down.y,e.clientY), y1=Math.max(down.y,e.clientY);
+      const inBox=[];
+      const v=new THREE.Vector3();
+      for (const u of units){
+        if (u.userData.owner!==0) continue;
+        v.setFromMatrixPosition(u.matrixWorld); v.y += 1.2; v.project(camera);
+        const sx=(v.x*0.5+0.5)*innerWidth, sy=(-v.y*0.5+0.5)*innerHeight;
+        if (sx>=x0&&sx<=x1&&sy>=y0&&sy<=y1) inBox.push(u);
+      }
+      selectUnits(inBox);
+    } else {
+      const u = unitAt(e.clientX, e.clientY);
+      if (u && u.userData.kind==='unit') selectUnits([u]); else clearSel();
+    }
+    down=null; dragging=false;
+  }
+});
+renderer.domElement.addEventListener('contextmenu', e => {
+  e.preventDefault();
+  const p = groundPoint(e.clientX, e.clientY);
+  if (p && selected.length){
+    // spread targets in a small grid so they don't stack
+    const n=selected.length, cols=Math.ceil(Math.sqrt(n));
+    selected.forEach((u,i)=>{
+      const ox=((i%cols)-(cols-1)/2)*2.4, oz=(Math.floor(i/cols)-(cols-1)/2)*2.4;
+      u.userData.target = new THREE.Vector3(p.x+ox, 0, p.z+oz);
+    });
+    pingAt(p);
+  }
+});
+const mouse={x:innerWidth/2,y:innerHeight/2};
+renderer.domElement.addEventListener('wheel', e => {
+  cam.dist = THREE.MathUtils.clamp(cam.dist + Math.sign(e.deltaY)*5, cam.minDist, cam.maxDist);
+}, { passive:true });
+
+// move-order ping
+let pings=[];
+function pingAt(p){
+  const m = new THREE.Mesh(new THREE.RingGeometry(0.4,0.9,24), new THREE.MeshBasicMaterial({color:'#7fd0ff',transparent:true,side:THREE.DoubleSide}));
+  m.rotation.x=-Math.PI/2; m.position.set(p.x, worldHeight(p.x,p.z)+0.1, p.z); scene.add(m);
+  pings.push({m,t:0.7});
+}
+
+// ============================================================== HUD
+const ICONS={worker:'⛏',soldier:'⚔',knight:'⛨',mage:'✨'};
+function updateHUD(){
+  const n = selected.length;
+  if (n===0){ $('portrait').textContent='⚔'; $('cname').textContent='Selection'; $('cdesc').textContent='Left-drag to box-select · right-click to move'; $('cmds').innerHTML=''; return; }
+  const t = selected[0].userData.type;
+  if (n===1){ $('portrait').textContent=ICONS[t]||'⚔'; $('cname').textContent=t[0].toUpperCase()+t.slice(1); $('cdesc').textContent='Right-click the ground to move'; }
+  else { $('portrait').textContent='⚑'; $('cname').textContent=n+' units'; $('cdesc').textContent='Right-click to move the group'; }
+  $('cmds').innerHTML = ['Move','Stop','Hold'].map(c=>`<div class="cmd">${c}</div>`).join('');
+  $('cmds').querySelectorAll('.cmd')[1].onclick=()=>{ for(const u of selected) u.userData.target=null; };
+}
+function toggleBar(){ const b=$('bar'),t=$('bartab'); const c=b.classList.toggle('collapsed'); t.textContent=c?'▴':'▾'; t.title=c?'Show panel':'Hide panel'; }
+$('bartab').onclick=toggleBar;
+
+// minimap
+const mctx = $('minicv').getContext('2d');
+function drawMini(){
+  const W=188,H=120; mctx.fillStyle='#16291c'; mctx.fillRect(0,0,W,H);
+  const sx=W/MAP, sz=H/MAP, ox=W/2, oz=H/2;
+  for (const b of buildings){ mctx.fillStyle=b.userData.owner===0?'#5ab0ff':'#e0623a'; mctx.fillRect(ox+b.position.x*sx-2, oz+b.position.z*sz-2, 4,4); }
+  for (const u of units){ mctx.fillStyle=u.userData.owner===0?'#bfe3ff':'#ffb0a0'; mctx.fillRect(ox+u.position.x*sx-1, oz+u.position.z*sz-1, 2,2); }
+  // camera focus marker
+  mctx.strokeStyle='rgba(255,255,255,.6)'; mctx.strokeRect(ox+cam.focus.x*sx-12, oz+cam.focus.z*sz-8, 24,16);
+}
+
+// ============================================================== LOOP
+let last=performance.now();
+function frame(now){
+  const dt = Math.min(0.05, (now-last)/1000); last=now;
+
+  // camera pan (keys + screen edges)
+  const panSpeed = cam.dist*0.9*dt;
+  const fwd = new THREE.Vector3(Math.sin(cam.yaw),0,Math.cos(cam.yaw));
+  const right = new THREE.Vector3(Math.cos(cam.yaw),0,-Math.sin(cam.yaw));
+  let mx=0, mz=0;
+  if (keys['w']||keys['arrowup']||mouse.y<6) mz-=1;
+  if (keys['s']||keys['arrowdown']||mouse.y>innerHeight-6) mz+=1;
+  if (keys['a']||keys['arrowleft']||mouse.x<6) mx-=1;
+  if (keys['d']||keys['arrowright']||mouse.x>innerWidth-6) mx+=1;
+  if (mx||mz){
+    cam.focus.addScaledVector(fwd, -mz*panSpeed);
+    cam.focus.addScaledVector(right, mx*panSpeed);
+    cam.focus.x=THREE.MathUtils.clamp(cam.focus.x,-MAP/2,MAP/2);
+    cam.focus.z=THREE.MathUtils.clamp(cam.focus.z,-MAP/2,MAP/2);
+    cam.focus.y=worldHeight(cam.focus.x,cam.focus.z);
+  }
+  if (keys['q']) cam.yaw += dt*1.2;
+  if (keys['e']) cam.yaw -= dt*1.2;
+  updateCamera();
+
+  // unit movement
+  for (const u of units){
+    const tgt = u.userData.target;
+    if (tgt){
+      const dx=tgt.x-u.position.x, dz=tgt.z-u.position.z;
+      const d=Math.hypot(dx,dz);
+      if (d<0.6){ u.userData.target=null; }
+      else {
+        const step=Math.min(d, u.userData.speed*dt);
+        u.position.x += dx/d*step; u.position.z += dz/d*step;
+        u.position.y = worldHeight(u.position.x, u.position.z);
+        u.rotation.y = Math.atan2(dx,dz);
+        // little walk bob
+        u.position.y += Math.abs(Math.sin(now*0.012))*0.12;
+      }
+    }
+  }
+  // spin spire crystals
+  for (const b of buildings){ if (b.userData.type==='spire'){ b.children.forEach(c=>{}); b.traverse(o=>{ if(o.geometry && o.geometry.type==='OctahedronGeometry'){ o.rotation.y+=dt*1.2; } }); } }
+  // pings
+  for (const p of pings){ p.t-=dt; const s=1+(0.7-p.t)*2; p.m.scale.set(s,s,s); p.m.material.opacity=Math.max(0,p.t/0.7); }
+  pings=pings.filter(p=>{ if(p.t<=0){ scene.remove(p.m); return false; } return true; });
+  // pulse selection rings
+  const pulse=1+Math.sin(now*0.006)*0.08;
+  for (const u of selected){ u.userData.ring.scale.set(pulse,pulse,pulse); }
+
+  drawMini();
+  renderer.render(scene, camera);
+  requestAnimationFrame(frame);
+}
+
+addEventListener('resize', ()=>{
+  camera.aspect=innerWidth/innerHeight; camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth,innerHeight);
+});
+
+updateCamera();
+updateHUD();
+$('loading').style.display='none';
+requestAnimationFrame(frame);
+
+// expose a little for headless verification
+window.__riftborne3d = { scene, units, buildings, renderer, camera };
+</script>
+</body>
+</html>

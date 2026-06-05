@@ -1,0 +1,344 @@
+// engine.js — Three.js scene, renderer, RTS camera rig, lighting, terrain & decoration.
+// No game logic here; everything below is the stage the game plays on.
+import * as THREE from 'three';
+import { EffectComposer } from '../lib/jsm/postprocessing/EffectComposer.js';
+import { RenderPass } from '../lib/jsm/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from '../lib/jsm/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from '../lib/jsm/postprocessing/OutputPass.js';
+import { ShaderPass } from '../lib/jsm/postprocessing/ShaderPass.js';
+
+export { THREE };
+
+export const MAP = 300;
+
+// water bodies (ponds) — canonical list so grass can avoid them, sim can splash on them, and decoration draws them
+export const WATER = [ { x:85, z:-70, r:18 }, { x:-95, z:75, r:15 }, { x:20, z:30, r:10 } ];
+export const onWater = (x, z) => WATER.some(w => { const dx=x-w.x, dz=z-w.z; return dx*dx+dz*dz < w.r*w.r; });
+
+// ---- renderer / scene ----
+export const renderer = new THREE.WebGLRenderer({ antialias:true, powerPreference:'high-performance' });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
+document.getElementById('app').appendChild(renderer.domElement);
+
+export const scene = new THREE.Scene();
+scene.background = new THREE.Color('#bcd5ee');
+scene.fog = new THREE.Fog('#bcd5ee', 180, 380);
+
+// gradient sky dome (not fogged) for atmosphere
+const skyMat = new THREE.ShaderMaterial({
+  side: THREE.BackSide, depthWrite: false, fog: false,
+  uniforms: { top:{value:new THREE.Color('#3f74c8')}, mid:{value:new THREE.Color('#9fc2ea')}, bot:{value:new THREE.Color('#dceaf6')} },
+  vertexShader: 'varying vec3 vP; void main(){ vP=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
+  fragmentShader: 'varying vec3 vP; uniform vec3 top; uniform vec3 mid; uniform vec3 bot; void main(){ float h=clamp(normalize(vP).y*0.5+0.5,0.0,1.0); vec3 c = h<0.5 ? mix(bot,mid,h*2.0) : mix(mid,top,(h-0.5)*2.0); gl_FragColor=vec4(c,1.0); }',
+});
+{
+  const sky = new THREE.Mesh(new THREE.SphereGeometry(700, 32, 16), skyMat);
+  sky.frustumCulled = false;
+  scene.add(sky);
+}
+
+export const camera = new THREE.PerspectiveCamera(48, innerWidth/innerHeight, 0.5, 1200);
+
+// ---- post-processing (bloom for emissive glow) ----
+export const composer = new EffectComposer(renderer);
+composer.addPass(new RenderPass(scene, camera));
+const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth*0.5, innerHeight*0.5), 0.62, 0.55, 0.80);   // half-res bloom (cheaper)
+composer.addPass(bloom);
+composer.addPass(new OutputPass());
+let cloudTex = null;   // drifting cloud-shadow texture (assigned after the terrain is built)
+let waterNormal = null; // scrolling ripple normal map for the ponds (sun glints that move)
+// cinematic grade: gentle contrast/saturation, warm tint, vignette + faint film grain (display-space, after tonemap)
+const GradeShader = {
+  uniforms: { tDiffuse:{value:null}, uTime:{value:0} },
+  vertexShader: 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
+  fragmentShader: `varying vec2 vUv; uniform sampler2D tDiffuse; uniform float uTime;
+    float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7)))*43758.5453); }
+    void main(){
+      vec3 c = texture2D(tDiffuse, vUv).rgb;
+      c = (c-0.5)*1.07 + 0.5;                                   // contrast
+      float l = dot(c, vec3(0.299,0.587,0.114));
+      c = mix(vec3(l), c, 1.13);                                // saturation
+      c *= vec3(1.035, 1.0, 0.965);                             // warm highlights
+      vec2 d = vUv-0.5; float vig = smoothstep(0.95,0.30, length(d)*1.25);
+      c *= mix(0.80, 1.0, vig);                                 // vignette
+      float g = hash(vUv*vec2(1280.0,720.0) + uTime)*2.0-1.0;
+      c += g*0.035;                                             // film grain
+      gl_FragColor = vec4(clamp(c,0.0,1.0), 1.0);
+    }`,
+};
+const gradePass = new ShaderPass(GradeShader);
+composer.addPass(gradePass);
+let _envClock = (typeof performance!=='undefined'?performance.now():0);
+export function renderFrame(){
+  const t = ((typeof performance!=='undefined'?performance.now():0) - _envClock) / 1000;
+  gradePass.uniforms.uTime.value = t;
+  if (grassUniforms) grassUniforms.uTime.value = t;                             // wind sway on the grass
+  if (cloudTex){ cloudTex.offset.x = t*0.0065; cloudTex.offset.y = t*0.004; }   // drifting cloud shadows
+  for (let i=0;i<waterMeshes.length;i++){ const n = waterMeshes[i].material.normalMap;   // scroll ripples → moving sun glints
+    if (n){ n.offset.x = Math.sin(t*0.3+i)*0.05 + t*0.018; n.offset.y = t*0.022; } }
+  composer.render();
+}
+
+// ---- lighting ----
+const hemi = new THREE.HemisphereLight('#cfe2ff', '#3c4a30', 0.9);
+scene.add(hemi);
+export const sun = new THREE.DirectionalLight('#fff1d6', 2.1);
+sun.position.set(70, 100, 50);
+sun.castShadow = true;
+sun.shadow.mapSize.set(1024, 1024);   // 1024 is plenty for this camera distance — 4× cheaper than 2048
+sun.shadow.camera.near = 10; sun.shadow.camera.far = 360;
+const SH = 120;
+Object.assign(sun.shadow.camera, { left:-SH, right:SH, top:SH, bottom:-SH });
+sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.7;
+scene.add(sun, sun.target);
+
+// ---- terrain ----
+function rawNoise(a, b){
+  return Math.sin(a*0.045)*1.7 + Math.cos(b*0.04)*1.35 + Math.sin((a+b)*0.022)*0.9 + Math.sin(a*0.11+b*0.08)*0.35;
+}
+// world height; geometry is rotated -90° about X so a vertex (x,y) maps to world (x, h, -y)
+export const worldHeight = (x, z) => rawNoise(x, -z);
+
+const terrainGeo = new THREE.PlaneGeometry(MAP, MAP, 200, 200);
+{
+  const pos = terrainGeo.attributes.position, colors = [];
+  const cLow = new THREE.Color('#48702f'), cHi = new THREE.Color('#74a04c'), cRock = new THREE.Color('#8d9079');
+  const cMoss = new THREE.Color('#37551f'), cDry = new THREE.Color('#8e9a4a'), cDirt = new THREE.Color('#705a38');
+  for (let i=0;i<pos.count;i++){
+    const x = pos.getX(i), y = pos.getY(i), h = rawNoise(x, y);
+    pos.setZ(i, h);
+    const t = THREE.MathUtils.clamp((h+3)/6, 0, 1);
+    const c = cLow.clone().lerp(cHi, t);
+    // patch noise → mossy shade vs dry-grass clearings (breaks up the flat green)
+    const pn = Math.sin(x*0.13)*0.5 + Math.cos(y*0.115)*0.5 + Math.sin((x-y)*0.06)*0.42;
+    if (pn > 0.55) c.lerp(cDry, (pn-0.55)*0.85);
+    else if (pn < -0.55) c.lerp(cMoss, (-pn-0.55)*0.85);
+    // slopes wear into dirt; peaks turn to rock
+    const slope = Math.abs(rawNoise(x+1.6,y)-h) + Math.abs(rawNoise(x,y+1.6)-h);
+    if (slope > 0.5) c.lerp(cDirt, Math.min(0.5, (slope-0.5)*0.5));
+    if (h > 2.3) c.lerp(cRock, (h-2.3)*0.45);
+    c.offsetHSL(0, 0, (Math.sin(x*0.7+y*0.5)*0.5+0.5)*0.04 - 0.02);   // micro lightness grain
+    colors.push(c.r, c.g, c.b);
+  }
+  terrainGeo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  terrainGeo.rotateX(-Math.PI/2);
+  terrainGeo.computeVertexNormals();
+}
+export const terrain = new THREE.Mesh(
+  terrainGeo,
+  new THREE.MeshStandardMaterial({ vertexColors:true, roughness:0.98, metalness:0 })
+);
+terrain.receiveShadow = true;
+scene.add(terrain);
+
+// ---- drifting cloud shadows (soft dark patches sweeping the ground) ----
+{
+  const cc = document.createElement('canvas'); cc.width = cc.height = 256;
+  const cx = cc.getContext('2d'); cx.fillStyle = '#ffffff'; cx.fillRect(0,0,256,256);
+  for (let i=0;i<16;i++){ const x=Math.random()*256, y=Math.random()*256, r=28+Math.random()*64;
+    const g = cx.createRadialGradient(x,y,0, x,y,r);
+    g.addColorStop(0,'rgba(70,82,96,0.6)'); g.addColorStop(1,'rgba(255,255,255,0)');
+    cx.fillStyle = g; cx.beginPath(); cx.arc(x,y,r,0,6.283); cx.fill(); }
+  cloudTex = new THREE.CanvasTexture(cc); cloudTex.wrapS = cloudTex.wrapT = THREE.RepeatWrapping; cloudTex.repeat.set(3,3);
+  const cloud = new THREE.Mesh(terrainGeo.clone(),
+    new THREE.MeshBasicMaterial({ map:cloudTex, blending:THREE.MultiplyBlending, depthWrite:false, fog:true }));
+  cloud.position.y = 0.22; cloud.renderOrder = 1; cloud.frustumCulled = false; scene.add(cloud);
+}
+
+// ---- detailed lawn texture on the terrain (real-grass look) ----
+{
+  const c = document.createElement('canvas'); c.width = c.height = 1024; const x = c.getContext('2d');
+  x.fillStyle = '#4c7a2c'; x.fillRect(0,0,1024,1024);
+  for (let i=0;i<3200;i++){ const px=Math.random()*1024, py=Math.random()*1024, r=10+Math.random()*90;   // big mottled patches (light/dark grass)
+    const g = x.createRadialGradient(px,py,0, px,py,r), light=Math.random()<0.5;
+    g.addColorStop(0, light?'rgba(150,184,86,0.16)':'rgba(30,56,20,0.18)'); g.addColorStop(1,'rgba(0,0,0,0)');
+    x.fillStyle=g; x.beginPath(); x.arc(px,py,r,0,6.283); x.fill(); }
+  for (let i=0;i<46000;i++){ const px=Math.random()*1024, py=Math.random()*1024, len=5+Math.random()*16, a=-1.57+(Math.random()-0.5)*0.8;  // dense grass blades, strong contrast
+    x.strokeStyle='hsl('+(80+Math.random()*40)+','+(45+Math.random()*28)+'%,'+(22+Math.random()*34)+'%)'; x.lineWidth=0.8+Math.random()*1.3;
+    x.beginPath(); x.moveTo(px,py); x.lineTo(px+Math.cos(a)*len, py+Math.sin(a)*len); x.stroke(); }
+  const grassTex = new THREE.CanvasTexture(c); grassTex.wrapS=grassTex.wrapT=THREE.RepeatWrapping; grassTex.repeat.set(MAP/17, MAP/17); grassTex.anisotropy = 8;
+  terrain.material.map = grassTex; terrain.material.color.setRGB(1.5,1.5,1.5); terrain.material.needsUpdate = true;   // map × vertex-tint
+}
+
+// ---- animated 3D grass field (instanced blades that sway in the wind) ----
+export const grassUniforms = { uTime: { value: 0 } };
+{
+  const w=0.09, h=0.88, blade = new THREE.BufferGeometry();
+  blade.setAttribute('position', new THREE.Float32BufferAttribute([-w,0,0, w,0,0, -w*0.22,h*0.62,0, w*0.22,h*0.62,0, 0,h,0], 3));
+  blade.setAttribute('uv', new THREE.Float32BufferAttribute([0,0, 1,0, 0,0.6, 1,0.6, 0.5,1], 2));
+  blade.setIndex([0,1,2, 2,1,3, 2,3,4]);   // tapered blade tapering to a point
+  blade.computeVertexNormals();
+  const mat = new THREE.MeshStandardMaterial({ color:'#5e8a36', roughness:1, metalness:0, side:THREE.DoubleSide });
+  mat.onBeforeCompile = (sh) => { sh.uniforms.uTime = grassUniforms.uTime;
+    sh.vertexShader = 'uniform float uTime;\n' + sh.vertexShader.replace('#include <begin_vertex>',
+      `#include <begin_vertex>
+       #ifdef USE_INSTANCING
+         float ph = instanceMatrix[3].x*0.12 + instanceMatrix[3].z*0.13;
+         float wind = sin(uTime*1.7 + ph) + 0.4*sin(uTime*3.1 + ph*1.7);
+         float k = position.y;                 // base anchored, tip sways most
+         transformed.x += wind*0.5*k;
+         transformed.z += cos(uTime*1.4 + ph)*0.24*k;
+       #endif`);
+  };
+  const COUNT = 78000, SPAN = 300, dummy = new THREE.Object3D();   // cover the WHOLE map (no bare border)
+  const grass = new THREE.InstancedMesh(blade, mat, COUNT);
+  grass.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(COUNT*3), 3);
+  const col = new THREE.Color();
+  const nearWater = (x,z) => WATER.some(w => { const dx=x-w.x, dz=z-w.z; return dx*dx+dz*dz < (w.r-0.5)*(w.r-0.5); });   // grass grows right up to the shoreline
+  for (let i=0;i<COUNT;i++){
+    let gx, gz, tries=0;
+    do { gx=(Math.random()-0.5)*SPAN; gz=(Math.random()-0.5)*SPAN; } while (nearWater(gx,gz) && ++tries<5);   // grass never grows on/at the water
+    dummy.position.set(gx, worldHeight(gx,gz)-0.05, gz);
+    dummy.rotation.set((Math.random()-0.5)*0.5, Math.random()*6.283, (Math.random()-0.5)*0.5);   // random lean → blades catch the top-down view
+    dummy.scale.set(0.9+Math.random()*0.7, nearWater(gx,gz)?0:(0.8+Math.random()*1.1), 1);       // still on water after retries → hide this blade
+    dummy.updateMatrix(); grass.setMatrixAt(i, dummy.matrix);
+    col.setHSL(0.25+Math.random()*0.07, 0.5+Math.random()*0.22, 0.3+Math.random()*0.16); grass.setColorAt(i, col);
+  }
+  grass.castShadow = false; grass.receiveShadow = false; grass.frustumCulled = false; scene.add(grass);
+}
+
+// ---- fog of war ----
+const FN = 110, fogCellSize = MAP/FN;
+const fogExplored = new Uint8Array(FN*FN), fogVisible = new Uint8Array(FN*FN);
+const fogCanvas = document.createElement('canvas'); fogCanvas.width = FN; fogCanvas.height = FN;
+const fogCtx = fogCanvas.getContext('2d');
+const fogImg = fogCtx.createImageData(FN, FN);
+const fogTex = new THREE.CanvasTexture(fogCanvas);
+fogTex.magFilter = THREE.LinearFilter; fogTex.minFilter = THREE.LinearFilter;
+// fog overlay conforms to the terrain shape so it darkens the ground without clipping
+const fogGeo = terrainGeo.clone();
+const fogPlane = new THREE.Mesh(fogGeo, new THREE.MeshBasicMaterial({ map:fogTex, transparent:true, depthWrite:false, opacity:1 }));
+fogPlane.position.y = 0.6; fogPlane.renderOrder = 3; fogPlane.frustumCulled = false; scene.add(fogPlane);
+const cellIdx = (x, z) => { const cx = ((x+MAP/2)/MAP*FN)|0, cz = ((z+MAP/2)/MAP*FN)|0; if (cx<0||cz<0||cx>=FN||cz>=FN) return -1; return cz*FN+cx; };
+export function fogClearVisible(){ fogVisible.fill(0); }
+export function fogReveal(x, z, r){
+  const cx=(x+MAP/2)/MAP*FN, cz=(z+MAP/2)/MAP*FN, cr=r/fogCellSize;
+  const j0=Math.max(0,(cz-cr)|0), j1=Math.min(FN-1,Math.ceil(cz+cr)), k0=Math.max(0,(cx-cr)|0), k1=Math.min(FN-1,Math.ceil(cx+cr)), cr2=cr*cr;
+  for (let j=j0;j<=j1;j++) for (let k=k0;k<=k1;k++){ const dx=k+0.5-cx, dz=j+0.5-cz; if (dx*dx+dz*dz<=cr2) fogVisible[j*FN+k]=1; }
+}
+export const fogIsVisible  = (x, z) => { const i=cellIdx(x,z); return i<0 || fogVisible[i]===1; };
+export const fogIsExplored = (x, z) => { const i=cellIdx(x,z); return i<0 || fogExplored[i]===1; };
+export function fogCommit(){
+  const d = fogImg.data;
+  for (let i=0;i<FN*FN;i++){ fogExplored[i] |= fogVisible[i]; const o=i*4;
+    if (fogVisible[i]){ d[o]=0; d[o+1]=0; d[o+2]=0; d[o+3]=0; }
+    else if (fogExplored[i]){ d[o]=6; d[o+1]=10; d[o+2]=18; d[o+3]=120; }
+    else { d[o]=3; d[o+1]=5; d[o+2]=10; d[o+3]=240; }
+  }
+  fogCtx.putImageData(fogImg, 0, 0); fogTex.needsUpdate = true;
+}
+fogCommit();   // start fully fogged
+
+// ---- natural animated water (ripple normal map → moving sun glints) ----
+function makeRippleNormal(){
+  const s=128, c=document.createElement('canvas'); c.width=c.height=s; const ctx=c.getContext('2d'); const img=ctx.createImageData(s,s);
+  const hf=(xx,yy)=> Math.sin(xx*0.20)*0.5 + Math.sin(yy*0.17)*0.5 + Math.sin((xx+yy)*0.13)*0.4 + Math.sin((xx-yy)*0.09)*0.3;
+  for (let y=0;y<s;y++) for (let x=0;x<s;x++){
+    const dzx=hf(x+1,y)-hf(x-1,y), dzy=hf(x,y+1)-hf(x,y-1);
+    let nx=-dzx, ny=-dzy, nz=1.6; const l=Math.hypot(nx,ny,nz)||1; nx/=l; ny/=l; nz/=l;
+    const i=(y*s+x)*4; img.data[i]=(nx*0.5+0.5)*255; img.data[i+1]=(ny*0.5+0.5)*255; img.data[i+2]=(nz*0.5+0.5)*255; img.data[i+3]=255;
+  }
+  ctx.putImageData(img,0,0); const t=new THREE.CanvasTexture(c); t.wrapS=t.wrapT=THREE.RepeatWrapping; return t;
+}
+const waterMeshes = [];
+function pond(x, z, r){
+  if (!waterNormal) waterNormal = makeRippleNormal();
+  const nrm = waterNormal.clone(); nrm.needsUpdate = true; nrm.wrapS=nrm.wrapT=THREE.RepeatWrapping; nrm.repeat.set(r*0.5, r*0.5);
+  const m = new THREE.Mesh(new THREE.CircleGeometry(r, 48),
+    new THREE.MeshPhongMaterial({ color:'#2f6c95', emissive:'#103048', specular:'#eaf7ff', shininess:170, transparent:true, opacity:0.82,
+      normalMap:nrm, normalScale:new THREE.Vector2(0.85,0.85), depthWrite:false }));
+  m.rotation.x = -Math.PI/2; m.position.set(x, worldHeight(x,z)+0.1, z); m.renderOrder = 2;
+  scene.add(m); waterMeshes.push(m);
+  // a thin bright shoreline ring so the pond reads clearly against the grass
+  const shore = new THREE.Mesh(new THREE.RingGeometry(r-0.8, r+0.6, 48),
+    new THREE.MeshBasicMaterial({ color:'#bfe6da', transparent:true, opacity:0.35, depthWrite:false }));
+  shore.rotation.x = -Math.PI/2; shore.position.set(x, worldHeight(x,z)+0.12, z); shore.renderOrder = 2; scene.add(shore);
+}
+
+// ---- decoration ----
+const trunkMat = new THREE.MeshStandardMaterial({ color:'#5a3f28', roughness:1 });
+const leafMat  = new THREE.MeshStandardMaterial({ color:'#3f7a3e', roughness:1 });
+const leafMat2 = new THREE.MeshStandardMaterial({ color:'#356b39', roughness:1 });
+const rockMat  = new THREE.MeshStandardMaterial({ color:'#7e8694', roughness:1 });
+const tTrunk = new THREE.CylinderGeometry(0.28, 0.42, 2.2, 6);
+const tLeaf  = new THREE.ConeGeometry(2.1, 4.2, 7);
+const tLeaf2 = new THREE.ConeGeometry(1.5, 3.0, 7);
+const rGeo   = new THREE.DodecahedronGeometry(1, 0);
+
+function tree(x, z, s){
+  const g = new THREE.Group();
+  const t = new THREE.Mesh(tTrunk, trunkMat); t.position.y = 1.1; t.castShadow = true;
+  const l = new THREE.Mesh(tLeaf, leafMat); l.position.y = 3.4; l.castShadow = true;
+  const l2 = new THREE.Mesh(tLeaf2, leafMat2); l2.position.y = 5.0; l2.castShadow = true;
+  g.add(t, l, l2); g.scale.setScalar(s);
+  g.position.set(x, worldHeight(x,z), z); g.rotation.y = Math.sin(x*z)*3;
+  scene.add(g);
+}
+function rock(x, z, s){
+  const m = new THREE.Mesh(rGeo, rockMat);
+  m.scale.set(s*(0.8+0.5*Math.abs(Math.sin(x))), s*(0.6+0.4*Math.abs(Math.cos(z))), s);
+  m.position.set(x, worldHeight(x,z)+0.3*s, z);
+  m.rotation.set(Math.sin(x), Math.cos(z), Math.sin(z));
+  m.castShadow = m.receiveShadow = true; scene.add(m);
+}
+
+export function buildDecoration(keepOut, spawnNature){
+  pond(85, -70, 18); pond(-95, 75, 15); pond(20, 30, 10);
+  let seed = 20240531;
+  const rand = () => (seed = (seed*1664525 + 1013904223) % 4294967296) / 4294967296;
+  for (let i=0;i<180;i++){
+    const x = (rand()-0.5)*MAP*0.94, z = (rand()-0.5)*MAP*0.94;
+    if (keepOut.some(k => Math.hypot(x-k.x, z-k.z) < k.r)) continue;
+    const isRock = rand() >= 0.74;
+    if (spawnNature) spawnNature(x, z, Math.floor(rand()*100000), isRock);   // real KayKit trees/rocks
+    else if (!isRock) tree(x, z, 0.7+rand()*0.9); else rock(x, z, 0.6+rand()); // procedural fallback
+  }
+}
+
+// ---- RTS camera rig ----
+export const cam = {
+  focus: new THREE.Vector3(0,0,0),
+  dist: 56, yaw: Math.PI*0.25, pitch: 0.80, minDist: 22, maxDist: 170,
+};
+let _shake = 0;
+export function addShake(a){ _shake = Math.min(1.5, _shake + a); }   // impulse on big hits / ultimates
+export function tickCamShake(dt){ if (_shake > 0.002){ _shake *= Math.pow(0.0006, dt); updateCamera(); } else if (_shake){ _shake = 0; updateCamera(); } }
+export function updateCamera(){
+  const h = Math.cos(cam.pitch)*cam.dist, y = Math.sin(cam.pitch)*cam.dist;
+  camera.position.set(cam.focus.x + Math.sin(cam.yaw)*h, cam.focus.y + y, cam.focus.z + Math.cos(cam.yaw)*h);
+  if (_shake > 0.002){ camera.position.x += (Math.random()-0.5)*_shake*2.4; camera.position.y += (Math.random()-0.5)*_shake*1.6; camera.position.z += (Math.random()-0.5)*_shake*2.4; }
+  camera.lookAt(cam.focus);
+  sun.position.set(cam.focus.x+70, 105, cam.focus.z+50);
+  sun.target.position.copy(cam.focus);
+}
+export function focusOn(x, z){ cam.focus.set(x, worldHeight(x,z), z); updateCamera(); }
+
+// ---- raycast helpers ----
+const raycaster = new THREE.Raycaster();
+const ndc = new THREE.Vector2();
+export function groundPoint(cx, cy){
+  ndc.set((cx/innerWidth)*2-1, -(cy/innerHeight)*2+1);
+  raycaster.setFromCamera(ndc, camera);
+  const hit = raycaster.intersectObject(terrain, false)[0];
+  return hit ? hit.point : null;
+}
+export function pickFrom(cx, cy, objects){
+  ndc.set((cx/innerWidth)*2-1, -(cy/innerHeight)*2+1);
+  raycaster.setFromCamera(ndc, camera);
+  const hits = raycaster.intersectObjects(objects, true);
+  if (!hits.length) return null;
+  let o = hits[0].object; while (o && !o.userData.ent) o = o.parent;
+  return o ? o.userData.ent : null;
+}
+
+addEventListener('resize', () => {
+  camera.aspect = innerWidth/innerHeight; camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+  composer.setSize(innerWidth, innerHeight);
+});

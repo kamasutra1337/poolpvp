@@ -1,0 +1,352 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="STRATEGY-ONLINE — a 3D real-time strategy of the Sundered Realm. Command Humans, Orcs or Elves, raise heroes, claim the Aethel Shards.">
+<meta name="theme-color" content="#0a0d14">
+<title>STRATEGY-ONLINE — The Sundered Realm</title>
+<style>
+  :root{
+    --bg:        oklch(15% 0.02 260);
+    --bg-deep:   oklch(11% 0.02 264);
+    --surface:   oklch(20% 0.025 262);
+    --ink:       oklch(96% 0.01 260);
+    --muted:     oklch(72% 0.02 262);
+    --line:      oklch(40% 0.03 262 / .35);
+    --gold:      oklch(80% 0.13 85);
+    --gold-deep: oklch(62% 0.13 70);
+    --human:     oklch(68% 0.14 250);
+    --orc:       oklch(72% 0.16 130);
+    --elf:       oklch(82% 0.16 150);
+
+    --text-hero: clamp(3rem, 1rem + 9vw, 8.5rem);
+    --text-h2:   clamp(2rem, 1rem + 3.4vw, 3.6rem);
+    --text-lede: clamp(1.05rem, 0.95rem + 0.7vw, 1.4rem);
+    --space:     clamp(4.5rem, 3rem + 7vw, 11rem);
+    --ease:      cubic-bezier(.16,1,.3,1);
+    --serif:     Georgia, 'Times New Roman', serif;
+    --sans:      system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  }
+  *{box-sizing:border-box;margin:0}
+  html{scroll-behavior:smooth}
+  body{background:var(--bg-deep);color:var(--ink);font-family:var(--sans);line-height:1.6;-webkit-font-smoothing:antialiased;overflow-x:hidden}
+  a{color:inherit;text-decoration:none}
+  img{display:block;max-width:100%}
+  ::selection{background:var(--gold);color:#1a1408}
+
+  .wrap{max-width:1200px;margin-inline:auto;padding-inline:clamp(1.25rem,4vw,3rem)}
+  .eyebrow{font-size:.78rem;letter-spacing:.34em;text-transform:uppercase;color:var(--gold);font-weight:700}
+
+  /* ---------- nav ---------- */
+  header.nav{position:fixed;inset:0 0 auto 0;z-index:50;backdrop-filter:blur(14px);
+    background:linear-gradient(180deg, oklch(11% 0.02 264 / .82), oklch(11% 0.02 264 / .35));
+    border-bottom:1px solid var(--line);transition:transform .4s var(--ease)}
+  .nav .wrap{display:flex;align-items:center;gap:1.5rem;height:66px}
+  .brand{display:flex;align-items:center;gap:.65rem;font-weight:800;letter-spacing:.04em}
+  .brand img{width:30px;height:30px;border-radius:8px}
+  .brand b{color:var(--gold)}
+  nav.links{margin-left:auto;display:flex;gap:1.6rem;font-size:.92rem;color:var(--muted)}
+  nav.links a{transition:color .2s}
+  nav.links a:hover{color:var(--ink)}
+  .btn{display:inline-flex;align-items:center;gap:.55rem;font-weight:700;font-size:.95rem;padding:.7rem 1.35rem;border-radius:999px;
+    border:1px solid var(--line);transition:transform .2s var(--ease),border-color .2s,background .2s;will-change:transform}
+  .btn:hover{transform:translateY(-2px)}
+  .btn.gold{background:linear-gradient(180deg,var(--gold),var(--gold-deep));color:#19130a;border-color:transparent;box-shadow:0 10px 30px oklch(62% 0.13 70 / .35)}
+  .btn.ghost:hover{border-color:var(--gold);color:#fff}
+  @media(max-width:720px){nav.links{display:none}}
+
+  /* ---------- hero ---------- */
+  .hero{position:relative;min-height:100svh;display:flex;align-items:flex-end;padding-bottom:clamp(3rem,8vh,7rem);overflow:hidden}
+  .hero .bg{position:absolute;inset:0;z-index:-2;background:#06090f url('img/world.png') center/cover no-repeat;
+    transform:scale(1.08);filter:saturate(1.05) contrast(1.05)}
+  .hero .veil{position:absolute;inset:0;z-index:-1;background:
+    radial-gradient(120% 80% at 70% 10%, transparent, oklch(8% 0.02 264 / .55) 60%, oklch(7% 0.02 264) 100%),
+    linear-gradient(180deg, oklch(8% 0.02 264 / .7) 0%, transparent 30%, oklch(7% 0.02 264 / .96) 92%)}
+  .hero .glow{position:absolute;z-index:-1;width:60vmax;height:60vmax;border-radius:50%;top:-20vmax;right:-10vmax;
+    background:radial-gradient(circle, oklch(70% 0.13 80 / .22), transparent 60%);filter:blur(20px)}
+  .hero h1{font-size:var(--text-hero);font-weight:850;line-height:.92;letter-spacing:-.02em;text-wrap:balance;
+    text-shadow:0 4px 60px oklch(5% 0 0 / .6)}
+  .hero h1 .o{color:var(--gold)}
+  .hero .lede{max-width:46ch;margin-top:1.5rem;font-size:var(--text-lede);color:oklch(90% 0.01 260)}
+  .hero .cta{display:flex;gap:1rem;flex-wrap:wrap;margin-top:2.4rem}
+  .scroll-cue{position:absolute;left:50%;bottom:1.4rem;transform:translateX(-50%);color:var(--muted);font-size:.7rem;letter-spacing:.3em;text-transform:uppercase;animation:bob 2.4s var(--ease) infinite}
+  @keyframes bob{50%{transform:translate(-50%,-7px)}}
+
+  /* ---------- sections ---------- */
+  section{padding-block:var(--space);position:relative}
+  .sec-head{max-width:60ch}
+  .sec-head h2{font-size:var(--text-h2);font-weight:820;letter-spacing:-.02em;line-height:1.05;margin-top:.7rem;text-wrap:balance}
+  .sec-head p{color:var(--muted);font-size:var(--text-lede);margin-top:1rem;font-family:var(--serif)}
+
+  /* lore */
+  .lore{background:
+    radial-gradient(80% 50% at 100% 0%, oklch(20% 0.05 260 / .5), transparent),
+    var(--bg)}
+  .lore-grid{display:grid;grid-template-columns:1.1fr .9fr;gap:clamp(2rem,5vw,5rem);align-items:center;margin-top:3rem}
+  .lore-grid .col p{font-family:var(--serif);font-size:1.12rem;color:oklch(86% 0.01 260);margin-top:1.2rem}
+  .lore-grid .col p .drop{float:left;font-size:3.4rem;line-height:.8;padding:.1rem .5rem .1rem 0;color:var(--gold);font-weight:800;font-family:var(--sans)}
+  .figure{border-radius:18px;overflow:hidden;border:1px solid var(--line);box-shadow:0 30px 80px oklch(5% 0 0 / .55);transform:perspective(1400px) rotateY(-7deg) rotateX(2deg)}
+  .figure img{width:100%}
+  @media(max-width:880px){.lore-grid{grid-template-columns:1fr}.figure{transform:none}}
+
+  /* races */
+  .races{display:grid;grid-template-columns:repeat(3,1fr);gap:1.25rem;margin-top:3rem}
+  .race{position:relative;border-radius:20px;padding:1.8rem;border:1px solid var(--line);overflow:hidden;
+    background:linear-gradient(180deg, var(--surface), var(--bg));transition:transform .35s var(--ease),border-color .35s}
+  .race:hover{transform:translateY(-8px);border-color:var(--rc)}
+  .race::before{content:"";position:absolute;inset:0 0 auto 0;height:4px;background:var(--rc)}
+  .race .crest{width:54px;height:54px;border-radius:14px;display:grid;place-items:center;font-size:1.7rem;
+    background:color-mix(in oklch, var(--rc) 22%, transparent);color:var(--rc);border:1px solid color-mix(in oklch,var(--rc) 45%, transparent)}
+  .race h3{font-size:1.5rem;font-weight:800;margin:1.1rem 0 .2rem}
+  .race .tag{color:var(--rc);font-weight:700;font-size:.82rem;letter-spacing:.12em;text-transform:uppercase}
+  .race p{color:var(--muted);font-family:var(--serif);margin-top:.9rem;font-size:1.02rem}
+  .race ul{list-style:none;margin-top:1.2rem;display:flex;flex-direction:column;gap:.5rem}
+  .race li{font-size:.9rem;display:flex;gap:.55rem;align-items:flex-start;color:oklch(85% 0.01 260)}
+  .race li::before{content:"◆";color:var(--rc);font-size:.7rem;margin-top:.35rem}
+  @media(max-width:880px){.races{grid-template-columns:1fr}}
+
+  /* features bento */
+  .bento{display:grid;grid-template-columns:repeat(4,1fr);gap:1.1rem;margin-top:3rem}
+  .cell{background:linear-gradient(180deg,var(--surface),var(--bg));border:1px solid var(--line);border-radius:18px;padding:1.5rem;transition:border-color .3s,transform .3s var(--ease)}
+  .cell:hover{border-color:var(--gold);transform:translateY(-4px)}
+  .cell .ic{font-size:1.6rem}
+  .cell h4{font-size:1.12rem;margin:.7rem 0 .35rem;font-weight:800}
+  .cell p{color:var(--muted);font-size:.92rem}
+  .cell.wide{grid-column:span 2}
+  @media(max-width:880px){.bento{grid-template-columns:repeat(2,1fr)}.cell.wide{grid-column:span 2}}
+  @media(max-width:520px){.bento{grid-template-columns:1fr}.cell.wide{grid-column:span 1}}
+
+  /* download */
+  .download{background:
+    radial-gradient(70% 60% at 50% 0%, oklch(22% 0.05 80 / .35), transparent),
+    var(--bg-deep)}
+  .plats{display:grid;grid-template-columns:repeat(3,1fr);gap:1.25rem;margin-top:3rem}
+  .plat{border:1px solid var(--line);border-radius:20px;padding:2rem 1.7rem;text-align:center;background:linear-gradient(180deg,var(--surface),var(--bg));
+    transition:transform .35s var(--ease),border-color .35s}
+  .plat:hover{transform:translateY(-8px);border-color:var(--gold)}
+  .plat .pic{font-size:2.6rem}
+  .plat h3{font-size:1.4rem;font-weight:800;margin:.7rem 0 .2rem}
+  .plat .sub{color:var(--muted);font-size:.88rem;min-height:2.6em}
+  .plat .dl{margin-top:1.3rem;width:100%;justify-content:center}
+  .plat .meta{margin-top:.8rem;font-size:.74rem;color:var(--muted);letter-spacing:.04em}
+  @media(max-width:880px){.plats{grid-template-columns:1fr}}
+
+  footer{border-top:1px solid var(--line);padding-block:3rem;color:var(--muted);font-size:.86rem}
+  footer .wrap{display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap;align-items:center}
+
+  /* reveal */
+  .reveal{opacity:0;transform:translateY(28px);transition:opacity .9s var(--ease),transform .9s var(--ease)}
+  .reveal.in{opacity:1;transform:none}
+  @media(prefers-reduced-motion:reduce){.reveal{opacity:1;transform:none;transition:none}.scroll-cue{animation:none}}
+</style>
+</head>
+<body>
+
+<header class="nav" id="nav">
+  <div class="wrap">
+    <a class="brand" href="#top"><img src="img/logo.png" alt=""><span>STRATEGY<b>-ONLINE</b></span></a>
+    <nav class="links">
+      <a href="#world">World</a><a href="#races">Races</a><a href="#features">Features</a><a href="#download">Download</a>
+    </nav>
+    <button id="lang" class="btn ghost" type="button" aria-label="Язык / Language">RU</button>
+    <a class="btn gold" href="#download">▾ Download</a>
+  </div>
+</header>
+
+<main id="top">
+  <!-- HERO -->
+  <section class="hero" aria-labelledby="hero-h">
+    <div class="bg"></div><div class="veil"></div><div class="glow"></div>
+    <div class="wrap">
+      <p class="eyebrow reveal">Real-time strategy · the Sundered Realm</p>
+      <h1 id="hero-h" class="reveal">STRATEGY<span class="o">-</span>ONLINE</h1>
+      <p class="lede reveal">The sky broke, and the Aethel Shards fell. Raise a kingdom from the ruin, forge a Riftborne champion, and bend three warring peoples to your will — in full 3D.</p>
+      <div class="cta reveal">
+        <a class="btn gold" href="#download">⚔ Get the game</a>
+        <a class="btn ghost" href="#world">Read the lore</a>
+      </div>
+    </div>
+    <div class="scroll-cue">scroll</div>
+  </section>
+
+  <!-- WORLD / LORE -->
+  <section class="lore" id="world" aria-labelledby="world-h">
+    <div class="wrap">
+      <div class="sec-head reveal">
+        <p class="eyebrow">The world</p>
+        <h2 id="world-h">When the Veil tore, the age of kings ended.</h2>
+        <p>And the age of <em>shards</em> began.</p>
+      </div>
+      <div class="lore-grid">
+        <div class="col reveal">
+          <p><span class="drop">A</span>ethelgard was whole once — a realm of nine kingdoms beneath an unbroken sky. Then the <strong>Sundering</strong> came: a Rift opened in the firmament and bled raw light onto the land, shattering the heavens into a thousand falling stars. Where each fell, it burned a crater of impossible power — the <strong>Aethel Shards</strong>.</p>
+          <p>A single shard can raise a fortress overnight, forge an army from ore and will, or crown a mortal as a <strong>Riftborne</strong> — a champion who grows stronger with every life they take. The old crowns turned to ash. In their place rose three peoples, each certain the shards are theirs by right.</p>
+          <p>There is no peace to broker now, only ground to hold. Seize the obelisks that drink the Rift's power. Lead your Riftborne through fire until they are legend. And raze the enemy's hall to its foundation — for whoever holds the last standing keep holds Aethelgard itself.</p>
+        </div>
+        <div class="col reveal">
+          <figure class="figure"><img src="img/keep.png" alt="A blue-roofed stronghold of the Dominion in STRATEGY-ONLINE"></figure>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- RACES -->
+  <section id="races" aria-labelledby="races-h">
+    <div class="wrap">
+      <div class="sec-head reveal">
+        <p class="eyebrow">Three peoples, one sky</p>
+        <h2 id="races-h">Choose your people. Bear their strengths — and their scars.</h2>
+      </div>
+      <div class="races">
+        <article class="race reveal" style="--rc:var(--human)">
+          <div class="crest">⛨</div>
+          <p class="tag">The Dominion</p><h3>Humans</h3>
+          <p>From the ash of the old kingdoms, the Dominion rebuilt with discipline and stone. Where others raid, they endure; where others spend, they prosper.</p>
+          <ul><li>Balanced, versatile roster</li><li>+15% gold from every mine</li><li>Masters of the long siege</li></ul>
+        </article>
+        <article class="race reveal" style="--rc:var(--orc)">
+          <div class="crest">⚔</div>
+          <p class="tag">The Bloodhorde</p><h3>Orcs</h3>
+          <p>Out of the scorched Grimmoor came the Horde — flesh that knits itself whole, fury that does not tire. They do not lay siege. They break the gate and walk through.</p>
+          <ul><li>+24% health, +8% damage</li><li>Warriors regenerate their wounds</li><li>Brutal, unrelenting — but slower</li></ul>
+        </article>
+        <article class="race reveal" style="--rc:var(--elf)">
+          <div class="crest">➶</div>
+          <p class="tag">The Sylvan Court</p><h3>Elves</h3>
+          <p>The last of the Duskwood, swift as the failing light. Their arrows find the heart before the warhorn fades; their mages bend the Rift itself.</p>
+          <ul><li>+18% speed, greater range</li><li>Peerless archers &amp; arcanists</li><li>Lightning-fast — yet fragile</li></ul>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- FEATURES -->
+  <section id="features" class="lore" aria-labelledby="feat-h">
+    <div class="wrap">
+      <div class="sec-head reveal">
+        <p class="eyebrow">What you command</p>
+        <h2 id="feat-h">A full 3D RTS — economy, armies, and heroes that grow into legend.</h2>
+      </div>
+      <div class="bento">
+        <div class="cell wide reveal"><div class="ic">★</div><h4>Riftborne heroes</h4><p>Pick a champion class, then shape it as it levels — Dota-style talent choices (lifesteal, crit, thorns, cooldowns), inventory items, and active artifacts like Town Portal and Blink.</p></div>
+        <div class="cell reveal"><div class="ic">⚡</div><h4>Skills &amp; auto-cast</h4><p>Ground-targeted abilities and ultimates that fire automatically in the heat of battle.</p></div>
+        <div class="cell reveal"><div class="ic">⛓</div><h4>Counters &amp; tech</h4><p>An armor/attack counter table, three tech tiers, and forge &amp; spire research.</p></div>
+        <div class="cell reveal"><div class="ic">♜</div><h4>Towers to level 5</h4><p>Cannon, Tesla and Flame branches — garrison units inside for extra firepower.</p></div>
+        <div class="cell reveal"><div class="ic">⛁</div><h4>Map control</h4><p>Capture Arcane Obelisks for gold, vision and army-wide damage. Slay neutral camps &amp; bosses for loot.</p></div>
+        <div class="cell wide reveal"><div class="ic">📱</div><h4>Play anywhere</h4><p>One real-time engine on desktop and phone. On mobile, auto-focus follows your hero and auto-battle handles the micro, so a tap is all it takes.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- DOWNLOAD -->
+  <section id="download" class="download" aria-labelledby="dl-h">
+    <div class="wrap">
+      <div class="sec-head reveal" style="margin-inline:auto;text-align:center">
+        <p class="eyebrow">Claim your shard</p>
+        <h2 id="dl-h">Download STRATEGY-ONLINE</h2>
+        <p style="margin-inline:auto">Free. The Sundered Realm awaits on every screen.</p>
+      </div>
+      <div class="plats">
+        <div class="plat reveal">
+          <div class="pic">🤖</div><h3>Android</h3>
+          <p class="sub">Installs as a PWA from your browser — touch controls with auto-battle &amp; auto-focus.</p>
+          <a class="btn gold dl" href="downloads/strategy-online.apk">⬇ Download APK</a>
+          <p class="meta">APK in beta · or “Install app” in Chrome</p>
+        </div>
+        <div class="plat reveal">
+          <div class="pic">⌘</div><h3>macOS</h3>
+          <p class="sub">A native client in its own window — no browser. Apple Silicon &amp; Intel.</p>
+          <a class="btn gold dl" href="downloads/STRATEGY-ONLINE-mac.zip">⬇ Download (.zip)</a>
+          <p class="meta">macOS 11+ · ready now</p>
+        </div>
+        <div class="plat reveal">
+          <div class="pic">🪟</div><h3>Windows</h3>
+          <p class="sub">Native desktop client for Windows 10 &amp; 11.</p>
+          <a class="btn gold dl" href="downloads/STRATEGY-ONLINE-win.exe">⬇ Download .exe</a>
+          <p class="meta">Windows 10/11 · build in progress</p>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>© STRATEGY-ONLINE — the Sundered Realm. Original world, art &amp; code.</span>
+    <span>Built with a custom real-time 3D engine.</span>
+  </div>
+</footer>
+
+<script>
+  // scroll reveal
+  const io = new IntersectionObserver((es)=>{ for(const e of es) if(e.isIntersecting){ e.target.classList.add('in'); io.unobserve(e.target); } }, {threshold:.16});
+  document.querySelectorAll('.reveal').forEach((el,i)=>{ el.style.transitionDelay=(Math.min(i,4)*70)+'ms'; io.observe(el); });
+  // hide nav on scroll-down, show on scroll-up
+  let ly=0; const nav=document.getElementById('nav');
+  addEventListener('scroll',()=>{ const y=scrollY; nav.style.transform = (y>ly && y>120)?'translateY(-100%)':'none'; ly=y; }, {passive:true});
+
+  // ---------- bilingual EN / RU ----------
+  const q=(s,c=document)=>c.querySelector(s), qa=(s,c=document)=>[...c.querySelectorAll(s)];
+  // [selector, russian innerHTML]  (single elements)
+  const RU=[
+    ['.nav .btn.gold','▾ Скачать'],
+    ['.hero .eyebrow','Стратегия в реальном времени · Расколотый мир'],
+    ['.hero .lede','Небо раскололось, и упали Осколки Этеля. Подними королевство из руин, выкуй героя-Разломорождённого и подчини три враждующих народа — в полном 3D.'],
+    ['.hero .cta a.gold','⚔ Скачать игру'], ['.hero .cta a.ghost','Читать лор'], ['.scroll-cue','листай'],
+    ['#world .eyebrow','Мир'], ['#world h2','Когда разорвалась Завеса, эпоха королей закончилась.'], ['#world .sec-head p','И началась эпоха <em>осколков</em>.'],
+    ['#races .eyebrow','Три народа, одно небо'], ['#races h2','Выбери народ. Прими его силу — и его шрамы.'],
+    ['#features .eyebrow','Чем ты командуешь'], ['#features h2','Полноценная 3D-RTS — экономика, армии и герои, что становятся легендой.'],
+    ['#download .eyebrow','Забери свой осколок'], ['#download h2','Скачать STRATEGY-ONLINE'], ['#download .sec-head p','Бесплатно. Расколотый мир ждёт на любом экране.'],
+    ['footer .wrap span:first-child','© STRATEGY-ONLINE — Расколотый мир. Оригинальный мир, арт и код.'],
+    ['footer .wrap span:last-child','Собрано на собственном 3D-движке реального времени.'],
+  ];
+  // navigation links + lore paragraphs + race/feature/plat groups
+  const NAV_RU=['Мир','Расы','Особенности','Скачать'];
+  const LORE_RU=[
+    '<span class="drop">Э</span>тельгард был единым — край девяти королевств под нерушимым небом. Затем пришёл <strong>Раскол</strong>: в тверди небес открылся Разлом и пролил на землю сырой свет, разбив небеса на тысячу падающих звёзд. Там, где падала каждая, вспыхивал кратер немыслимой силы — <strong>Осколок Этеля</strong>.',
+    'Один осколок способен за ночь возвести крепость, выковать армию из руды и воли или короновать смертного как <strong>Разломорождённого</strong> — героя, что крепнет с каждой отнятой жизнью. Старые короны обратились в прах. На их месте поднялись три народа, и каждый уверен, что осколки принадлежат им.',
+    'Мира больше не выторговать — есть лишь земля, которую надо удержать. Захватывай обелиски, пьющие силу Разлома. Веди своего Разломорождённого сквозь огонь, пока он не станет легендой. И сровняй вражеский чертог с землёй — ибо кто держит последнюю стоящую Ратушу, держит весь Этельгард.',
+  ];
+  const RACE_RU=[
+    ['Доминион','Люди','Из пепла старых королевств Доминион отстроился дисциплиной и камнем. Где другие грабят — они выстаивают; где другие тратят — они богатеют.',['Сбалансированный универсальный состав','+15% золота с каждой шахты','Мастера долгой осады']],
+    ['Кровавая Орда','Орки','Из выжженного Гриммура пришла Орда — плоть, что сама затягивает раны, ярость, что не знает усталости. Они не ведут осаду. Они ломают ворота и входят.',['+24% здоровья, +8% урона','Воины восстанавливают раны','Жестокие и неутомимые — но медленнее']],
+    ['Сильванский Двор','Эльфы','Последние из Сумеречного леса, быстрые, как гаснущий свет. Их стрелы находят сердце прежде, чем стихнет рог; их маги гнут сам Разлом.',['+18% скорости, больше дальность','Непревзойдённые лучники и маги','Молниеносны — но хрупки']],
+  ];
+  const FEAT_RU=[
+    ['Герои-Разломорождённые','Выбери класс героя и развивай его с уровнями — таланты в стиле Dota (вампиризм, крит, шипы, откаты), инвентарь и активные артефакты вроде Портала и Рывка.'],
+    ['Скилы и авто-каст','Прицельные способности и ультимейты, что сами срабатывают в гуще боя.'],
+    ['Контры и технологии','Таблица контр брони/атаки, три уровня технологий, исследования Кузницы и Шпиля.'],
+    ['Башни до 5 уровня','Ветки Пушка, Тесла и Пламя — засаживай юнитов внутрь для усиления.'],
+    ['Контроль карты','Захватывай Арканские Обелиски ради золота, обзора и урона. Убивай нейтралов и боссов ради лута.'],
+    ['Играй везде','Один движок на ПК и телефоне. На мобилке автофокус следит за героем, а авто-бой берёт микро на себя — хватит одного тапа.'],
+  ];
+  const PLAT_RU=[
+    ['Устанавливается как PWA из браузера — тач-управление с авто-боем и автофокусом.','⬇ Скачать APK','APK в бете · или «Установить» в Chrome'],
+    ['Нативный клиент в своём окне — без браузера. Apple Silicon и Intel.','⬇ Скачать (.zip)','macOS 11+ · готово'],
+    ['Нативный десктоп-клиент для Windows 10 и 11.','⬇ Скачать .exe','Windows 10/11 · сборка в работе'],
+  ];
+  let store=null;
+  function snapshot(){ store={single:RU.map(([s])=>q(s)?.innerHTML), nav:qa('nav.links a').map(a=>a.innerHTML),
+    lore:qa('.lore-grid .col p').map(p=>p.innerHTML), races:qa('.race').map(c=>c.innerHTML),
+    feat:qa('.cell').map(c=>c.innerHTML), plats:qa('.plat').map(c=>c.innerHTML) }; }
+  function setLang(l){
+    if(!store) snapshot();
+    const ru = l==='ru';
+    RU.forEach(([s,html],i)=>{ const el=q(s); if(el) el.innerHTML = ru?html:store.single[i]; });
+    qa('nav.links a').forEach((a,i)=>{ a.innerHTML = ru?NAV_RU[i]:store.nav[i]; });
+    qa('.lore-grid .col p').forEach((p,i)=>{ if(LORE_RU[i]) p.innerHTML = ru?LORE_RU[i]:store.lore[i]; });
+    qa('.race').forEach((c,i)=>{ if(ru&&RACE_RU[i]){ const[tag,h,p,li]=RACE_RU[i];
+      q('.tag',c).textContent=tag; q('h3',c).textContent=h; q('p',c).textContent=p;
+      qa('li',c).forEach((e,j)=>e.textContent=li[j]); } else c.innerHTML=store.races[i]; });
+    qa('.cell').forEach((c,i)=>{ if(ru&&FEAT_RU[i]){ q('h4',c).textContent=FEAT_RU[i][0]; q('p',c).textContent=FEAT_RU[i][1]; } else c.innerHTML=store.feat[i]; });
+    qa('.plat').forEach((c,i)=>{ if(ru&&PLAT_RU[i]){ q('.sub',c).textContent=PLAT_RU[i][0]; q('.dl',c).textContent=PLAT_RU[i][1]; q('.meta',c).textContent=PLAT_RU[i][2]; } else c.innerHTML=store.plats[i]; });
+    document.documentElement.lang=l; q('#lang').textContent = ru?'EN':'RU';
+    try{ localStorage.setItem('so_lang',l); }catch(e){}
+  }
+  let cur='en'; try{ cur=new URLSearchParams(location.search).get('lang')||localStorage.getItem('so_lang')||'en'; }catch(e){} if(cur!=='ru')cur='en';
+  q('#lang').onclick=()=>{ cur=cur==='ru'?'en':'ru'; setLang(cur); };
+  if(cur==='ru') setLang('ru'); else q('#lang').textContent='RU';
+</script>
+</body>
+</html>

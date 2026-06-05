@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="ru"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>STRATEGY-ONLINE — 3D MOBA</title>
+<meta name="description" content="STRATEGY-ONLINE — 3D real-time strategy MOBA. Original universe, 3 races, per-race hero skills, 9 super-abilities, 3v3 online. Play in browser or download for Android.">
+<style>
+  :root{--bg:#080b12;--panel:#121a2a;--line:#26324a;--ink:#dfe7f5;--muted:#8b97ad;--gold:#e7c66a;--accent:#5a8fd8}
+  *{box-sizing:border-box} html,body{margin:0}
+  body{background:radial-gradient(130% 90% at 50% -10%,#16213a,#070a10 65%);color:var(--ink);
+    font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,system-ui,sans-serif;min-height:100vh}
+  a{color:inherit;text-decoration:none}
+  .wrap{max-width:1040px;margin:0 auto;padding:0 22px}
+  header{display:flex;align-items:center;gap:12px;padding:20px 22px;max-width:1040px;margin:0 auto}
+  .logo{font-weight:900;letter-spacing:3px;font-size:18px} .logo b{color:var(--gold)}
+  .srv{margin-left:auto;font-size:12px;color:var(--muted);display:flex;align-items:center;gap:7px}
+  .dot{width:9px;height:9px;border-radius:50%;background:#7fe0a0;box-shadow:0 0 10px #7fe0a0}
+
+  .hero{text-align:center;padding:46px 0 18px}
+  .hero h1{font-size:clamp(40px,9vw,88px);font-weight:900;letter-spacing:3px;margin:0;line-height:1}
+  .hero h1 b{color:var(--gold)}
+  .hero .tag{color:var(--muted);font-size:clamp(15px,2.4vw,20px);margin:14px auto 0;max-width:640px}
+  .cta{display:flex;gap:14px;flex-wrap:wrap;justify-content:center;margin:30px 0 8px}
+  .btn{display:inline-flex;align-items:center;gap:10px;padding:15px 28px;border-radius:14px;font-weight:800;font-size:16px;
+    border:1.5px solid var(--line);background:linear-gradient(180deg,#1d2940,#131c2e);box-shadow:0 14px 40px rgba(0,0,0,.45);transition:.16s}
+  .btn:hover{transform:translateY(-2px);border-color:var(--gold)}
+  .btn.primary{border-color:var(--gold);background:linear-gradient(180deg,#2f3d5c,#1a2336)}
+  .btn .ic{font-size:20px}
+  .hint{color:var(--muted);font-size:12.5px;text-align:center;margin-top:6px}
+
+  .shot{max-width:920px;margin:34px auto 0;border-radius:18px;overflow:hidden;border:1px solid var(--line);box-shadow:0 30px 80px rgba(0,0,0,.6);
+    aspect-ratio:16/8;background:linear-gradient(135deg,#0e1626,#070b12);display:flex;align-items:center;justify-content:center;position:relative}
+  .shot .ph{position:absolute;inset:0;background:
+     radial-gradient(60% 80% at 20% 30%,rgba(90,143,216,.22),transparent 60%),
+     radial-gradient(50% 70% at 80% 70%,rgba(231,198,106,.16),transparent 60%)}
+  .shot .play{position:relative;z-index:1;display:inline-flex;align-items:center;gap:12px;padding:18px 34px;border-radius:16px;
+    border:1.5px solid var(--gold);background:rgba(20,28,46,.7);backdrop-filter:blur(4px);font-weight:900;font-size:20px;letter-spacing:1px}
+  .shot .play:hover{transform:scale(1.03)}
+
+  .sec{padding:54px 0 8px} .sec h2{text-align:center;font-size:clamp(24px,4vw,34px);font-weight:800;margin:0 0 6px} .sec h2 b{color:var(--gold)}
+  .sec .lead{text-align:center;color:var(--muted);margin:0 auto 28px;max-width:600px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px}
+  .card{background:linear-gradient(180deg,#141d2e,#0d1422);border:1px solid var(--line);border-radius:16px;padding:22px}
+  .card .e{font-size:30px} .card h3{margin:10px 0 6px;font-size:17px} .card p{margin:0;color:var(--muted);font-size:13.5px}
+
+  .dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px;margin-top:8px}
+  .plat{background:linear-gradient(180deg,#141d2e,#0d1422);border:1px solid var(--line);border-radius:16px;padding:24px;text-align:center}
+  .plat .pe{font-size:38px} .plat h3{margin:10px 0 4px} .plat .meta{color:var(--muted);font-size:12px;min-height:32px}
+  .plat .pb{display:inline-block;margin-top:12px;padding:12px 22px;border-radius:11px;font-weight:800;font-size:14px;border:1.5px solid var(--gold);background:linear-gradient(180deg,#2f3d5c,#1a2336)}
+  .plat .pb.ghost{border-color:var(--line);background:linear-gradient(180deg,#1d2940,#131c2e)}
+
+  footer{text-align:center;color:var(--muted);font-size:12px;padding:46px 22px 34px}
+  footer b{color:var(--ink)}
+</style></head>
+<body>
+<header>
+  <div class="logo">STRATEGY-<b>ONLINE</b></div>
+  <div class="srv"><span class="dot"></span><span id="srvtxt">server online</span></div>
+</header>
+
+<main class="wrap">
+  <section class="hero">
+    <h1>STRATEGY-<b>ONLINE</b></h1>
+    <p class="tag">3D-стратегия в реальном времени в стиле MOBA. Свой мир, 3 расы, у каждого героя — свои скиллы под расу, 9 супер-способностей и онлайн 3 на 3.</p>
+    <div class="cta">
+      <a class="btn primary" href="/game/" target="_blank"><span class="ic">▶</span> Играть в браузере</a>
+      <a class="btn" href="https://github.com/NArekoman/strategy-online/releases/download/v1.0/STRATEGY-ONLINE.apk" download><span class="ic">🤖</span> Скачать для Android</a>
+    </div>
+    <div class="hint">Браузер — Windows · Mac · Linux · телефон. Онлайн подключается автоматически.</div>
+
+    <a class="shot" href="/game/" target="_blank"><div class="ph"></div><div class="play">▶ Запустить</div></a>
+  </section>
+
+  <section class="sec">
+    <h2>Что внутри</h2>
+    <p class="lead">Полноценная 3D-RTS/MOBA — оригинальные модели, герои, скиллы и онлайн-лобби.</p>
+    <div class="grid">
+      <div class="card"><div class="e">⚔️</div><h3>3 расы</h3><p>Люди, орки, эльфы — разные размеры, цвета подсветки и стиль боя. Орки крупнее, эльфы ловчее.</p></div>
+      <div class="card"><div class="e">🦸</div><h3>Герои со скиллами под расу</h3><p>Мечник, маг и лучник — у каждого свои способности и оружие в зависимости от расы (топор/кинжалы, огонь/вода/воздух, лук/арбалет/рогатка).</p></div>
+      <div class="card"><div class="e">✦</div><h3>9 супер-способностей</h3><p>Прыжок, исцеление, рывок, стан, щит, телепорт, ярость, метеор, лёд — выбираешь перед матчем.</p></div>
+      <div class="card"><div class="e">🌐</div><h3>Онлайн 3 на 3</h3><p>Регистрация, лобби, комнаты: выбираешь расу/героя/скилл, жмёшь «готов», хост стартует. Пустые слоты — боты.</p></div>
+      <div class="card"><div class="e">🏰</div><h3>MOBA-карта</h3><p>Три линии, башни 5 уровня, ратуши-фонтаны, авто-возрождение с растущим кулдауном, авто-атака и авто-игра.</p></div>
+      <div class="card"><div class="e">📱</div><h3>Мобильное управление</h3><p>Виртуальный джойстик, бар скиллов по дуге, мини-карта, авто-атака — заточено под телефон.</p></div>
+    </div>
+  </section>
+
+  <section class="sec" id="download">
+    <h2>Скачать <b>клиент</b></h2>
+    <p class="lead">Сервер уже онлайн. Android — установочный файл. Windows и Mac — играй прямо в браузере (без установки).</p>
+    <div class="dl">
+      <div class="plat"><div class="pe">🤖</div><h3>Android</h3><div class="meta">Установочный APK · онлайн-мультиплеер</div><a class="pb" href="https://github.com/NArekoman/strategy-online/releases/download/v1.0/STRATEGY-ONLINE.apk" download>Скачать .apk</a></div>
+      <div class="plat"><div class="pe">🪟</div><h3>Windows</h3><div class="meta">Играй в браузере — без установки</div><a class="pb ghost" href="/game/" target="_blank">Играть в браузере</a></div>
+      <div class="plat"><div class="pe">🍎</div><h3>macOS</h3><div class="meta">Играй в браузере — без установки</div><a class="pb ghost" href="/game/" target="_blank">Играть в браузере</a></div>
+    </div>
+    <div class="hint" style="margin-top:14px">Android: при установке разреши «неизвестные источники». Игра не оптимизирована под слабые телефоны — это активная разработка.</div>
+  </section>
+</main>
+
+<footer>
+  STRATEGY-ONLINE · оригинальная вселенная · <b id="ver">v1.0</b><br>
+  Сделано на Three.js. Сервер на Railway. <span style="opacity:.7">© 2026</span>
+</footer>
+
+<script>
+  // tiny liveness ping to the same host
+  fetch('/healthz').then(r=>r.ok&&(document.getElementById('srvtxt').textContent='server online')).catch(()=>{
+    document.getElementById('srvtxt').textContent='server offline'; document.querySelector('.dot').style.background='#ff6a6a'; });
+</script>
+</body></html>

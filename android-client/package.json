@@ -1,0 +1,17 @@
+{
+  "name": "strategy-online-android",
+  "version": "1.0.0",
+  "private": true,
+  "description": "STRATEGY-ONLINE — Android client (Capacitor WebView wrapper around the 3D RTS web build)",
+  "scripts": {
+    "sync": "cap sync android",
+    "open": "cap open android"
+  },
+  "dependencies": {
+    "@capacitor/android": "^6.2.0",
+    "@capacitor/core": "^6.2.0"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^6.2.0"
+  }
+}

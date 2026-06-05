@@ -1,0 +1,61 @@
+# Unity generated
+[Ll]ibrary/
+[Tt]emp/
+[Oo]bj/
+[Bb]uild/
+[Bb]uilds/
+[Ll]ogs/
+[Uu]ser[Ss]ettings/
+[Mm]emoryCaptures/
+[Rr]ecordings/
+
+# Asset meta files for empty/ignored folders
+/[Aa]ssets/AssetStoreTools*
+/[Aa]ssets/Plugins/Editor/JetBrains*
+
+# Visual Studio / Rider / VS Code
+.vs/
+.vscode/
+.idea/
+*.csproj
+*.sln
+*.user
+*.unityproj
+*.suo
+*.tmp
+*.booproj
+*.svd
+*.pidb
+*.pdb
+*.mdb
+*.opendb
+*.VC.db
+
+# Gradle / Android / iOS build artifacts
+*.apk
+*.aab
+*.ipa
+*.unitypackage
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Node
+node_modules/
+*.log
+
+# Android / Gradle build artifacts
+.gradle/
+android-client/android/app/build/
+android-client/android/build/
+android-client/android/capacitor-cordova-android-plugins/build/
+local.properties
+.cxx/
+
+# Runtime / secrets
+3d-prototype/server/users.json
+.env
+
+# Crashlytics / Photon secrets (keep AppIds out of source)
+PhotonServerSettings.asset
