@@ -372,4 +372,15 @@ export function updateCameraControls(dt){
       else { g.visible=false; if (pl.rangeRing) pl.rangeRing.visible=false; }
     }
   }
+
+  // show a range ring around a SELECTED tower so you can see (and plan) its coverage
+  const selTower = (selection.length===1 && selection[0] && selection[0].type==='tower' && selection[0].alive) ? selection[0] : null;
+  if (selTower){
+    if (!selRangeRing){ selRangeRing = new THREE.Mesh(new THREE.RingGeometry(0.965, 1.0, 56),
+        new THREE.MeshBasicMaterial({ color:0x7fd0ff, transparent:true, opacity:0.45, side:THREE.DoubleSide, depthWrite:false }));
+      selRangeRing.rotation.x = -Math.PI/2; selRangeRing.renderOrder = 4; scene.add(selRangeRing); }
+    const R = selTower.range || 24, p = selTower.mesh.position;
+    selRangeRing.scale.set(R, R, R); selRangeRing.position.set(p.x, worldHeight(p.x, p.z)+0.3, p.z); selRangeRing.visible = true;
+  } else if (selRangeRing) selRangeRing.visible = false;
 }
+let selRangeRing = null;

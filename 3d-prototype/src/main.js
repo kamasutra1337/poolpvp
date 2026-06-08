@@ -349,8 +349,11 @@ function renderTdHud(){
   const el = document.getElementById('tdhud'); if (!el) return;
   if (S.state.mode!=='td'){ if (el.style.display!=='none') el.style.display='none'; return; }
   el.style.display = 'flex';
-  const left = tdQueue.length + S.units().filter(u=>u._td && u.alive).length;   // monsters still to deal with this wave
-  el.innerHTML = `<span class="li">❤ ${Math.max(0,tdLives)}</span><span class="wv">WAVE ${tdWave}/${TD_TOTAL}</span><span class="lf">${left} left</span>`;
+  const alive = S.units().filter(u=>u._td && u.alive).length;
+  const left = tdQueue.length + alive;   // monsters still to deal with this wave
+  const lull = tdQueue.length===0 && alive===0 && tdWave < TD_TOTAL;
+  const tail = lull ? `<span class="nx">▶ next ${Math.max(0,Math.ceil(tdBetweenT))}s</span>` : `<span class="lf">${left} left</span>`;
+  el.innerHTML = `<span class="li">❤ ${Math.max(0,tdLives)}</span><span class="wv">WAVE ${tdWave}/${TD_TOTAL}</span>${tail}`;
 }
 function updateTd(dt){
   if (S.state.mode!=='td' || !tdActive) return;
