@@ -526,7 +526,7 @@ function applyLang(){
 const _langBtn = document.getElementById('langbtn'); if (_langBtn) _langBtn.onclick = ()=>{ toggleLang(); applyLang(); };
 
 // ---- intro: choose race + difficulty + your hero, then it spawns ----
-let chosenDiff = 'captain', chosenRace = 'human', chosenMode = 'skirmish', chosenUlt = 'valorleap', _matchRoster = null;
+let chosenDiff = 'captain', chosenRace = 'human', chosenMode = 'skirmish', chosenUlt = 'valorleap', _matchRoster = null, selectedHero = 'warden';
 function chooseHero(ck){
   S.state.mode = chosenMode;
   if (chosenMode!=='td'){ clearTdRoad(); tdActive = false; }   // leaving TD → remove the painted road + stop wave logic
@@ -724,55 +724,55 @@ function startFromRoom(roster, hostId, reconnect){
   _matchRoster = null;
   if (net.isOnline() && hostId && me.clientId){ netsync.startNetSync(hostId, me.clientId); }   // begin in-match hero sync
 }
+// short RU blurbs so each option button explains itself at a glance
+const MODE_INFO = { skirmish:{name:'Стратегия · RTS', desc:'Полноценная RTS: строй базу, обучай армию, снеси вражескую Ратушу'},
+                    moba:{name:'Rift Clash · MOBA', desc:'Как в Доте: один герой, три линии башен, разрушь вражеский Алтарь'},
+                    td:{name:'Tower Defense', desc:'Строй башни вдоль дороги и останови 100 волн монстров до твоего Ядра'} };
+const RACE_INFO = { human:'Сбалансированная раса — крепкие универсалы',
+                    orc:'Орки — живучие, больше HP у воинов',
+                    elf:'Эльфы — быстрые и манёвренные' };
+// build one self-describing option button (title + one-line description)
+function optBtn(group, on, title, desc, onClick){
+  const b = document.createElement('div'); b.className = 'diff-btn' + (on?' on':'');
+  b.innerHTML = `<div class="bt">${title}</div>` + (desc?`<div class="bd">${desc}</div>`:'');
+  b.onclick = () => { for (const c of group.children) c.classList.remove('on'); b.classList.add('on'); onClick(); };
+  group.appendChild(b); return b;
+}
 function showHeroPick(){
-  const skRow = document.getElementById('hp-skmap');
-  const tdRow = document.getElementById('hp-tdmap');
-  const syncMapRows = () => { if (skRow) skRow.style.display = (chosenMode==='skirmish') ? 'flex' : 'none';
-                              if (tdRow) tdRow.style.display = (chosenMode==='td') ? 'flex' : 'none'; };
-  const mr = document.getElementById('hp-mode');
+  const $sec = id => document.getElementById(id);
+  const syncSections = () => {   // show only the sections that matter for the chosen mode
+    const td = chosenMode==='td', moba = chosenMode==='moba', sk = chosenMode==='skirmish';
+    $sec('hp-skmap-sec').style.display = sk ? 'flex' : 'none';
+    $sec('hp-tdmap-sec').style.display = td ? 'flex' : 'none';
+    $sec('hp-race-sec').style.display  = td ? 'none' : 'flex';
+    $sec('hp-diff-sec').style.display  = td ? 'none' : 'flex';
+    $sec('hp-ult-sec').style.display   = td ? 'none' : 'flex';
+    $sec('hp-hero-sec').style.display  = td ? 'none' : 'flex';
+    const lb = $sec('hp-launch'); if (lb){ lb.textContent = td ? 'ЗАЩИЩАТЬ 🏰' : 'В БОЙ ⚔'; lb.disabled = false; }
+  };
+  const mr = $sec('hp-mode');
   if (mr){ mr.innerHTML = '';
-    const MODE_LABEL = { skirmish:'Skirmish · RTS', moba:'Rift Clash · MOBA', td:'Tower Defense' };
     for (const mk of ['skirmish','moba','td']){ const M = GAME_MODES[mk]; if (!M) continue;
-      const b = document.createElement('div'); b.className = 'diff-btn' + (mk===chosenMode?' on':'');
-      b.textContent = MODE_LABEL[mk] || M.name; b.title = M.desc;
-      b.onclick = () => { chosenMode = mk; for (const c of mr.children) c.classList.remove('on'); b.classList.add('on'); syncMapRows(); };
-      mr.appendChild(b);
+      const info = MODE_INFO[mk] || { name:M.name, desc:M.desc };
+      optBtn(mr, mk===chosenMode, info.name, info.desc, () => { chosenMode = mk; syncSections(); });
     }
-    const mp = document.createElement('div'); mp.className = 'diff-btn'; mp.textContent = '🌐 Multiplayer'; mp.title = 'Online lobby (foundation — fills with bots until a server is live)';
-    mp.onclick = () => showLobby();
-    mr.appendChild(mp);
+    optBtn(mr, false, '🌐 Мультиплеер', 'Онлайн-лобби — игра против друзей или ботов', () => showLobby());
   }
-  // skirmish map picker (size + feature mix) — only relevant in RTS mode
+  const skRow = $sec('hp-skmap');
   if (skRow){ skRow.innerHTML = '';
     for (const mk of ['duel','valley','frontier']){ const M = SKIRMISH_MAPS[mk];
-      const b = document.createElement('div'); b.className = 'diff-btn' + (mk===chosenSkirmishMap?' on':'');
-      b.innerHTML = `${M.name} <small style="opacity:.7">· ${M.size}</small>`; b.title = M.desc;
-      b.onclick = () => { chosenSkirmishMap = mk; for (const c of skRow.children) c.classList.remove('on'); b.classList.add('on'); };
-      skRow.appendChild(b);
-    }
-  }
-  // tower-defense map picker — 5 roads, only relevant in TD mode
+      optBtn(skRow, mk===chosenSkirmishMap, `${M.name} · ${M.size}`, M.desc, () => { chosenSkirmishMap = mk; }); } }
+  const tdRow = $sec('hp-tdmap');
   if (tdRow){ tdRow.innerHTML = '';
     for (const mk of ['serpent','switchback','longmarch','spiral','crossroads']){ const M = TD_MAPS[mk];
-      const b = document.createElement('div'); b.className = 'diff-btn' + (mk===chosenTdMap?' on':'');
-      b.innerHTML = `${M.name} <small style="opacity:.7">· ${M.size}</small>`; b.title = M.desc;
-      b.onclick = () => { chosenTdMap = mk; for (const c of tdRow.children) c.classList.remove('on'); b.classList.add('on'); };
-      tdRow.appendChild(b);
-    }
-  }
-  syncMapRows();
-  const rr = document.getElementById('hp-race');
+      optBtn(tdRow, mk===chosenTdMap, `${M.name} · ${M.size}`, M.desc, () => { chosenTdMap = mk; }); } }
+  const rr = $sec('hp-race');
   if (rr){ rr.innerHTML = '';
     for (const rk of RACE_PICKS){ const R = RACES[rk];
-      const b = document.createElement('div'); b.className = 'diff-btn' + (rk===chosenRace?' on':'');
-      b.textContent = t(R.name); b.title = t(R.perkDesc);
-      b.onclick = () => { chosenRace = rk; for (const c of rr.children) c.classList.remove('on'); b.classList.add('on'); renderHeroCards(); };  // skills differ per race → redraw cards
-      rr.appendChild(b);
-    }
-  }
-  // SUPER ABILITY picker (active ultimate): 9 illustrated options, choose one
-  const ur = document.getElementById('hp-ult');
-  if (ur){ ur.innerHTML = `<div class="cap">${getLang()==='ru'?'Супер-способность':'Super ability'}</div>`;
+      optBtn(rr, rk===chosenRace, t(R.name), RACE_INFO[rk] || t(R.perkDesc||''), () => { chosenRace = rk; renderHeroes(); }); } }   // skills differ per race → redraw
+  // SUPER ABILITY picker (active ultimate): illustrated options
+  const ur = $sec('hp-ult');
+  if (ur){ ur.innerHTML = '';
     const grid = document.createElement('div'); grid.className = 'ult-grid';
     for (const uk of ULTIMATE_PICKS){ const U = ULTIMATES[uk];
       const o = document.createElement('div'); o.className = 'ult-opt' + (uk===chosenUlt?' on':'');
@@ -783,38 +783,42 @@ function showHeroPick(){
     }
     ur.appendChild(grid);
   }
-  const dr = document.getElementById('hp-diff');
+  const dr = $sec('hp-diff');
   if (dr){ dr.innerHTML = '';
     for (const dk of DIFF_PICKS){ const D = DIFFICULTY[dk];
-      const b = document.createElement('div'); b.className = 'diff-btn' + (dk===chosenDiff?' on':'');
-      b.textContent = t(D.label); b.title = t(D.desc);
-      b.onclick = () => { chosenDiff = dk; for (const c of dr.children) c.classList.remove('on'); b.classList.add('on'); };
-      dr.appendChild(b);
-    }
-  }
-  renderHeroCards();
-  document.getElementById('heropick').style.display = 'flex';
+      optBtn(dr, dk===chosenDiff, t(D.label), t(D.desc||''), () => { chosenDiff = dk; }); } }
+  renderHeroes();
+  syncSections();
+  const launch = $sec('hp-launch');
+  if (launch) launch.onclick = () => chooseHero(chosenMode==='td' ? (selectedHero||'warden') : selectedHero);
+  $sec('heropick').style.display = 'flex';
 }
-// hero cards reflect the CHOSEN RACE: each race has its own ability set + illustrated icons
-function renderHeroCards(){
-  const row = document.getElementById('hp-row'); if (!row) return;
-  // keep the active race button highlighted after a redraw
-  const rr = document.getElementById('hp-race');
-  if (rr) for (let i=0;i<RACE_PICKS.length && i<rr.children.length;i++) rr.children[i].classList.toggle('on', RACE_PICKS[i]===chosenRace);
-  row.innerHTML = '';
-  const uw = getLang()==='ru' ? 'откр. L' : 'unlock L';
+// hero picker: a compact grid of avatar tiles → clicking one opens a details "drawer" with its kit
+function renderHeroes(){
+  const grid = document.getElementById('hp-heroes'); if (!grid) return;
+  grid.innerHTML = '';
   for (const ck of HERO_PICKS){
     const HC = HERO_CLASSES[ck];
-    const set = (HERO_ABILITIES[ck] && HERO_ABILITIES[ck][chosenRace]) || HC.abilities;
-    const skills = set.map(id => { const a = ABILITIES[id]; if (!a) return '';
-      return `<div class="sk"><span class="si art" style="background-image:url('${skillIconURL(id, a.color, a.art)}')"></span><div><b>${t(a.name)}</b> <small>· ${uw}${a.unlock}</small><br><small>${t(a.desc)}</small></div></div>`; }).join('');
-    const card = document.createElement('div'); card.className = 'hero-card';
-    const crest = `<span class="hcrest" style="background-image:url('${heroIconURL(HC)}');border-color:${HC.accent}"></span>`;
-    const role = HC.role ? `<span class="hrole" style="color:${HC.accent}">${t(HC.role)}</span>` : '';
-    card.innerHTML = `<div class="hhead">${crest}<div class="hhtxt"><div class="hn" style="color:${HC.accent}">${t(HC.name)}</div>${role}</div></div><div class="hd">${t(HC.desc)}</div>${skills}<div class="pick">${t('Choose')} ${t(HC.name)}</div>`;
-    card.onclick = () => chooseHero(ck);
-    row.appendChild(card);
+    const tile = document.createElement('div'); tile.className = 'htile' + (ck===selectedHero?' on':'');
+    tile.innerHTML = `<div class="av" style="background-image:url('${heroIconURL(HC)}');border-color:${HC.accent}"></div>`
+      + `<div class="hnm" style="color:${HC.accent}">${t(HC.name)}</div>` + (HC.role?`<div class="hrl" style="color:${HC.accent}">${t(HC.role)}</div>`:'');
+    tile.title = t(HC.desc);
+    tile.onclick = () => { selectedHero = ck; for (const c of grid.children) c.classList.remove('on'); tile.classList.add('on'); renderHeroDrawer(); };
+    grid.appendChild(tile);
   }
+  renderHeroDrawer();
+}
+function renderHeroDrawer(){
+  const d = document.getElementById('hp-herodetail'); if (!d) return;
+  const HC = HERO_CLASSES[selectedHero]; if (!HC){ d.classList.remove('open'); return; }
+  const set = (HERO_ABILITIES[selectedHero] && HERO_ABILITIES[selectedHero][chosenRace]) || HC.abilities;
+  const uw = getLang()==='ru' ? 'откр. ур.' : 'unlock L';
+  const skills = set.map(id => { const a = ABILITIES[id]; if (!a) return '';
+    return `<div class="sk"><span class="si" style="background-image:url('${skillIconURL(id, a.color, a.art)}')"></span><div><b style="color:${a.color||'#fff'}">${t(a.name)}</b> <small>· ${uw}${a.unlock}</small><br><small>${t(a.desc)}</small></div></div>`; }).join('');
+  const crest = `<div class="hdav" style="background-image:url('${heroIconURL(HC)}');border-color:${HC.accent}"></div>`;
+  d.innerHTML = `<div class="hdcard">${crest}<div><div class="hdnm" style="color:${HC.accent}">${t(HC.name)}</div>`
+    + (HC.role?`<div class="hdrole" style="color:${HC.accent}">${t(HC.role)}</div>`:'') + `<div class="hddesc">${t(HC.desc)}</div>${skills}</div></div>`;
+  d.classList.add('open');
 }
 
 // debug: ?foc=x,z jumps the camera there (used to eyeball map areas in headless screenshots)
@@ -905,7 +909,8 @@ if (_params.get('leapdiag')){                     // ?leapdiag → force a Warde
     if (_mp==='auth') showAuth(); else if (_mp==='lobby'){ online=true; showLobby(); }
     else if (_mp==='room'){ online=true; showLobby(); net.createRoom('Rift Clash'); }
     else showMenu();
-  } else if (account.isLoggedIn()) showMenu();     // returning player → straight to the menu
+  } else if (_params.get('pick')){ if (!account.isLoggedIn()) account.register('tester@strategy.online','1234','Tester'); showHeroPick(); }   // ?pick=1 → jump to the mode/hero screen (debug/screenshots)
+  else if (account.isLoggedIn()) showMenu();       // returning player → straight to the menu
   else showAuth();                                 // new session → register / sign in first
   checkForUpdate(!!_params.get('update'));         // on entry: compare baked version vs server → offer ОБНОВИТЬ (?update=1 forces it)
 }
