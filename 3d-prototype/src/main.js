@@ -14,7 +14,7 @@ import { updateCameraControls, controls, clearSel, selection, selectEntity, sele
 import { updateTop, updateCard, drawMini, checkOverlay, checkAlert, jumpToAlert, renderAnnounce, applyServerMMR } from './hud.js';
 import { makeRallyFlag } from './models.js';
 import { t, getLang, toggleLang } from './i18n.js';
-import { updateFx, updateHealthBars } from './fx.js';
+import { updateFx, updateHealthBars, burst as fxBurst, shockwave as fxShock, floatText as fxFloat } from './fx.js';
 import { startAudio, startAmbient, toggleMute, isMuted, sfx } from './audio.js';
 import { loadAssets, animateCharacters, randTree, randRock } from './assets.js';
 
@@ -280,6 +280,27 @@ let chosenTdMap = 'serpent';
 const TD_TOTAL = 100;                          // number of waves to survive
 let tdCore = TD_MAPS.serpent.core, tdRoad = TD_MAPS.serpent.road;
 let tdLives = 0, tdWave = 0, tdQueue = [], tdSpawnT = 0, tdBetweenT = 0, tdActive = false;
+// player active powers (free, on cooldown) — active agency beyond building towers
+const TD_ABILITIES = { meteor:{ name:'Meteor', radius:20, cdMax:22 }, freeze:{ name:'Freeze', slow:0.32, dur:4.5, cdMax:34 } };
+let tdCd = { meteor:0, freeze:0 };
+function tdCast(id){
+  if (S.state.mode!=='td' || !tdActive || S.state.status!=='play' || tdCd[id]>0) return;
+  const A = TD_ABILITIES[id]; const marchers = S.units().filter(u=>u._td && u.alive);
+  if (id==='meteor'){
+    if (!marchers.length) return;                              // nothing to nuke
+    let best=marchers[0], bd=1e9; for (const u of marchers){ const d=Math.hypot(u.mesh.position.x-tdCore.x, u.mesh.position.z-tdCore.z); if (d<bd){ bd=d; best=u; } }
+    const x=best.mesh.position.x, z=best.mesh.position.z, gy=worldHeight(x,z);
+    const dmg = 220 + tdWave*45;                               // scales so it stays relevant
+    fxShock(x, gy, z, '#ff7a2a', A.radius, 0.6); fxBurst(new THREE.Vector3(x, gy+2, z), '#ff7a2a', 30, A.radius*0.5, 6);
+    for (const u of marchers){ if (Math.hypot(u.mesh.position.x-x, u.mesh.position.z-z) <= A.radius) S.dealDamage(u, dmg, { owner:PLAYER, atkType:'siege' }); }
+    sfx('boom');
+  } else if (id==='freeze'){
+    for (const u of marchers){ u.slow = { mul:A.slow, t:A.dur }; const p=u.mesh.position; fxBurst(new THREE.Vector3(p.x, p.y+1.5, p.z), '#9fe8ff', 6, 1.5, 3); }
+    S.state.announce = { text:'❄ FROZEN', color:'#9fe8ff', owner:PLAYER, age:0 }; sfx('zap');
+  }
+  tdCd[id] = A.cdMax;
+}
+window.tdCast = tdCast;
 let tdRoadMeshes = [];
 function clearTdRoad(){ for (const m of tdRoadMeshes){ scene.remove(m); if (m.geometry) m.geometry.dispose(); if (m.material) m.material.dispose(); } tdRoadMeshes.length = 0; }
 // paint the road so the player can SEE where monsters march & where to build — worn tiles + a red spawn portal + a blue Core ring
@@ -307,6 +328,7 @@ function buildTdMap(def){
   S.state.res[PLAYER].gold = 500; S.state.res[PLAYER].wood = 360;   // starting build fund
   S.recomputeFood();
   tdLives = 20; tdWave = 0; tdQueue = []; tdSpawnT = 0; tdBetweenT = 3; tdActive = true;   // first wave after 3s
+  tdCd = { meteor:0, freeze:0 };
   S.state.tdBetween = false;
   focusOn(tdCore.x*0.35, tdCore.z*0.2);
 }
@@ -377,6 +399,8 @@ function renderTdHud(){
 function updateTd(dt){
   if (S.state.mode!=='td' || !tdActive) return;
   renderTdHud();
+  tdCd.meteor = Math.max(0, tdCd.meteor - dt); tdCd.freeze = Math.max(0, tdCd.freeze - dt);   // tick power cooldowns
+  S.state.tdCd = tdCd;                                                                          // expose for the HUD buttons
   if (S.state.status!=='play') return;
   // drive every marcher along the road with its OWN waypoint follower (robust — no RTS order queue, so they never freeze),
   // and retire any that reach the Core (−1 life)
@@ -1247,9 +1271,19 @@ if (_test){
     const g=spawn('grunt'), r=spawn('runner'), b=spawn('brute'), wr=spawn('wraith');
     enemiesOk = !!(g&&r&&b&&wr) && r.speed>g.speed && b.maxHp>g.maxHp && wr.flying===true && (window.__errs||[]).length===_eE;
     tdActive=false; S.state.mode='skirmish'; }
+  // TD player powers: Meteor damages the cluster nearest the Core, Freeze slows everyone — both go on cooldown
+  let tdPowersOk=false; { const _eP=(window.__errs||[]).length;
+    S.state.mode='td'; S.resetWorld(); resetAI(); buildTdMap();
+    startTdWave(); while (tdQueue.length) spawnTdEnemy(tdQueue.shift());
+    const m = S.units().filter(u=>u._td && u.alive); m.forEach(u=>{ u.maxHp = u.hp = 1e6; });   // unkillable so meteor doesn't one-shot them (leaves targets for the freeze check)
+    const hp0 = m.reduce((s,u)=>s+u.hp,0);
+    tdCast('meteor'); const meteorHit = m.reduce((s,u)=>s+u.hp,0) < hp0 && tdCd.meteor>0;
+    tdCast('freeze'); const froze = m.some(u=>u.slow) && tdCd.freeze>0;
+    tdPowersOk = meteorHit && froze && (window.__errs||[]).length===_eP;
+    tdActive=false; S.state.mode='skirmish'; }
   // AUTO-UPDATE: the version-compare drives the ОБНОВИТЬ prompt (newer server build → update available)
   const updateOk = updateAvailable(100,{build:101})===true && updateAvailable(100,{build:100})===false && updateAvailable(100,{build:99})===false && updateAvailable(100,null)===false;
-  document.title = `TEST gold=${Math.floor(S.state.res[0].gold)} pUnits=${pU} status=${S.state.status} heroes=${heroes} fly=${fly} creeps=${creeps} boss=${boss} skmapOk=${skmapOk} tdOk=${tdOk} enemiesOk=${enemiesOk} updateOk=${updateOk} abilOk=${abilOk} castOk=${castOk} flyH=${gwFlyH} itemOk=${itemOk} shopOk=${shopOk} obeliskOk=${obeliskOk} spireOk=${spireOk} alertOk=${alertOk} garrisonOk=${garrisonOk} xpDmgOk=${xpDmgOk} vetDmgOk=${vetDmgOk} xpBldOk=${xpBldOk} superOk=${superOk} campOk=${campOk} autoCastOk=${autoCastOk} leadXpOk=${leadXpOk} repairBtnOk=${repairBtnOk} bUpOk=${bUpOk} diffOk=${diffOk} tower5Ok=${tower5Ok} talentOk=${talentOk} activeOk=${activeOk} wardOk=${wardOk} raceOk=${raceOk} championOk=${championOk} patrolOk=${patrolOk} queueOk=${queueOk} stanceOk=${stanceOk} mercCampOk=${mercCampOk} formationOk=${formationOk} qolOk=${qolOk} announceOk=${announceOk} itemsOk=${itemsOk} sellOk=${sellOk} heroSkillsOk=${heroSkillsOk} ultRevivalOk=${ultRevivalOk} autoReviveOk=${autoReviveOk} skillsAllOk=${skillsAllOk}(${castWins}/${castTries}) newHeroOk=${newHeroOk} aspdOk=${aspdOk} runeOk=${runeOk} botShopOk=${botShopOk} activeItemOk=${activeItemOk} mobaOk=${mobaOk} AI[towers=${eTowers},fighters=${eFighters},moving=${eMoving},heroes=${eHeroes}]${errs}`;
+  document.title = `TEST gold=${Math.floor(S.state.res[0].gold)} pUnits=${pU} status=${S.state.status} heroes=${heroes} fly=${fly} creeps=${creeps} boss=${boss} skmapOk=${skmapOk} tdOk=${tdOk} enemiesOk=${enemiesOk} tdPowersOk=${tdPowersOk} updateOk=${updateOk} abilOk=${abilOk} castOk=${castOk} flyH=${gwFlyH} itemOk=${itemOk} shopOk=${shopOk} obeliskOk=${obeliskOk} spireOk=${spireOk} alertOk=${alertOk} garrisonOk=${garrisonOk} xpDmgOk=${xpDmgOk} vetDmgOk=${vetDmgOk} xpBldOk=${xpBldOk} superOk=${superOk} campOk=${campOk} autoCastOk=${autoCastOk} leadXpOk=${leadXpOk} repairBtnOk=${repairBtnOk} bUpOk=${bUpOk} diffOk=${diffOk} tower5Ok=${tower5Ok} talentOk=${talentOk} activeOk=${activeOk} wardOk=${wardOk} raceOk=${raceOk} championOk=${championOk} patrolOk=${patrolOk} queueOk=${queueOk} stanceOk=${stanceOk} mercCampOk=${mercCampOk} formationOk=${formationOk} qolOk=${qolOk} announceOk=${announceOk} itemsOk=${itemsOk} sellOk=${sellOk} heroSkillsOk=${heroSkillsOk} ultRevivalOk=${ultRevivalOk} autoReviveOk=${autoReviveOk} skillsAllOk=${skillsAllOk}(${castWins}/${castTries}) newHeroOk=${newHeroOk} aspdOk=${aspdOk} runeOk=${runeOk} botShopOk=${botShopOk} activeItemOk=${activeItemOk} mobaOk=${mobaOk} AI[towers=${eTowers},fighters=${eFighters},moving=${eMoving},heroes=${eHeroes}]${errs}`;
 }
 // re-apply camera focus last so ?foc wins over the hero-pick's auto-focus (debug screenshots)
 if (_foc){ const [fx,fz] = _foc.split(',').map(Number); if (!isNaN(fx)&&!isNaN(fz)) focusOn(fx, fz); }

@@ -124,6 +124,9 @@ export function updateCard(){
     if (S.state.mode==='td'){    // Tower Defense: no army/workers — the only base action is to build a tower (then select it to upgrade)
       $('portrait').textContent='🏰'; $('cname').textContent=t('Defense'); $('cdesc').textContent=t('Build towers along the road · select a tower to upgrade it');
       add('bd:tower', BUILDING.tower.label, ICON.tower, S.canAfford(0,'tower'), costStr('tower'), ()=> enterPlacement('tower'), t('Build a tower — auto-fires at passing monsters. Upgrade it (cannon/tesla/flame) once placed.'));
+      const cd = S.state.tdCd || {};
+      add('td:meteor', 'Meteor', '☄', (cd.meteor||0)<=0, cd.meteor>0?Math.ceil(cd.meteor)+'s':'ready', ()=> window.tdCast && window.tdCast('meteor'), t('Drop a meteor on the monsters nearest your Core (free, on cooldown)'));
+      add('td:freeze', 'Freeze', '❄', (cd.freeze||0)<=0, cd.freeze>0?Math.ceil(cd.freeze)+'s':'ready', ()=> window.tdCast && window.tdCast('freeze'), t('Freeze every monster on the road for a few seconds'));
       if (S.state.tdCanCall) add('tdwave', 'Call Wave', '⚑', true, '+gold', ()=> window.tdCallWave && window.tdCallWave(), t('Start the next wave now — stack waves for bonus gold'));
       return renderCmds(specs);
     }
