@@ -280,13 +280,34 @@ let chosenTdMap = 'serpent';
 const TD_TOTAL = 100;                          // number of waves to survive
 let tdCore = TD_MAPS.serpent.core, tdRoad = TD_MAPS.serpent.road;
 let tdLives = 0, tdWave = 0, tdQueue = [], tdSpawnT = 0, tdBetweenT = 0, tdActive = false;
+let tdRoadMeshes = [];
+function clearTdRoad(){ for (const m of tdRoadMeshes){ scene.remove(m); if (m.geometry) m.geometry.dispose(); if (m.material) m.material.dispose(); } tdRoadMeshes.length = 0; }
+// paint the road so the player can SEE where monsters march & where to build — worn tiles + a red spawn portal + a blue Core ring
+function buildTdRoadVisual(){
+  clearTdRoad();
+  const pts = tdRoad; let tot = 0;
+  for (let i=1;i<pts.length;i++) tot += Math.hypot(pts[i].x-pts[i-1].x, pts[i].z-pts[i-1].z);
+  const n = Math.max(2, Math.floor(tot/4.5));
+  const tileGeo = new THREE.CircleGeometry(3.6, 10);
+  for (let i=0;i<=n;i++){ const p = alongPath(pts, i/n);
+    const m = new THREE.Mesh(tileGeo, new THREE.MeshBasicMaterial({ color: i%2 ? 0x6f5d46 : 0x806c52, transparent:true, opacity:0.94 }));
+    m.rotation.x = -Math.PI/2; m.position.set(p.x, worldHeight(p.x,p.z)+0.12, p.z); m.renderOrder = 2;
+    scene.add(m); tdRoadMeshes.push(m); }
+  const s = pts[0];
+  const portal = new THREE.Mesh(new THREE.RingGeometry(4, 6.5, 24), new THREE.MeshBasicMaterial({ color:0xff5a4a, transparent:true, opacity:0.92, side:THREE.DoubleSide }));
+  portal.rotation.x = -Math.PI/2; portal.position.set(s.x, worldHeight(s.x,s.z)+0.22, s.z); portal.renderOrder = 3; scene.add(portal); tdRoadMeshes.push(portal);
+  const ring = new THREE.Mesh(new THREE.RingGeometry(8, 11, 30), new THREE.MeshBasicMaterial({ color:0x7fd0ff, transparent:true, opacity:0.9, side:THREE.DoubleSide }));
+  ring.rotation.x = -Math.PI/2; ring.position.set(tdCore.x, worldHeight(tdCore.x,tdCore.z)+0.22, tdCore.z); ring.renderOrder = 3; scene.add(ring); tdRoadMeshes.push(ring);
+}
 function buildTdMap(def){
   def = def || TD_MAPS[chosenTdMap] || TD_MAPS.serpent;
   tdCore = def.core; tdRoad = def.road;
   S.spawnBuilding('keep', PLAYER, tdCore.x, tdCore.z, true);   // the Core you defend (if 0 lives → defeat)
+  buildTdRoadVisual();                                          // show the path + spawn portal + Core ring
   S.state.res[PLAYER].gold = 500; S.state.res[PLAYER].wood = 360;   // starting build fund
   S.recomputeFood();
   tdLives = 20; tdWave = 0; tdQueue = []; tdSpawnT = 0; tdBetweenT = 3; tdActive = true;   // first wave after 3s
+  S.state.tdBetween = false;
   focusOn(tdCore.x*0.35, tdCore.z*0.2);
 }
 // every wave is bigger & tougher than the last; mini-boss /5, big boss /10, a final Titan at wave 100
@@ -346,14 +367,25 @@ function updateTd(dt){
     }
   }
   // emit the current wave's queue, staggered
-  if (tdQueue.length){ tdSpawnT -= dt; if (tdSpawnT<=0){ tdSpawnT = 0.55; spawnTdEnemy(tdQueue.shift()); } return; }
+  if (tdQueue.length){ S.state.tdBetween=false; tdSpawnT -= dt; if (tdSpawnT<=0){ tdSpawnT = 0.55; spawnTdEnemy(tdQueue.shift()); } return; }
   // queue empty → wait for the field to clear, then start the next wave (or win)
   const aliveTd = S.units().some(u=>u._td && u.alive);
-  if (!aliveTd){
-    if (tdWave >= TD_TOTAL){ if (S.state.status==='play'){ S.state.status='won'; } }
-    else { tdBetweenT -= dt; if (tdBetweenT<=0){ tdBetweenT = 7; startTdWave(); } }
+  if (!aliveTd && tdWave < TD_TOTAL){
+    S.state.tdBetween = true;                                  // lull → the "Call Wave" button is offered
+    tdBetweenT -= dt; if (tdBetweenT<=0){ tdBetweenT = 7; S.state.tdBetween=false; startTdWave(); }
+  } else {
+    S.state.tdBetween = false;
+    if (!aliveTd && tdWave >= TD_TOTAL && S.state.status==='play') S.state.status='won';   // all 100 waves cleared
   }
 }
+// call the next wave early during the lull → instant start + a bounty for the aggression
+function tdCallWave(){
+  if (S.state.mode!=='td' || !tdActive || S.state.status!=='play') return;
+  if (tdQueue.length || S.units().some(u=>u._td && u.alive) || tdWave>=TD_TOTAL) return;
+  S.state.res[PLAYER].gold += 30 + tdWave*5;                   // early-call reward
+  S.state.tdBetween = false; tdBetweenT = 7; startTdWave();
+}
+window.tdCallWave = tdCallWave;
 
 // ---------------- fog of war ----------------
 function updateFog(){
@@ -497,6 +529,7 @@ const _langBtn = document.getElementById('langbtn'); if (_langBtn) _langBtn.oncl
 let chosenDiff = 'captain', chosenRace = 'human', chosenMode = 'skirmish', chosenUlt = 'valorleap', _matchRoster = null;
 function chooseHero(ck){
   S.state.mode = chosenMode;
+  if (chosenMode!=='td'){ clearTdRoad(); tdActive = false; }   // leaving TD → remove the painted road + stop wave logic
   if (chosenMode==='moba'){ S.resetWorld(); resetAI(); buildMobaMap(); }   // swap the skirmish world for the lane map
   else if (chosenMode==='td'){ S.resetWorld(); resetAI(); buildTdMap(TD_MAPS[chosenTdMap]); }   // Tower Defense road + Core
   else if (chosenMode==='skirmish' && _builtSkirmishMap !== chosenSkirmishMap){   // rebuild only when a different skirmish map is picked (the harness keeps 'valley' → no rebuild)
