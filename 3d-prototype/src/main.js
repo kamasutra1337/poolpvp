@@ -886,13 +886,13 @@ if (_test){
   const skillsAllOk = castTries===(27+9*9) && castWins===castTries && (window.__errs||[]).length===_errBefore;
   // NEW ROLE HEROES: each new class's 3 abilities must cast cleanly
   let newTries=0, newWins=0; const _eN=(window.__errs||[]).length;
-  for (const cls of ['guardian','seraph','reaper','gunner','bruiser','sorceress','beastmaster','juggernaut','oracle']){
+  for (const cls of ['guardian','seraph','reaper','gunner','bruiser','sorceress','beastmaster','juggernaut','oracle','pyromancer']){
     const nh = S.spawnUnit('hero', PLAYER, PB.x-34, PB.z-34, cls); nh.level=5; nh.maxMana=9e6; nh.mana=9e6;
     const tgt = S.spawnUnit('soldier', ENEMY, PB.x-31, PB.z-34); tgt.maxHp=tgt.hp=9e6;
     for (const id of (HERO_CLASSES[cls].abilities||[])){ nh._leap=null; nh.cds[id]=0; nh.skillLvl[id]=4;
       newTries++; if (S.castAbility(nh, id, tgt.mesh.position.x, tgt.mesh.position.z)) newWins++; }
   }
-  const newHeroOk = newTries===27 && newWins===27 && (window.__errs||[]).length===_eN;
+  const newHeroOk = newTries===30 && newWins===30 && (window.__errs||[]).length===_eN;
   // ATTACK-SPEED item stat: equip an aspd item → hero.aspd rises, unequip → reverts (no drift)
   let aspdOk=false; { const ah = S.spawnUnit('hero', PLAYER, PB.x-36, PB.z-36, 'gunner');
     const a0 = ah.aspd||0; S.equipItem(ah,'fervorblade'); const a1 = ah.aspd||0;
