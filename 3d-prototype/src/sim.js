@@ -413,13 +413,13 @@ export function buyItem(hero, key){
     if (state.res[hero.owner].gold < r.combine) return false;
     for (const c of r.from){ const i = hero.items.indexOf(c); if (i>=0) removeItemAt(hero, i); }   // consume components
     state.res[hero.owner].gold -= r.combine; equipItem(hero, key);
-    if (hero.owner===state.myOwner) sfx('coin');
+    if (hero.owner===state.myOwner) sfx('buy');
     return true;
   }
   if ((hero.items ? hero.items.length : 0) >= ITEM_MAX) return false;
   if (state.res[hero.owner].gold < it.cost) return false;
   state.res[hero.owner].gold -= it.cost; equipItem(hero, key);
-  if (hero.owner===state.myOwner) sfx('coin');
+  if (hero.owner===state.myOwner) sfx('buy');
   return true;
 }
 // refund value for selling an equipped artifact (50% of its cost)
@@ -466,7 +466,7 @@ export function buyActive(hero, key){
   state.res[hero.owner].gold -= a.cost;
   if (ex){ ex.charges = (ex.charges||0) + (a.charges||0); }
   else hero.actives.push({ key, charges:a.charges||0, cd:0 });
-  if (hero.owner===PLAYER) sfx('coin');
+  if (hero.owner===PLAYER) sfx('buy');
   return true;
 }
 export function useActive(hero, key){
@@ -688,13 +688,13 @@ export function dealDamage(t, dmg, attacker){
 // rolling kill-streak tiers (consecutive kills within the window) + First Blood
 const STREAK_TIERS = { 3:'Killing Spree', 4:'Dominating', 5:'Rampage', 7:'Unstoppable', 9:'Legendary', 12:'GODLIKE' };
 const STREAK_COLOR = { 3:'#ffd24a', 4:'#ffb03a', 5:'#ff8a3a', 7:'#ff5a3a', 9:'#ff3a6a', 12:'#c79bff' };
-function announceBanner(owner, text, color){ state.announce = { text, color, owner, age:0 }; if (owner===PLAYER) sfx('done'); }
+function announceBanner(owner, text, color, sound, v){ state.announce = { text, color, owner, age:0 }; if (owner===PLAYER) sfx(sound||'done', v); }
 function creditKill(owner){
-  if (!state.firstBlood){ state.firstBlood = true; announceBanner(owner, (owner===PLAYER?'':'ENEMY ')+'FIRST BLOOD!', owner===PLAYER?'#ff6a6a':'#ff9a6a'); }
+  if (!state.firstBlood){ state.firstBlood = true; announceBanner(owner, (owner===PLAYER?'':'ENEMY ')+'FIRST BLOOD!', owner===PLAYER?'#ff6a6a':'#ff9a6a', 'firstblood'); }
   const s = state.streak[owner];
   s.n = (state.time - s.t <= 9) ? s.n+1 : 1; s.t = state.time;
   const name = STREAK_TIERS[s.n] || (s.n>12 && s.n%4===0 ? 'GODLIKE' : null);
-  if (name) announceBanner(owner, (owner===ENEMY?'ENEMY ':'')+name.toUpperCase()+(s.n>=5?` ×${s.n}`:''), STREAK_COLOR[s.n] || '#c79bff');
+  if (name) announceBanner(owner, (owner===ENEMY?'ENEMY ':'')+name.toUpperCase()+(s.n>=5?` ×${s.n}`:''), STREAK_COLOR[s.n] || '#c79bff', 'streak', s.n);
 }
 function die(e, killer){
   if (!e.alive) return; e.alive = false;
