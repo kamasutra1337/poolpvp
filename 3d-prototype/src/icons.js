@@ -263,6 +263,91 @@ function motifSVG(motif, c, lo, hi){
         <circle cx="32" cy="32" r="19" stroke-dasharray="2 6" opacity="0.7"/></g>
       <g stroke="${c}" stroke-width="2.4" stroke-linecap="round" fill="none">
         <path d="M32 13 a19 19 0 0 1 13 6"/><path d="M32 51 a19 19 0 0 1 -13 -6"/></g>`;
+    // --- item motifs (weapons / armor / trinkets / consumables) ---
+    case 'bow': return `
+      <path d="M20 10 C40 18 40 46 20 54" stroke="${hi}" stroke-width="3" fill="none" stroke-linecap="round"/>
+      <path d="M20 10 L20 54" stroke="${c}" stroke-width="1.6"/>
+      <path d="M14 32 H48" stroke="${lo}" stroke-width="2"/>
+      <path d="M48 32 l-8 -3 l0 6 Z" fill="${c}"/>`;
+    case 'axe': return `
+      <rect x="30" y="12" width="4" height="40" rx="2" fill="${lo}"/>
+      <path d="M34 14 C46 14 52 22 50 32 C44 26 38 26 34 28 Z" fill="${c}" stroke="${hi}" stroke-width="1.2"/>
+      <path d="M30 14 C18 14 12 22 14 32 C20 26 26 26 30 28 Z" fill="${hi}" stroke="${lo}" stroke-width="1.2"/>`;
+    case 'hammer': return `
+      <rect x="18" y="14" width="28" height="16" rx="3" fill="${c}" stroke="${hi}" stroke-width="1.5"/>
+      <rect x="20" y="16" width="6" height="12" fill="${lo}" opacity="0.5"/>
+      <rect x="30" y="28" width="4" height="24" rx="2" fill="${lo}"/>`;
+    case 'trident': return `
+      <rect x="30" y="22" width="4" height="32" rx="2" fill="${lo}"/>
+      <g stroke="${hi}" stroke-width="3" fill="none" stroke-linecap="round">
+        <path d="M18 26 V12"/><path d="M32 24 V8"/><path d="M46 26 V12"/><path d="M18 26 H46"/></g>
+      <g fill="${c}"><path d="M18 12 l-3 5 h6 Z"/><path d="M32 8 l-3 5 h6 Z"/><path d="M46 12 l-3 5 h6 Z"/></g>`;
+    case 'spear': return `
+      <path d="M16 50 L46 18" stroke="${lo}" stroke-width="3" stroke-linecap="round"/>
+      <path d="M46 18 L40 14 L48 8 L52 12 Z" fill="${c}" stroke="${hi}" stroke-width="1.2"/>
+      <path d="M14 52 l4 -2 l-2 -4 Z" fill="${hi}"/>`;
+    case 'staff': return `
+      <path d="M22 54 L40 16" stroke="${lo}" stroke-width="3" stroke-linecap="round"/>
+      <circle cx="42" cy="14" r="7" fill="${c}" stroke="${hi}" stroke-width="2"/>
+      <circle cx="42" cy="14" r="2.6" fill="${hi}"/>
+      <g stroke="${hi}" stroke-width="1.6" stroke-linecap="round" opacity="0.8"><path d="M42 3 V7 M53 14 H49 M50 6 l-3 3"/></g>`;
+    case 'helm': return `
+      <path d="M18 40 C18 24 24 16 32 16 C40 16 46 24 46 40 L42 40 L40 30 H24 L22 40 Z" fill="${c}" stroke="${hi}" stroke-width="1.5"/>
+      <path d="M24 30 H40 M32 16 V30" stroke="${lo}" stroke-width="2"/>
+      <rect x="20" y="40" width="24" height="5" rx="2" fill="${lo}"/>`;
+    case 'plate': return `
+      <path d="M22 16 L32 20 L42 16 L46 24 L40 28 V44 C40 50 36 52 32 54 C28 52 24 50 24 44 V28 L18 24 Z" fill="${c}" stroke="${hi}" stroke-width="1.5"/>
+      <path d="M32 20 V54 M24 32 H40" stroke="${lo}" stroke-width="1.6"/>`;
+    case 'boots': return `
+      <path d="M24 12 H34 V34 C34 38 38 40 44 42 L50 46 V52 H22 V40 C22 24 24 20 24 12 Z" fill="${c}" stroke="${hi}" stroke-width="1.5"/>
+      <path d="M22 47 H50" stroke="${lo}" stroke-width="2"/>
+      <g stroke="${hi}" stroke-width="1.6" stroke-linecap="round" opacity="0.8"><path d="M12 22 H22 M10 30 H20 M12 38 H22"/></g>`;
+    case 'cloak': return `
+      <path d="M32 12 C26 12 22 16 22 20 L12 50 C20 52 26 50 32 50 C38 50 44 52 52 50 L42 20 C42 16 38 12 32 12 Z" fill="${c}" stroke="${hi}" stroke-width="1.5"/>
+      <path d="M22 20 C26 26 38 26 42 20 M32 26 V50" stroke="${lo}" stroke-width="1.6" fill="none"/>`;
+    case 'gem': return `
+      <path d="M22 22 H42 L52 32 L32 54 L12 32 Z" fill="${c}" stroke="${hi}" stroke-width="1.5"/>
+      <path d="M22 22 L28 32 H36 L42 22 M12 32 H52 M28 32 L32 54 L36 32" stroke="${hi}" stroke-width="1.4" fill="none" opacity="0.8"/>`;
+    case 'ring': return `
+      <circle cx="32" cy="38" r="13" fill="none" stroke="${c}" stroke-width="5"/>
+      <path d="M26 24 L32 14 L38 24 L32 30 Z" fill="${hi}" stroke="${lo}" stroke-width="1"/>`;
+    case 'amulet': return `
+      <path d="M16 16 C24 28 40 28 48 16" stroke="${hi}" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+      <circle cx="32" cy="40" r="11" fill="${c}" stroke="${hi}" stroke-width="2"/>
+      <circle cx="32" cy="40" r="4" fill="${hi}"/>`;
+    case 'orb': return `
+      <circle cx="32" cy="34" r="15" fill="${c}" stroke="${hi}" stroke-width="2"/>
+      <ellipse cx="27" cy="28" rx="5" ry="3" fill="${hi}" opacity="0.7"/>
+      <path d="M20 48 Q32 54 44 48" stroke="${lo}" stroke-width="2.4" fill="none" stroke-linecap="round"/>`;
+    case 'crystal': return `
+      <path d="M32 8 L42 26 L36 54 H28 L22 26 Z" fill="${c}" stroke="${hi}" stroke-width="1.5"/>
+      <path d="M32 8 L32 54 M22 26 H42" stroke="${hi}" stroke-width="1.3" opacity="0.7"/>`;
+    case 'feather': return `
+      <path d="M46 12 C30 16 20 30 16 50 C18 48 22 46 26 46 C24 40 28 30 46 12 Z" fill="${c}" stroke="${hi}" stroke-width="1.5"/>
+      <path d="M40 18 L22 42 M44 14 L26 40" stroke="${lo}" stroke-width="1.4"/>
+      <path d="M16 50 L14 56" stroke="${lo}" stroke-width="2.4" stroke-linecap="round"/>`;
+    case 'crown': return `
+      <path d="M14 44 L18 22 L26 34 L32 18 L38 34 L46 22 L50 44 Z" fill="${c}" stroke="${hi}" stroke-width="1.5"/>
+      <rect x="14" y="44" width="36" height="6" rx="2" fill="${lo}"/>
+      <g fill="${hi}"><circle cx="18" cy="22" r="2.4"/><circle cx="32" cy="18" r="2.6"/><circle cx="46" cy="22" r="2.4"/></g>`;
+    case 'totem': return `
+      <rect x="22" y="14" width="20" height="38" rx="4" fill="${c}" stroke="${hi}" stroke-width="1.5"/>
+      <circle cx="32" cy="24" r="4" fill="${lo}"/>
+      <path d="M26 24 h-6 M44 24 h-6" stroke="${hi}" stroke-width="2.4" stroke-linecap="round"/>
+      <path d="M27 36 q5 5 10 0 M27 44 h10" stroke="${lo}" stroke-width="2" fill="none" stroke-linecap="round"/>`;
+    case 'heart': return `
+      <path d="M32 50 C14 38 14 22 24 20 C29 19 32 23 32 26 C32 23 35 19 40 20 C50 22 50 38 32 50 Z" fill="${c}" stroke="${hi}" stroke-width="1.5"/>
+      <path d="M26 26 q-3 6 2 11" stroke="${hi}" stroke-width="2" fill="none" stroke-linecap="round" opacity="0.7"/>`;
+    case 'potion': return `
+      <path d="M27 12 H37 V22 L43 40 C45 48 40 52 32 52 C24 52 19 48 21 40 L27 22 Z" fill="none" stroke="${hi}" stroke-width="2"/>
+      <path d="M24 34 H40 L43 42 C45 49 40 52 32 52 C24 52 19 49 21 42 Z" fill="${c}"/>
+      <rect x="25" y="9" width="14" height="5" rx="2" fill="${lo}"/>
+      <circle cx="29" cy="42" r="1.8" fill="${hi}"/><circle cx="35" cy="46" r="1.4" fill="${hi}"/>`;
+    case 'scroll': return `
+      <path d="M16 18 C16 14 20 14 20 18 V46 C20 50 16 50 16 46 Z" fill="${lo}"/>
+      <path d="M44 18 C44 14 48 14 48 18 V46 C48 50 44 50 44 46 Z" fill="${lo}"/>
+      <rect x="20" y="16" width="24" height="32" fill="${c}" stroke="${hi}" stroke-width="1.2"/>
+      <g stroke="${hi}" stroke-width="1.8" stroke-linecap="round" opacity="0.8"><path d="M25 26 H39 M25 32 H39 M25 38 H34"/></g>`;
     default: return `<circle cx="32" cy="32" r="13" fill="${c}" stroke="${hi}" stroke-width="2"/>`;
   }
 }
@@ -291,4 +376,30 @@ export function skillIconURL(id, color, art){
   if (_cache[key]) return _cache[key];
   const url = 'data:image/svg+xml,' + encodeURIComponent(skillSVG(id, color, art));
   _cache[key] = url; return url;
+}
+
+// --- shop/inventory artifacts & consumables get the same framed-illustration treatment ---
+const ITEM_MOTIF = {
+  // weapons
+  dagger:'daggers', warblade:'sword', longbow:'bow', broadaxe:'axe', warhammer:'hammer',
+  katar:'daggers', trident:'trident', riftglaive:'scythe', berserkaxe:'axe', fervorblade:'sword',
+  huntspear:'spear', runestaff:'staff',
+  // armor
+  helm:'helm', aegis:'aegis', towershield:'shield', bulwark:'moonshield', platemail:'plate', frostplate:'frost',
+  // trinkets
+  swiftboots:'boots', windcloak:'cloak', bloodgem:'gem', ring:'ring', amulet:'amulet', manaorb:'orb',
+  vampfang:'fang', powercrystal:'crystal', phoenix:'feather', warcrown:'crown', arcaneboots:'boots',
+  voidcore:'void', packtotem:'totem', riftcrown:'crown',
+  // recipes
+  bloodreaver:'drop', juggernaut:'axe', stormcaller:'storm', sentinelplate:'plate', phantomstep:'boots',
+  warlordheart:'heart', archmagestaff:'staff', juggerheart:'heart', tempestblade:'sword', soulharvest:'gem',
+  // active consumables
+  potion:'potion', scroll:'scroll', blink:'blink', forcestaff:'staff', glyph:'shield',
+  observerward:'eye', sentryward:'eye',
+};
+const SLOT_COLOR = { weapon:'#e0a85c', armor:'#7fa8d8', trinket:'#b98be0' };
+export function itemIconURL(key, item){
+  const motif = (item && item.iconMotif) || ITEM_MOTIF[key] || 'gem';
+  const color = (item && item.color) || SLOT_COLOR[item && item.slot] || '#cdb682';
+  return skillIconURL('item:'+key, color, motif);
 }

@@ -6,7 +6,7 @@ import { selection, enterPlacement, armAttackMove, armPatrol, armAbility, armRep
 import { t } from './i18n.js';
 import { sfx, stopAmbient } from './audio.js';
 import { HERO, HERO_CLASSES, HERO_PICKS, ABILITIES, ULTIMATES, TIER_REQ, ITEMS, SHOP_ITEMS, SHOP_MERCS, ITEM_MAX, TOWER_GARRISON, ACTIVES, SHOP_ACTIVES } from './data.js';
-import { skillIconURL } from './icons.js';
+import { skillIconURL, itemIconURL } from './icons.js';
 
 const ICON = { worker:'⛏', soldier:'⚔', knight:'⛨', champion:'⚜', archer:'➶', mage:'✨', catapult:'◎', cleric:'✚', galewing:'🦅', hero:'★',
   keep:'⌂', barracks:'⚔', farm:'≋', forge:'⚒', tower:'♜', spire:'✦', wall:'▮', gate:'╫' };
@@ -98,7 +98,8 @@ function renderInv(hero){
   let html = '<div class="cap">'+t('Artifacts')+'</div>';
   for (let i=0;i<ITEM_MAX;i++){ const k=items[i], it=k&&ITEMS[k];
     const tip = it ? itemTip(k) + `<br><span class='tc'>▾ ${t('click to sell')} ${S.itemSellValue(k)}g</span>` : '';
-    html += `<div class="slot${it?' full':''}" data-slot="${i}" data-tip="${tip}">${it?it.icon:''}</div>`; }
+    const bg = it ? ` style="background-image:url(&quot;${itemIconURL(k, it)}&quot;)"` : '';
+    html += `<div class="slot${it?' full art':''}" data-slot="${i}" data-tip="${tip}"${bg}></div>`; }
   _invEl.innerHTML = html; _invEl.className = 'show';
 }
 if (_invEl) _invEl.addEventListener('click', e => {     // click a filled slot → sell that artifact (50% refund)
@@ -138,9 +139,9 @@ export function updateCard(){
       $('cdesc').textContent = `Trading · ${(HERO_CLASSES[hero.heroClass]||{}).name} · gold ${Math.floor(S.state.res[0].gold)}`;
       const full = (hero.items?hero.items.length:0) >= ITEM_MAX;
       for (const k of SHOP_ITEMS){ const it=ITEMS[k];
-        add('buy:'+k, it.name.split(' ')[0], it.icon, !full && S.state.res[0].gold>=it.cost, it.cost+'g', ()=> S.buyItem(hero, k), itemTip(k)); }
+        add('buy:'+k, it.name.split(' ')[0], it.icon, !full && S.state.res[0].gold>=it.cost, it.cost+'g', ()=> S.buyItem(hero, k), itemTip(k), itemIconURL(k, it)); }
       for (const k of SHOP_ACTIVES){ const a=ACTIVES[k];
-        add('ba:'+k, a.name.split(' ')[0], a.icon, S.state.res[0].gold>=a.cost, a.cost+'g', ()=> S.buyActive(hero, k)); }
+        add('ba:'+k, a.name.split(' ')[0], a.icon, S.state.res[0].gold>=a.cost, a.cost+'g', ()=> S.buyActive(hero, k), '', itemIconURL(k, a)); }
       for (const m of SHOP_MERCS){
         add('merc:'+m.type, 'Hire', ICON[m.type], S.state.res[0].gold>=m.gold, m.gold+'g', ()=> S.hireMerc(0, m.type, sel)); }
     } else $('cdesc').textContent = 'Bring your HERO next to the merchant to buy items, actives & hire mercs';
@@ -245,15 +246,15 @@ export function updateCard(){
     for (const act of (sel.actives||[])){ const a = ACTIVES[act.key];      // USE owned active items
       const label = act.cd>0 ? Math.ceil(act.cd)+'s' : a.name.split(' ')[0];
       const cost = a.charges ? (act.charges+'×') : 'ready';
-      add('use:'+act.key, label, a.icon, (act.cd||0)<=0, cost, ()=> S.useActive(sel, act.key)); }
+      add('use:'+act.key, label, a.icon, (act.cd||0)<=0, cost, ()=> S.useActive(sel, act.key), '', itemIconURL(act.key, a)); }
     const shop = S.nearMerchant(sel);
     if (shop){
       $('cdesc').textContent += ' · at Merchant';
       const full = (sel.items?sel.items.length:0) >= ITEM_MAX;
       for (const k of SHOP_ITEMS){ const it = ITEMS[k];
-        add('buy:'+k, it.name.split(' ')[0], it.icon, !full && S.state.res[0].gold>=it.cost, it.cost+'g', ()=> S.buyItem(sel, k), itemTip(k)); }
+        add('buy:'+k, it.name.split(' ')[0], it.icon, !full && S.state.res[0].gold>=it.cost, it.cost+'g', ()=> S.buyItem(sel, k), itemTip(k), itemIconURL(k, it)); }
       for (const k of SHOP_ACTIVES){ const a = ACTIVES[k];
-        add('ba:'+k, a.name.split(' ')[0], a.icon, S.state.res[0].gold>=a.cost, a.cost+'g', ()=> S.buyActive(sel, k)); }
+        add('ba:'+k, a.name.split(' ')[0], a.icon, S.state.res[0].gold>=a.cost, a.cost+'g', ()=> S.buyActive(sel, k), '', itemIconURL(k, a)); }
       for (const m of SHOP_MERCS){
         add('merc:'+m.type, 'Hire', ICON[m.type], S.state.res[0].gold>=m.gold, m.gold+'g', ()=> S.hireMerc(0, m.type, shop)); }
     }
