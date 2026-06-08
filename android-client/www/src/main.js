@@ -334,35 +334,44 @@ function buildTdMap(def){
 }
 // enemy archetypes — each demands different towers (fast runners, armoured brutes, swarms, fliers cannon can't hit)
 const TD_ENEMIES = {
-  grunt:  { type:'soldier',  hp:1.0,  speed:1.0,  scale:1.0,  bounty:1.0,  glow:null,     label:null },
-  runner: { type:'archer',   hp:0.6,  speed:1.85, scale:0.85, bounty:1.15, glow:0x6affb0, label:'RUNNERS — fast & fragile' },
-  brute:  { type:'knight',   hp:2.9,  speed:0.78, scale:1.35, bounty:1.7,  glow:0xff7a3a, label:'BRUTES — heavy armour' },
-  swarm:  { type:'soldier',  hp:0.38, speed:1.3,  scale:0.66, bounty:0.55, glow:0xffe06a, label:'SWARM — overwhelm!' },
-  wraith: { type:'galewing', hp:0.95, speed:1.4,  scale:1.0,  bounty:1.5,  glow:0xc79bff, flying:true, label:'WRAITHS — flying (cannons miss!)' },
+  grunt:  { type:'soldier',  hp:1.0,  speed:1.0,  scale:1.0,  bounty:1.0,  glow:null,     icon:'⚔', label:null },
+  runner: { type:'archer',   hp:0.6,  speed:1.85, scale:0.85, bounty:1.15, glow:0x6affb0, icon:'🏃', label:'RUNNERS — fast & fragile' },
+  brute:  { type:'knight',   hp:2.9,  speed:0.78, scale:1.35, bounty:1.7,  glow:0xff7a3a, icon:'🛡', label:'BRUTES — heavy armour' },
+  swarm:  { type:'soldier',  hp:0.38, speed:1.3,  scale:0.66, bounty:0.55, glow:0xffe06a, icon:'🐜', label:'SWARM — overwhelm!' },
+  wraith: { type:'galewing', hp:0.95, speed:1.4,  scale:1.0,  bounty:1.5,  glow:0xc79bff, flying:true, icon:'👻', label:'WRAITHS — flying (cannons miss!)' },
 };
 function tintEnemy(u, color){ try { u.mesh.traverse(o=>{ if (o.isMesh && o.material && !o._tdTint){
   o.material = o.material.clone(); if (o.material.emissive){ o.material.emissive.setHex(color); o.material.emissiveIntensity = 0.7; } o._tdTint = true; } }); } catch(e){} }
-// every wave is bigger & tougher than the last; runners from w3, brutes w6, swarm /7, fliers from w8; mini/big/Titan bosses
+// pure: the enemy mix for wave w (used both to spawn AND to preview the next wave) — runners w3+, brutes w6+, swarm /7, fliers w8+
+function tdWaveComposition(w){
+  const n = Math.min(42, 6 + Math.floor(w*0.7));
+  const counts = [];
+  if (w>=7 && w%7===0) counts.push({ arch:'swarm', count:Math.min(64, n*2) });
+  else {
+    let grunts = n;
+    if (w>=3){ const r=Math.floor(n*0.30); counts.push({ arch:'runner', count:r }); grunts-=r; }
+    if (w>=6){ const b=Math.floor(n*0.20); counts.push({ arch:'brute',  count:b }); grunts-=b; }
+    counts.push({ arch:'grunt', count:Math.max(1, grunts) });
+  }
+  if (w>=8 && w%4===0) counts.push({ arch:'wraith', count:Math.min(10, 3+Math.floor(w/8)) });
+  const boss = (w===TD_TOTAL) ? 'mega' : (w%10===0) ? 'big' : (w%5===0) ? 'mini' : null;
+  return { counts, boss };
+}
+// every wave is bigger & tougher than the last; mini/big/Titan bosses
 function startTdWave(){
   tdWave++;
   const w = tdWave;
   const hpMul = (1 + (w-1)*0.14) * (1 + Math.max(0, w-40)*0.035);             // steady growth, accelerates late
   const bounty = 5 + Math.floor(w*0.8);
-  const n = Math.min(42, 6 + Math.floor(w*0.7));                              // wave size grows, capped for perf
-  const push = (arch,count)=>{ for (let i=0;i<count;i++) tdQueue.push({ arch, hpMul, bounty }); };
-  let waveLabel = null;
-  if (w>=7 && w%7===0){ push('swarm', Math.min(64, n*2)); waveLabel = TD_ENEMIES.swarm.label; }   // swarm wave
-  else {
-    let grunts = n;
-    if (w>=3){ const r=Math.floor(n*0.30); push('runner', r); grunts-=r; }
-    if (w>=6){ const b=Math.floor(n*0.20); push('brute', b);  grunts-=b; if (!waveLabel) waveLabel=TD_ENEMIES.brute.label; }
-    push('grunt', Math.max(1, grunts));
-  }
-  if (w>=8 && w%4===0){ push('wraith', Math.min(10, 3+Math.floor(w/8))); waveLabel = TD_ENEMIES.wraith.label; }   // air component
+  const comp = tdWaveComposition(w);
+  for (const {arch,count} of comp.counts) for (let i=0;i<count;i++) tdQueue.push({ arch, hpMul, bounty });
+  // flavour label: prefer the most notable archetype present
+  const has = a => comp.counts.some(c=>c.arch===a);
+  const waveLabel = has('wraith') ? TD_ENEMIES.wraith.label : has('swarm') ? TD_ENEMIES.swarm.label : has('brute') ? TD_ENEMIES.brute.label : null;
   let boss = null;
-  if (w===TD_TOTAL)  boss = { arch:'brute', hpMul: hpMul*42, bounty: 2000, boss:'mega', name:'THE RIFT TITAN' };
-  else if (w%10===0) boss = { arch:'brute', hpMul: hpMul*16, bounty: 200+w*3, boss:'big',  name:'WARLORD' };
-  else if (w%5===0)  boss = { arch:'brute', hpMul: hpMul*6,  bounty: 60+w*2,  boss:'mini' };
+  if (comp.boss==='mega')      boss = { arch:'brute', hpMul: hpMul*42, bounty: 2000, boss:'mega', name:'THE RIFT TITAN' };
+  else if (comp.boss==='big')  boss = { arch:'brute', hpMul: hpMul*16, bounty: 200+w*3, boss:'big',  name:'WARLORD' };
+  else if (comp.boss==='mini') boss = { arch:'brute', hpMul: hpMul*6,  bounty: 60+w*2,  boss:'mini' };
   if (boss) tdQueue.push(boss);
   const big = boss && boss.boss!=='mini';
   S.state.announce = { text: big ? `☠ ${boss.name} — WAVE ${w}/${TD_TOTAL}` : (waveLabel ? `WAVE ${w}/${TD_TOTAL} · ${waveLabel}` : `WAVE ${w} / ${TD_TOTAL}`),
@@ -393,7 +402,12 @@ function renderTdHud(){
   const alive = S.units().filter(u=>u._td && u.alive).length;
   const left = tdQueue.length + alive;   // monsters still to deal with this wave
   const lull = tdQueue.length===0 && alive===0 && tdWave < TD_TOTAL;
-  const tail = lull ? `<span class="nx">▶ next ${Math.max(0,Math.ceil(tdBetweenT))}s</span>` : `<span class="lf">${left} left</span>`;
+  let tail;
+  if (lull){
+    const comp = tdWaveComposition(tdWave+1);   // preview what's coming so the player can prep towers
+    const prev = comp.counts.map(c=>`${TD_ENEMIES[c.arch].icon}${c.count}`).join(' ') + (comp.boss?' ☠':'');
+    tail = `<span class="nx">▶ next ${Math.max(0,Math.ceil(tdBetweenT))}s</span><span class="pv">${prev}</span>`;
+  } else tail = `<span class="lf">${left} left</span>`;
   el.innerHTML = `<span class="li">❤ ${Math.max(0,tdLives)}</span><span class="wv">WAVE ${tdWave}/${TD_TOTAL}</span>${tail}`;
 }
 function updateTd(dt){
