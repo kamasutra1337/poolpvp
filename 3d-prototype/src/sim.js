@@ -699,6 +699,10 @@ function creditKill(owner){
 function die(e, killer){
   if (!e.alive) return; e.alive = false;
   if (e.type==='tower' && e.garrison && e.garrison.length) cmdUngarrison(e);   // sheltered units escape
+  if (e._td && state.mode==='td'){                              // Tower Defense: a slain marcher pays gold + counts as a stat kill
+    state.res[PLAYER].gold += e._tdBounty || 8; state.stats.kills++;
+    if (PLAYER===state.myOwner){ FX.floatText(e.mesh.position.clone().setY(e.mesh.position.y+3), '+'+(e._tdBounty||8)+'g', '#f6c453'); }
+  }
 
   if (e.isHero){ e.deaths = (e.deaths||0) + 1;                  // KDA death (also drives the escalating respawn timer)
     const snap = { level:e.level, xp:e.xp, maxHp:e.maxHp, dmg:e.dmg, heroClass:e.heroClass, items:e.items?e.items.slice():[],
@@ -1464,8 +1468,9 @@ export function sellBuilding(b){
 export function placeBuilding(type, owner, x, z){
   if (!canAfford(owner, type)) return null;
   pay(owner, type);
-  const b = spawnBuilding(type, owner, x, z, false); linkPick(b);
-  recomputeFood(); if (owner===PLAYER) sfx('build'); return b;
+  const b = spawnBuilding(type, owner, x, z, state.mode==='td');   // Tower Defense: towers go up instantly (no worker/build wait)
+  linkPick(b);
+  recomputeFood(); if (owner===PLAYER) sfx(state.mode==='td'?'build':'build'); return b;
 }
 
 function exitPoint(b){

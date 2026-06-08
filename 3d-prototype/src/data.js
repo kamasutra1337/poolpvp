@@ -432,6 +432,8 @@ export const GAME_MODES = {
               desc:'Full RTS — build, train armies, destroy the enemy Town Hall' },
   moba:     { name:'Rift Clash', heroesOnly:true, canBuild:false, lanes:3, towersPerLane:3, win:'razeAncient',
               desc:'DOTA-style — pick one hero, push 3 lanes of towers, raze the enemy Ancient. Pre-built towers + Town Halls only' },
+  td:       { name:'Tower Defense', heroesOnly:false, canBuild:true, lanes:1, win:'survive',
+              desc:'Build towers along the road and stop waves of monsters marching to your Core. Survive all waves!' },
 };
 export const DEFAULT_MODE = 'skirmish';
 

@@ -120,7 +120,13 @@ export function updateCard(){
     : (document.body.classList.contains('touch') ? S.units().find(u=>u.owner===0 && u.isHero && u.alive) : null);
   renderInv(invHero);
 
-  if (!sel){ $('portrait').textContent='⚔'; $('cname').textContent=t('Selection'); $('cdesc').textContent=t('Left-drag to box-select · right-click to move');
+  if (!sel){
+    if (S.state.mode==='td'){    // Tower Defense: no army/workers — the only base action is to build a tower (then select it to upgrade)
+      $('portrait').textContent='🏰'; $('cname').textContent=t('Defense'); $('cdesc').textContent=t('Build towers along the road · select a tower to upgrade it');
+      add('bd:tower', BUILDING.tower.label, ICON.tower, S.canAfford(0,'tower'), costStr('tower'), ()=> enterPlacement('tower'), t('Build a tower — auto-fires at passing monsters. Upgrade it (cannon/tesla/flame) once placed.'));
+      return renderCmds(specs);
+    }
+    $('portrait').textContent='⚔'; $('cname').textContent=t('Selection'); $('cdesc').textContent=t('Left-drag to box-select · right-click to move');
     add('army','All Army','⚔', true, 'Z', ()=> selectAllArmy());
     const idle = S.units().filter(u=>u.owner===0&&u.type==='worker'&&u.alive&&u.st==='idle').length;
     add('idle','Idle Workers'+(idle?' ('+idle+')':''),'⛏', idle>0, 'C', ()=> selectIdleWorkers());

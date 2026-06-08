@@ -15,7 +15,7 @@ import { updateTop, updateCard, drawMini, checkOverlay, checkAlert, jumpToAlert,
 import { makeRallyFlag } from './models.js';
 import { t, getLang, toggleLang } from './i18n.js';
 import { updateFx, updateHealthBars } from './fx.js';
-import { startAudio, startAmbient, toggleMute, isMuted } from './audio.js';
+import { startAudio, startAmbient, toggleMute, isMuted, sfx } from './audio.js';
 import { loadAssets, animateCharacters, randTree, randRock } from './assets.js';
 
 controls.onSelect = updateCard;
@@ -257,12 +257,78 @@ function updateMoba(dt){
       S.state.announce = { text:'⚡ RUNE SPAWNED', color:'#9fe8ff', owner:(S.state.myOwner!=null?S.state.myOwner:PLAYER), age:0 }; } }   // contest the centre
 }
 
+// ---------------- Tower Defense mode: waves march a fixed road to your Core; build towers to stop them ----------------
+const TD_CORE = { x:0, z:122 };
+// serpentine road from the spawn (top) down to the Core (bottom) — towers go in the bends
+const TD_ROAD = [ {x:0,z:-132}, {x:-96,z:-92}, {x:92,z:-44}, {x:-92,z:6}, {x:92,z:58}, {x:0,z:104}, TD_CORE ];
+const TD_TOTAL = 12;                          // number of waves to survive
+let tdLives = 0, tdWave = 0, tdQueue = [], tdSpawnT = 0, tdBetweenT = 0, tdActive = false;
+function buildTdMap(){
+  S.spawnBuilding('keep', PLAYER, TD_CORE.x, TD_CORE.z, true);   // the Core you defend (if 0 lives → defeat)
+  S.state.res[PLAYER].gold = 460; S.state.res[PLAYER].wood = 320;   // starting build fund
+  S.recomputeFood();
+  tdLives = 20; tdWave = 0; tdQueue = []; tdSpawnT = 0; tdBetweenT = 3; tdActive = true;   // first wave after 3s
+  focusOn(0, 0);
+}
+function startTdWave(){
+  tdWave++;
+  const w = tdWave, n = 5 + w*2, hpMul = 1 + (w-1)*0.20;
+  for (let i=0;i<n;i++){
+    let type = (i%3===0) ? 'archer' : 'soldier';
+    if (w>=4 && i%4===0) type = 'knight';
+    tdQueue.push({ type, hpMul, bounty: 6 + w });
+  }
+  if (w % 5 === 0) tdQueue.push({ type:'knight', hpMul: hpMul*3.4, bounty: 40 + w, boss:true });   // a hulking mini-boss every 5th wave
+  S.state.announce = { text:`WAVE ${w} / ${TD_TOTAL}`, color:'#ffd24a', owner:PLAYER, age:0 };
+  sfx('done');
+}
+function spawnTdEnemy(spec){
+  const s = TD_ROAD[0];
+  const u = S.spawnUnit(spec.type, ENEMY, s.x + (Math.random()*5-2.5), s.z + (Math.random()*5-2.5));
+  if (!u) return;
+  u._td = true; u._tdBounty = spec.bounty; u.isCreep = true;
+  if (spec.hpMul){ u.maxHp = Math.round(u.maxHp * spec.hpMul); u.hp = u.maxHp; }
+  if (spec.boss){ u.mesh.scale.multiplyScalar(1.55); u._baseScale = u.mesh.scale.x; }
+  // march the road with queued waypoints (plain move = ignores towers, just walks to the Core)
+  for (let i=1;i<TD_ROAD.length;i++) S.cmdMove([u], TD_ROAD[i].x, TD_ROAD[i].z, false, i>1);
+}
+function renderTdHud(){
+  const el = document.getElementById('tdhud'); if (!el) return;
+  if (S.state.mode!=='td'){ if (el.style.display!=='none') el.style.display='none'; return; }
+  el.style.display = 'flex';
+  const left = tdQueue.length + S.units().filter(u=>u._td && u.alive).length;   // monsters still to deal with this wave
+  el.innerHTML = `<span class="li">❤ ${Math.max(0,tdLives)}</span><span class="wv">WAVE ${tdWave}/${TD_TOTAL}</span><span class="lf">${left} left</span>`;
+}
+function updateTd(dt){
+  if (S.state.mode!=='td' || !tdActive) return;
+  renderTdHud();
+  if (S.state.status!=='play') return;
+  // marchers that reach the Core cost a life and vanish
+  for (const u of S.units()){
+    if (!u._td || !u.alive) continue;
+    if (Math.hypot(u.mesh.position.x-TD_CORE.x, u.mesh.position.z-TD_CORE.z) < 8){
+      u.alive = false; if (u.mesh) scene.remove(u.mesh);
+      tdLives--; sfx('thock');
+      S.state.announce = { text:`CORE HIT! ${Math.max(0,tdLives)} ❤ left`, color:'#ff6a6a', owner:PLAYER, age:0 };
+      if (tdLives<=0 && S.state.status==='play') S.state.status='lost';
+    }
+  }
+  // emit the current wave's queue, staggered
+  if (tdQueue.length){ tdSpawnT -= dt; if (tdSpawnT<=0){ tdSpawnT = 0.55; spawnTdEnemy(tdQueue.shift()); } return; }
+  // queue empty → wait for the field to clear, then start the next wave (or win)
+  const aliveTd = S.units().some(u=>u._td && u.alive);
+  if (!aliveTd){
+    if (tdWave >= TD_TOTAL){ if (S.state.status==='play'){ S.state.status='won'; } }
+    else { tdBetweenT -= dt; if (tdBetweenT<=0){ tdBetweenT = 7; startTdWave(); } }
+  }
+}
+
 // ---------------- fog of war ----------------
 function updateFog(){
   window.__fogN = (window.__fogN||0) + 1;
   const mo = S.state.myOwner != null ? S.state.myOwner : PLAYER;   // vision belongs to the side the local player commands (team B in PvP)
   fogClearVisible();
-  if (window.__reveal) fogReveal(0, 0, 999);   // debug: reveal whole map for screenshots
+  if (window.__reveal || S.state.mode==='td') fogReveal(0, 0, 999);   // TD has no fog — you watch the whole road; (debug reveal too)
   for (const e of S.entities){
     if (!e.alive || e.owner!==mo || e.inTower) continue;
     const r = e.kind==='building' ? (e.sight||20)+8 : (e.isHero?30:24);
@@ -329,6 +395,7 @@ function frame(now){
     S.updateSim(dt);
     updateAI(dt);
     updateMoba(dt);
+    updateTd(dt);                // Tower Defense: spawn waves, track lives & win/lose
     netsync.updateNetSync(dt);   // online: overlay remote heroes' network positions (no-op offline)
     updateTargetLock();          // spinning lock ring on the hero's current attack target
     tickCamShake(dt);            // decay + apply camera shake from big hits/ultimates
@@ -399,6 +466,7 @@ let chosenDiff = 'captain', chosenRace = 'human', chosenMode = 'skirmish', chose
 function chooseHero(ck){
   S.state.mode = chosenMode;
   if (chosenMode==='moba'){ S.resetWorld(); resetAI(); buildMobaMap(); }   // swap the skirmish world for the lane map
+  else if (chosenMode==='td'){ S.resetWorld(); resetAI(); buildTdMap(); }   // Tower Defense road + Core
   else if (chosenMode==='skirmish' && _builtSkirmishMap !== chosenSkirmishMap){   // rebuild only when a different skirmish map is picked (the harness keeps 'valley' → no rebuild)
     S.resetWorld(); resetAI(); buildSkirmishMap(SKIRMISH_MAPS[chosenSkirmishMap] || SKIRMISH_MAPS.valley); }
   S.setRace(PLAYER, chosenRace);
@@ -430,6 +498,9 @@ function chooseHero(ck){
       for (let i=0;i<3;i++){ const eh = S.spawnUnit('hero', ENEMY, B.x-6-i*4, B.z+6+i*4, rndHero()); S.setHeroUltimate(eh, rndUlt()); eh._bot = true; }
     }
     mobaWaveT = 6; _resultSent = false; const _mh = S.playerHero(); focusOn(_mh?_mh.mesh.position.x:A.x, _mh?_mh.mesh.position.z:A.z);   // centre the camera on the local player's hero (team B spawns at Ancient B)
+  } else if (chosenMode==='td'){
+    // Tower Defense: no hero — you only build & upgrade towers. Oversee the whole road.
+    focusOn(0, 0); cam.dist = 165; cam.pitch = 1.02; cam.yaw = 0; updateCamera();
   } else {
     const h = S.spawnUnit('hero', PLAYER, PB.x + 2, PB.z - 8, ck); S.linkPick(h); S.setHeroUltimate(h, chosenUlt);
     focusOn(PB.x, PB.z);
@@ -745,6 +816,7 @@ if (_params.get('leapdiag')){                     // ?leapdiag → force a Warde
   cam.yaw = 0; cam.dist = 28; cam.pitch = 0.30; updateCamera();
 } else if (!_test){
   if (_params.get('moba')) chosenMode = 'moba';   // ?moba=1 → start the lane map
+  if (_params.get('td')) chosenMode = 'td';       // ?td=1 → start Tower Defense
   if (_params.get('skmap') && SKIRMISH_MAPS[_params.get('skmap')]) chosenSkirmishMap = _params.get('skmap');   // ?skmap=duel|valley|frontier
   const _h = _params.get('hero');                 // ?hero=warden auto-picks (for screenshots / debug — skips auth)
   const _mp = _params.get('mp');                   // ?mp=auth|menu|lobby|room → jump to a multiplayer screen (debug/screenshots)
@@ -1006,7 +1078,22 @@ if (_test){
       const camps=(def.camps||[]).length, mines=S.nodes.filter(n=>n.rich).length;
       if (!pk || !ek || mines!==(def.superMines||[]).length) ok=false; }
     skmapOk = ok && (window.__errs||[]).length===_eSk; }
-  document.title = `TEST gold=${Math.floor(S.state.res[0].gold)} pUnits=${pU} status=${S.state.status} heroes=${heroes} fly=${fly} creeps=${creeps} boss=${boss} skmapOk=${skmapOk} abilOk=${abilOk} castOk=${castOk} flyH=${gwFlyH} itemOk=${itemOk} shopOk=${shopOk} obeliskOk=${obeliskOk} spireOk=${spireOk} alertOk=${alertOk} garrisonOk=${garrisonOk} xpDmgOk=${xpDmgOk} vetDmgOk=${vetDmgOk} xpBldOk=${xpBldOk} superOk=${superOk} campOk=${campOk} autoCastOk=${autoCastOk} leadXpOk=${leadXpOk} repairBtnOk=${repairBtnOk} bUpOk=${bUpOk} diffOk=${diffOk} tower5Ok=${tower5Ok} talentOk=${talentOk} activeOk=${activeOk} wardOk=${wardOk} raceOk=${raceOk} championOk=${championOk} patrolOk=${patrolOk} queueOk=${queueOk} stanceOk=${stanceOk} mercCampOk=${mercCampOk} formationOk=${formationOk} qolOk=${qolOk} announceOk=${announceOk} itemsOk=${itemsOk} sellOk=${sellOk} heroSkillsOk=${heroSkillsOk} ultRevivalOk=${ultRevivalOk} autoReviveOk=${autoReviveOk} skillsAllOk=${skillsAllOk}(${castWins}/${castTries}) newHeroOk=${newHeroOk} aspdOk=${aspdOk} runeOk=${runeOk} botShopOk=${botShopOk} activeItemOk=${activeItemOk} mobaOk=${mobaOk} AI[towers=${eTowers},fighters=${eFighters},moving=${eMoving},heroes=${eHeroes}]${errs}`;
+  // TOWER DEFENSE: map builds with a Core, a wave spawns marchers, a marcher at the Core costs a life, a kill pays gold
+  let tdOk=false; { const _eTd=(window.__errs||[]).length;
+    S.state.mode='td'; S.resetWorld(); resetAI(); buildTdMap();
+    const coreOk = S.buildings().some(b=>b.owner===PLAYER && b.type==='keep');
+    startTdWave(); const queued = tdQueue.length>0;
+    while (tdQueue.length) spawnTdEnemy(tdQueue.shift());              // emit the whole wave at once
+    const marchers = S.units().filter(u=>u._td && u.alive).length;
+    const lives0 = tdLives; const m0 = S.units().find(u=>u._td && u.alive);
+    if (m0) m0.mesh.position.set(TD_CORE.x, m0.mesh.position.y, TD_CORE.z);   // shove one onto the Core
+    updateTd(1/30); const lifeLost = tdLives === lives0-1;
+    const g0 = S.state.res[PLAYER].gold; const m1 = S.units().find(u=>u._td && u.alive);
+    if (m1) S.dealDamage(m1, 1e7, { owner:PLAYER, atkType:'normal' });        // tower kills a marcher
+    const goldUp = S.state.res[PLAYER].gold > g0;
+    tdOk = coreOk && queued && marchers>0 && lifeLost && goldUp && (window.__errs||[]).length===_eTd;
+    tdActive=false; S.state.mode='skirmish'; }
+  document.title = `TEST gold=${Math.floor(S.state.res[0].gold)} pUnits=${pU} status=${S.state.status} heroes=${heroes} fly=${fly} creeps=${creeps} boss=${boss} skmapOk=${skmapOk} tdOk=${tdOk} abilOk=${abilOk} castOk=${castOk} flyH=${gwFlyH} itemOk=${itemOk} shopOk=${shopOk} obeliskOk=${obeliskOk} spireOk=${spireOk} alertOk=${alertOk} garrisonOk=${garrisonOk} xpDmgOk=${xpDmgOk} vetDmgOk=${vetDmgOk} xpBldOk=${xpBldOk} superOk=${superOk} campOk=${campOk} autoCastOk=${autoCastOk} leadXpOk=${leadXpOk} repairBtnOk=${repairBtnOk} bUpOk=${bUpOk} diffOk=${diffOk} tower5Ok=${tower5Ok} talentOk=${talentOk} activeOk=${activeOk} wardOk=${wardOk} raceOk=${raceOk} championOk=${championOk} patrolOk=${patrolOk} queueOk=${queueOk} stanceOk=${stanceOk} mercCampOk=${mercCampOk} formationOk=${formationOk} qolOk=${qolOk} announceOk=${announceOk} itemsOk=${itemsOk} sellOk=${sellOk} heroSkillsOk=${heroSkillsOk} ultRevivalOk=${ultRevivalOk} autoReviveOk=${autoReviveOk} skillsAllOk=${skillsAllOk}(${castWins}/${castTries}) newHeroOk=${newHeroOk} aspdOk=${aspdOk} runeOk=${runeOk} botShopOk=${botShopOk} activeItemOk=${activeItemOk} mobaOk=${mobaOk} AI[towers=${eTowers},fighters=${eFighters},moving=${eMoving},heroes=${eHeroes}]${errs}`;
 }
 // re-apply camera focus last so ?foc wins over the hero-pick's auto-focus (debug screenshots)
 if (_foc){ const [fx,fz] = _foc.split(',').map(Number); if (!isNaN(fx)&&!isNaN(fz)) focusOn(fx, fz); }

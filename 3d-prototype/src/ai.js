@@ -24,6 +24,7 @@ const CASTER = { mage:1, cleric:1, galewing:1 };
 export function updateAI(dt){
   if (S.state.status !== 'play') return;
   if (S.state.mode === 'moba') return;     // MOBA heroes (allies + enemies) are driven by the bot brain in main.updateMoba; auto-revive is automatic
+  if (S.state.mode === 'td') return;       // Tower Defense: the "enemy" is just scripted wave-marchers (main.updateTd); no economy/base AI
   if (S.state.diff.income) S.state.res[ENEMY].gold += S.state.diff.income * dt;   // difficulty passive income
 
   // keep idle workers gathering
