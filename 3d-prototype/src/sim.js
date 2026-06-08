@@ -120,10 +120,11 @@ export function teamNetWorth(owner){
 }
 const MULTI_KILL = { 2:'DOUBLE KILL', 3:'TRIPLE KILL', 4:'ULTRA KILL', 5:'RAMPAGE' };
 // every hero in the match (alive + waiting to respawn) for the scoreboard, with persistent KDA
+const itemWorth = (items) => (items||[]).reduce((sum,k)=> sum + ((ITEMS[k]&&ITEMS[k].cost)||0), 0);
 export function scoreboard(){
   const rows = [];
-  for (const e of entities) if (e.isHero && e.alive) rows.push({ key:e._heroKey, owner:e.owner, cls:e.heroClass, name:heroName(e), level:e.level||1, k:e.kills||0, d:e.deaths||0, a:e.assists||0, mine:!!e._isMine, alive:true });
-  for (const r of state.respawns){ const s=r.snap; if (s && s.heroClass) rows.push({ key:s._heroKey, owner:r.owner, cls:s.heroClass, name:(HERO_CLASSES[s.heroClass]&&HERO_CLASSES[s.heroClass].name)||s.heroClass, level:s.level||1, k:s.kills||0, d:s.deaths||0, a:s.assists||0, mine:!!s._isMine, alive:false, respawn:Math.ceil(r.t) }); }
+  for (const e of entities) if (e.isHero && e.alive) rows.push({ key:e._heroKey, owner:e.owner, cls:e.heroClass, name:heroName(e), level:e.level||1, k:e.kills||0, d:e.deaths||0, a:e.assists||0, items:(e.items||[]).slice(), worth:itemWorth(e.items), mine:!!e._isMine, alive:true });
+  for (const r of state.respawns){ const s=r.snap; if (s && s.heroClass) rows.push({ key:s._heroKey, owner:r.owner, cls:s.heroClass, name:(HERO_CLASSES[s.heroClass]&&HERO_CLASSES[s.heroClass].name)||s.heroClass, level:s.level||1, k:s.kills||0, d:s.deaths||0, a:s.assists||0, items:(s.items||[]).slice(), worth:itemWorth(s.items), mine:!!s._isMine, alive:false, respawn:Math.ceil(r.t) }); }
   return rows;
 }
 export const buildings = () => entities.filter(e => e.kind==='building' && e.alive);

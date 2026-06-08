@@ -332,9 +332,16 @@ function renderPostMatch(win){
   const board = $('ov-board'); const rk = $('ov-rank');
   if (board && S.scoreboard){
     const rows = S.scoreboard(); const A = rows.filter(r=>r.owner===0), B = rows.filter(r=>r.owner===1);
-    const tbl = (list, team) => `<table class="team${team}"><thead><tr><th class="nm">${team==='A'?'Team A':'Team B'}</th><th>Lv</th><th>K</th><th>D</th><th>A</th></tr></thead><tbody>`
-      + list.map(r=>`<tr class="${r.mine?'me':''}"><td class="nm">${r.name}</td><td>${r.level}</td><td>${r.k}</td><td>${r.d}</td><td>${r.a}</td></tr>`).join('') + `</tbody></table>`;
-    board.innerHTML = `<div style="display:flex;gap:16px">${A.length?`<div style="flex:1">${tbl(A,'A')}</div>`:''}${B.length?`<div style="flex:1">${tbl(B,'B')}</div>`:''}</div>`;
+    // MVP = best overall impact (kills weighted, assists +, deaths −, net worth & level as tiebreak)
+    let mvp=null, best=-1e9;
+    for (const r of rows){ const sc = r.k*2 + r.a - r.d + (r.worth||0)/3000 + (r.level||0)*0.05; if (sc>best){ best=sc; mvp=r; } }
+    const fmtNet = g => g>=1000 ? (g/1000).toFixed(1)+'k' : String(g|0);
+    const itemCells = r => (r.items||[]).slice(0,6).map(k=>{ const it=ITEMS[k]; if(!it) return '';
+        return `<span class="bi" title="${it.name}" style="background-image:url(&quot;${itemIconURL(k, it)}&quot;)"></span>`; }).join('') || '<span class="bi-x">—</span>';
+    const tbl = (list, team) => `<table class="team${team}"><thead><tr><th class="nm">${team==='A'?t('Team A'):t('Team B')}</th><th>Lv</th><th>K/D/A</th><th>Net</th><th class="it">${t('Items')}</th></tr></thead><tbody>`
+      + list.map(r=>`<tr class="${r.mine?'me':''}${r===mvp?' mvp':''}"><td class="nm">${r===mvp?'<span class="mv">★</span> ':''}${r.name}${r.alive?'':' <span class="dead">†</span>'}</td><td>${r.level}</td><td>${r.k}/${r.d}/${r.a}</td><td class="net">${fmtNet(r.worth||0)}</td><td class="it">${itemCells(r)}</td></tr>`).join('') + `</tbody></table>`;
+    const mvpLine = mvp ? `<div class="mvp-line"><span class="mv">★</span> ${t('MVP')}: <b>${mvp.name}</b> · ${mvp.k}/${mvp.d}/${mvp.a}</div>` : '';
+    board.innerHTML = mvpLine + `<div style="display:flex;gap:16px">${A.length?`<div style="flex:1">${tbl(A,'A')}</div>`:''}${B.length?`<div style="flex:1">${tbl(B,'B')}</div>`:''}</div>`;
   }
   if (rk){
     let mmr=200, w=0, l=0; try { mmr=parseInt(localStorage.getItem('so_mmr')||'200')||200; w=parseInt(localStorage.getItem('so_wins')||'0')||0; l=parseInt(localStorage.getItem('so_losses')||'0')||0; } catch(e){}
