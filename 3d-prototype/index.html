@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<script>/* baked client version — bump BOTH this and version.json on every release */ window.APP_VERSION='1.1.0'; window.APP_BUILD=20260608;</script>
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -123,6 +124,18 @@
   #hint b{color:var(--ink)} kbd{display:inline-block;min-width:14px;text-align:center;padding:1px 5px;border-radius:5px;border:1px solid var(--line);background:#0e1626;font-size:10.5px;font-weight:700}
 
   #overlay{position:fixed;inset:0;z-index:12;display:none;align-items:center;justify-content:center;background:rgba(6,9,16,.78);backdrop-filter:blur(4px)}
+  #update-modal{position:fixed;inset:0;z-index:120;display:none;align-items:center;justify-content:center;background:rgba(5,8,14,.86);backdrop-filter:blur(6px)}
+  #update-modal.show{display:flex}
+  #update-modal .um-card{width:340px;max-width:88vw;text-align:center;padding:34px 30px;border-radius:18px;background:linear-gradient(180deg,#161d2a,#0e131c);border:1px solid #2a3344;box-shadow:0 30px 90px rgba(0,0,0,.6)}
+  #update-modal .um-icon{font-size:40px;color:#7fd0ff;animation:um-bob 1.6s ease-in-out infinite}
+  @keyframes um-bob{0%,100%{transform:translateY(0)}50%{transform:translateY(5px)}}
+  #update-modal h2{margin:10px 0 6px;font:800 22px system-ui;color:#eaf2ff}
+  #update-modal .um-sub{color:#8794a8;font-size:13px;line-height:1.5;margin-bottom:20px}
+  #update-modal #um-btn{width:100%;padding:14px;border:none;border-radius:11px;cursor:pointer;font:800 16px system-ui;letter-spacing:.06em;
+    color:#06121f;background:linear-gradient(180deg,#7fd0ff,#3a9fe0);box-shadow:0 8px 24px rgba(58,159,224,.4)}
+  #update-modal #um-btn:hover{filter:brightness(1.08)}
+  #update-modal .um-skip{margin-top:12px;color:#6b7890;font-size:12px;cursor:pointer}
+  #update-modal .um-skip:hover{color:#9fb0c8}
   #overlay .card{text-align:center;padding:40px 56px;border-radius:18px;background:var(--panel);border:1px solid var(--line);box-shadow:0 30px 90px rgba(0,0,0,.6)}
   #ov-title{font-size:46px;font-weight:900;letter-spacing:4px;margin:0} #ov-sub{color:var(--muted);margin:10px 0 6px}
   #ov-rank{margin:4px 0 14px;font:800 15px system-ui;color:#ffd24a}
@@ -515,6 +528,13 @@
 <div id="heropick"><h2>CHOOSE YOUR <b>HERO</b></h2><div class="sub">Pick a mode, map, race &amp; difficulty, then a champion to lead your army</div><div id="hp-mode"></div><div id="hp-skmap"></div><div id="hp-tdmap"></div><div id="hp-race"></div><div id="hp-diff"></div><div id="hp-ult"></div><div id="hp-row"></div></div>
 
 <div id="overlay"><div class="card"><h1 id="ov-title">VICTORY</h1><div id="ov-sub"></div><div id="ov-rank"></div><div id="ov-board"></div><button id="ov-btn">Play again</button></div></div>
+<div id="update-modal"><div class="um-card">
+  <div class="um-icon">⬇</div>
+  <h2>Доступно обновление</h2>
+  <div class="um-sub" id="um-sub">Вышла новая версия игры. Обновите, чтобы получить новые карты и фичи.</div>
+  <button id="um-btn">ОБНОВИТЬ</button>
+  <div class="um-skip" id="um-skip">Позже</div>
+</div></div>
 
 <div id="loading"><div class="l">STRATEGY-<b>ONLINE</b></div><div>loading 3D engine…</div></div>
 

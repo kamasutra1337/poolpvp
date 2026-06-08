@@ -874,6 +874,37 @@ if (_params.get('leapdiag')){                     // ?leapdiag → force a Warde
     else showMenu();
   } else if (account.isLoggedIn()) showMenu();     // returning player → straight to the menu
   else showAuth();                                 // new session → register / sign in first
+  checkForUpdate(!!_params.get('update'));         // on entry: compare baked version vs server → offer ОБНОВИТЬ (?update=1 forces it)
+}
+
+// ---------------- client auto-update: baked version vs server version.json ----------------
+// pure compare (also unit-tested in ?test): a higher server build means an update is available
+export function updateAvailable(localBuild, remote){ return !!(remote && typeof remote.build==='number' && remote.build > (localBuild||0)); }
+async function applyUpdate(remote){
+  try {
+    if ('serviceWorker' in navigator){
+      const regs = await navigator.serviceWorker.getRegistrations();
+      for (const r of regs){ try { if (r.waiting) r.waiting.postMessage({type:'SKIP_WAITING'}); await r.update(); } catch(e){} }
+    }
+    if (window.caches){ const ks = await caches.keys(); await Promise.all(ks.map(k=>caches.delete(k))); }   // purge cached old assets
+  } catch(e){}
+  if (window.Capacitor && window.SO_APK_URL){ location.href = window.SO_APK_URL; return; }   // native APK: fetch the new build
+  const u = new URL(location.href); u.searchParams.set('v', String((remote&&remote.build)||Date.now())); location.replace(u.toString());   // cache-busted reload onto the latest
+}
+function showUpdateModal(remote){
+  const m = document.getElementById('update-modal'); if (!m) return;
+  const sub = document.getElementById('um-sub');
+  if (sub && remote){ const notes = remote.notes ? `<br><span style="opacity:.8">${remote.notes}</span>` : '';
+    sub.innerHTML = `Новая версия <b>${remote.version||''}</b> доступна. Текущая: ${window.APP_VERSION||'?'}.${notes}`; }
+  m.classList.add('show');
+  const btn = document.getElementById('um-btn'); if (btn) btn.onclick = () => { btn.textContent='ОБНОВЛЯЮ…'; btn.disabled=true; applyUpdate(remote); };
+  const skip = document.getElementById('um-skip'); if (skip) skip.onclick = () => m.classList.remove('show');
+}
+async function checkForUpdate(force){
+  let remote = null;
+  try { const r = await fetch('version.json?ts=' + Date.now(), { cache:'no-store' }); if (r.ok) remote = await r.json(); } catch(e){}
+  if (force){ showUpdateModal(remote || { version:'(dev)', notes:'forced via ?update=1' }); return; }
+  if (updateAvailable(window.APP_BUILD, remote)) showUpdateModal(remote);
 }
 applyLang();   // apply the persisted language to all static + dynamic UI
 if (_test){
@@ -1141,7 +1172,9 @@ if (_test){
     let lvl10Ok=false; if (tw){ let ok=true; for (let L=2;L<=10;L++) if (!S.upgradeTower(tw,'cannon',L)) ok=false; lvl10Ok = ok && tw.tlvl===10 && tw.dmg>=600; }
     tdOk = coreOk && queued && marchers>0 && lifeLost && goldUp && lvl10Ok && (window.__errs||[]).length===_eTd;
     tdActive=false; S.state.mode='skirmish'; }
-  document.title = `TEST gold=${Math.floor(S.state.res[0].gold)} pUnits=${pU} status=${S.state.status} heroes=${heroes} fly=${fly} creeps=${creeps} boss=${boss} skmapOk=${skmapOk} tdOk=${tdOk} abilOk=${abilOk} castOk=${castOk} flyH=${gwFlyH} itemOk=${itemOk} shopOk=${shopOk} obeliskOk=${obeliskOk} spireOk=${spireOk} alertOk=${alertOk} garrisonOk=${garrisonOk} xpDmgOk=${xpDmgOk} vetDmgOk=${vetDmgOk} xpBldOk=${xpBldOk} superOk=${superOk} campOk=${campOk} autoCastOk=${autoCastOk} leadXpOk=${leadXpOk} repairBtnOk=${repairBtnOk} bUpOk=${bUpOk} diffOk=${diffOk} tower5Ok=${tower5Ok} talentOk=${talentOk} activeOk=${activeOk} wardOk=${wardOk} raceOk=${raceOk} championOk=${championOk} patrolOk=${patrolOk} queueOk=${queueOk} stanceOk=${stanceOk} mercCampOk=${mercCampOk} formationOk=${formationOk} qolOk=${qolOk} announceOk=${announceOk} itemsOk=${itemsOk} sellOk=${sellOk} heroSkillsOk=${heroSkillsOk} ultRevivalOk=${ultRevivalOk} autoReviveOk=${autoReviveOk} skillsAllOk=${skillsAllOk}(${castWins}/${castTries}) newHeroOk=${newHeroOk} aspdOk=${aspdOk} runeOk=${runeOk} botShopOk=${botShopOk} activeItemOk=${activeItemOk} mobaOk=${mobaOk} AI[towers=${eTowers},fighters=${eFighters},moving=${eMoving},heroes=${eHeroes}]${errs}`;
+  // AUTO-UPDATE: the version-compare drives the ОБНОВИТЬ prompt (newer server build → update available)
+  const updateOk = updateAvailable(100,{build:101})===true && updateAvailable(100,{build:100})===false && updateAvailable(100,{build:99})===false && updateAvailable(100,null)===false;
+  document.title = `TEST gold=${Math.floor(S.state.res[0].gold)} pUnits=${pU} status=${S.state.status} heroes=${heroes} fly=${fly} creeps=${creeps} boss=${boss} skmapOk=${skmapOk} tdOk=${tdOk} updateOk=${updateOk} abilOk=${abilOk} castOk=${castOk} flyH=${gwFlyH} itemOk=${itemOk} shopOk=${shopOk} obeliskOk=${obeliskOk} spireOk=${spireOk} alertOk=${alertOk} garrisonOk=${garrisonOk} xpDmgOk=${xpDmgOk} vetDmgOk=${vetDmgOk} xpBldOk=${xpBldOk} superOk=${superOk} campOk=${campOk} autoCastOk=${autoCastOk} leadXpOk=${leadXpOk} repairBtnOk=${repairBtnOk} bUpOk=${bUpOk} diffOk=${diffOk} tower5Ok=${tower5Ok} talentOk=${talentOk} activeOk=${activeOk} wardOk=${wardOk} raceOk=${raceOk} championOk=${championOk} patrolOk=${patrolOk} queueOk=${queueOk} stanceOk=${stanceOk} mercCampOk=${mercCampOk} formationOk=${formationOk} qolOk=${qolOk} announceOk=${announceOk} itemsOk=${itemsOk} sellOk=${sellOk} heroSkillsOk=${heroSkillsOk} ultRevivalOk=${ultRevivalOk} autoReviveOk=${autoReviveOk} skillsAllOk=${skillsAllOk}(${castWins}/${castTries}) newHeroOk=${newHeroOk} aspdOk=${aspdOk} runeOk=${runeOk} botShopOk=${botShopOk} activeItemOk=${activeItemOk} mobaOk=${mobaOk} AI[towers=${eTowers},fighters=${eFighters},moving=${eMoving},heroes=${eHeroes}]${errs}`;
 }
 // re-apply camera focus last so ?foc wins over the hero-pick's auto-focus (debug screenshots)
 if (_foc){ const [fx,fz] = _foc.split(',').map(Number); if (!isNaN(fx)&&!isNaN(fz)) focusOn(fx, fz); }
