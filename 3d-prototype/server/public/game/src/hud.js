@@ -3,7 +3,7 @@ import { MAP, cam, focusOn, fogIsExplored, fogIsVisible } from './engine.js';
 import * as S from './sim.js';
 import { UNIT, BUILDING, TRAINS, BUILDS, PLAYER, ENEMY } from './data.js';
 import { selection, enterPlacement, armAttackMove, armPatrol, armAbility, armRepair, selectAllArmy, selectIdleWorkers, setCamFollow } from './controls.js';
-import { t } from './i18n.js';
+import { t, getLang } from './i18n.js';
 import { sfx, stopAmbient } from './audio.js';
 import { HERO, HERO_CLASSES, HERO_PICKS, ABILITIES, ULTIMATES, TIER_REQ, ITEMS, SHOP_ITEMS, SHOP_MERCS, ITEM_MAX, TOWER_GARRISON, ACTIVES, SHOP_ACTIVES } from './data.js';
 import { skillIconURL, itemIconURL } from './icons.js';
@@ -378,6 +378,16 @@ export function checkOverlay(){
   if (S.state.status===lastStatus) return;
   lastStatus = S.state.status;
   if (S.state.status==='play'){ $('overlay').style.display='none'; return; }
+  // Tower Defense has its own end screen (no hero scoreboard)
+  if (S.state.mode==='td'){
+    const won = S.state.status==='won', ru = (typeof getLang==='function' && getLang()==='ru');
+    $('ov-title').textContent = won ? (ru?'ОБОРОНА УСТОЯЛА!':'DEFENSE HELD!') : (ru?'ЯДРО ПАЛО':'CORE FALLEN');
+    $('ov-title').style.color = won ? '#7fe0a0' : '#ff7a6a';
+    $('ov-sub').textContent = `${ru?'Волн':'Waves'} ${S.state.tdWave||0}/100 · ${ru?'убито':'kills'} ${S.state.stats.kills} · ${Math.floor(S.state.time)}s`;
+    $('ov-rank').innerHTML = won ? '🏆 ' + (ru?'Все 100 волн отражены!':'All 100 waves repelled!') : `❤ 0 · ${ru?'дошёл до волны':'reached wave'} ${S.state.tdWave||0}`;
+    $('ov-board').innerHTML = '';
+    $('overlay').style.display='flex'; stopAmbient(); sfx(won?'victory':'defeat'); return;
+  }
   // status is set from team A's view ('won' = team A razed B). A team-B (PvP) local player sees it flipped.
   const win = S.state.status === (S.state.myOwner===ENEMY ? 'lost' : 'won');
   $('ov-title').textContent = t(win ? 'VICTORY' : 'DEFEAT');
