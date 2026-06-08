@@ -1460,8 +1460,14 @@ export function sellBuilding(b){
   if (b.kind!=='building' || b.owner!==PLAYER) return false;
   if (b.type==='keep' && buildings().filter(x=>x.owner===PLAYER && x.type==='keep').length<=1) return false;  // not the last keep
   if (b.type==='tower' && b.garrison && b.garrison.length) cmdUngarrison(b);
-  const c = BUILDING[b.type]; state.res[PLAYER].gold += Math.round(c.gold*SELL_REFUND); state.res[PLAYER].wood += Math.round(c.wood*SELL_REFUND);
-  FX.floatText(b.mesh.position.clone().setY(b.barH), '+'+Math.round(c.gold*SELL_REFUND)+'g', '#f6c453');
+  // refund the full investment (base + every upgrade level paid) at SELL_REFUND — lets you reposition upgraded TD towers
+  let gold = BUILDING[b.type].gold||0, wood = BUILDING[b.type].wood||0;
+  if (b.type==='tower' && b.branch && b.branch!=='dart' && TOWER[b.branch]){
+    for (let L=2; L<=(b.tlvl||1); L++){ const st = TOWER[b.branch][L]; if (st && st.cost){ gold += st.cost.gold||0; wood += st.cost.wood||0; } }
+  }
+  const rg = Math.round(gold*SELL_REFUND), rw = Math.round(wood*SELL_REFUND);
+  state.res[PLAYER].gold += rg; state.res[PLAYER].wood += rw;
+  FX.floatText(b.mesh.position.clone().setY(b.barH), '+'+rg+'g', '#f6c453');
   b.alive=false; FX.dropBar(b); scene.remove(b.mesh); FX.burst(b.mesh.position.clone().setY(b.mesh.position.y+3), '#caa', 20, 5, 4);
   recomputeFood(); sfx('coin'); return true;
 }
