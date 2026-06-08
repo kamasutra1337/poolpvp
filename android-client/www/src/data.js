@@ -71,7 +71,7 @@ export const HERO_CLASSES = {
     abilities:['fireball','cinderchain','inferno'], desc:'Fire mage — burning AoE bursts, chaining flames & a raging inferno ultimate' },
   harbinger:  { key:'harbinger',  name:'Harbinger',  model:'Knight', accent:'#5fd8e0', visualAs:'warden', role:'Disruptor',
     hp:620, dmg:33, range:2.8, atk:'melee',  atkType:'normal', armor:'medium', speed:8.8, mana:300, manaRegen:8,
-    abilities:['harpoon','frostnova','quakeslam'], desc:'Disruptor — hooks a foe in, freezes the pack, then shatters the ground' },
+    abilities:['harpoon','glacialrift','quakeslam'], desc:'Disruptor — hooks a foe in, drags the pack into a frozen rift, then shatters the ground' },
 };
 // MOBA economy — gold from kills (last-hit/farm), hero bounties (+streak), structures, and recall
 export const ECON = {
@@ -137,6 +137,7 @@ export const ABILITIES = {
   // Archon
   chainbolt: { name:'Chain Bolt', icon:'⚡', cd:8,  radius:6,  dmg:42, kind:'chain', chain:4,  unlock:1, color:'#9fe8ff', desc:'Lightning that arcs between enemies' },
   frostnova: { name:'Frost Nova', icon:'❄', cd:11, radius:8,  dmg:30, kind:'slow', slow:0.45, slowT:4, unlock:2, color:'#bfe9ff', desc:'AoE frost: damages & slows enemies' },
+  glacialrift:{ name:'Glacial Rift', icon:'❄', cd:13, radius:9, dmg:34, kind:'vortex', pull:11, slow:0.5, slowT:3.5, unlock:2, color:'#7fe0ff', desc:'DRAG nearby enemies toward the rift — damage & chill (Harbinger gather)' },
   tempest:   { name:'Tempest',    icon:'✺', cd:32, radius:12, dmg:74, kind:'storm', stun:1.2, unlock:4, color:'#cfe8ff', desc:'ULTIMATE: a storm devastates a wide area' },
   // Nightshade
   volley:    { name:'Arrow Volley',icon:'➶', cd:8,  radius:7,  dmg:38, kind:'damage',          unlock:1, color:'#ffe0a0', desc:'Rain of arrows over an area' },

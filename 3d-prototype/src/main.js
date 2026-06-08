@@ -1230,6 +1230,13 @@ if (_test){
       newTries++; if (S.castAbility(nh, id, tgt.mesh.position.x, tgt.mesh.position.z)) newWins++; }
   }
   const newHeroOk = newTries===33 && newWins===33 && (window.__errs||[]).length===_eN;
+  // GLACIAL RIFT (Harbinger signature): the vortex must DRAG enemies toward the cast point + chill them
+  let vortexOk=false; { const _eV=(window.__errs||[]).length;
+    const hh = S.spawnUnit('hero', PLAYER, PB.x-50, PB.z-50, 'harbinger'); hh.level=5; hh.maxMana=hh.mana=9e6; hh.skillLvl.glacialrift=2; hh.cds.glacialrift=0;
+    const foe = S.spawnUnit('soldier', ENEMY, PB.x-44, PB.z-50); foe.maxHp=foe.hp=9e6;   // 6 east of the rift centre
+    const cx=PB.x-50, cz=PB.z-50; const cast = S.castAbility(hh, 'glacialrift', cx, cz);
+    const k = foe._knock; const pulledInward = !!k && k.vx < 0;   // foe east of centre → inward pull is −x
+    vortexOk = cast && pulledInward && !!foe.slow && (window.__errs||[]).length===_eV; }
   // ATTACK-SPEED item stat: equip an aspd item → hero.aspd rises, unequip → reverts (no drift)
   let aspdOk=false; { const ah = S.spawnUnit('hero', PLAYER, PB.x-36, PB.z-36, 'gunner');
     const a0 = ah.aspd||0; S.equipItem(ah,'fervorblade'); const a1 = ah.aspd||0;
@@ -1382,7 +1389,7 @@ if (_test){
     tdActive=false; S.state.mode='skirmish'; }
   // AUTO-UPDATE: the version-compare drives the ОБНОВИТЬ prompt (newer server build → update available)
   const updateOk = updateAvailable(100,{build:101})===true && updateAvailable(100,{build:100})===false && updateAvailable(100,{build:99})===false && updateAvailable(100,null)===false;
-  document.title = `TEST gold=${Math.floor(S.state.res[0].gold)} pUnits=${pU} status=${S.state.status} heroes=${heroes} fly=${fly} creeps=${creeps} boss=${boss} skmapOk=${skmapOk} tdOk=${tdOk} enemiesOk=${enemiesOk} tdPowersOk=${tdPowersOk} towerTargetOk=${towerTargetOk} updateOk=${updateOk} abilOk=${abilOk} castOk=${castOk} flyH=${gwFlyH} itemOk=${itemOk} shopOk=${shopOk} obeliskOk=${obeliskOk} spireOk=${spireOk} alertOk=${alertOk} garrisonOk=${garrisonOk} xpDmgOk=${xpDmgOk} vetDmgOk=${vetDmgOk} xpBldOk=${xpBldOk} superOk=${superOk} campOk=${campOk} autoCastOk=${autoCastOk} leadXpOk=${leadXpOk} repairBtnOk=${repairBtnOk} bUpOk=${bUpOk} diffOk=${diffOk} tower5Ok=${tower5Ok} talentOk=${talentOk} activeOk=${activeOk} wardOk=${wardOk} raceOk=${raceOk} championOk=${championOk} patrolOk=${patrolOk} queueOk=${queueOk} stanceOk=${stanceOk} mercCampOk=${mercCampOk} formationOk=${formationOk} qolOk=${qolOk} announceOk=${announceOk} itemsOk=${itemsOk} sellOk=${sellOk} heroSkillsOk=${heroSkillsOk} ultRevivalOk=${ultRevivalOk} autoReviveOk=${autoReviveOk} skillsAllOk=${skillsAllOk}(${castWins}/${castTries}) newHeroOk=${newHeroOk} aspdOk=${aspdOk} runeOk=${runeOk} botShopOk=${botShopOk} activeItemOk=${activeItemOk} mobaOk=${mobaOk} AI[towers=${eTowers},fighters=${eFighters},moving=${eMoving},heroes=${eHeroes}]${errs}`;
+  document.title = `TEST gold=${Math.floor(S.state.res[0].gold)} pUnits=${pU} status=${S.state.status} heroes=${heroes} fly=${fly} creeps=${creeps} boss=${boss} skmapOk=${skmapOk} tdOk=${tdOk} enemiesOk=${enemiesOk} tdPowersOk=${tdPowersOk} towerTargetOk=${towerTargetOk} updateOk=${updateOk} abilOk=${abilOk} castOk=${castOk} flyH=${gwFlyH} itemOk=${itemOk} shopOk=${shopOk} obeliskOk=${obeliskOk} spireOk=${spireOk} alertOk=${alertOk} garrisonOk=${garrisonOk} xpDmgOk=${xpDmgOk} vetDmgOk=${vetDmgOk} xpBldOk=${xpBldOk} superOk=${superOk} campOk=${campOk} autoCastOk=${autoCastOk} leadXpOk=${leadXpOk} repairBtnOk=${repairBtnOk} bUpOk=${bUpOk} diffOk=${diffOk} tower5Ok=${tower5Ok} talentOk=${talentOk} activeOk=${activeOk} wardOk=${wardOk} raceOk=${raceOk} championOk=${championOk} patrolOk=${patrolOk} queueOk=${queueOk} stanceOk=${stanceOk} mercCampOk=${mercCampOk} formationOk=${formationOk} qolOk=${qolOk} announceOk=${announceOk} itemsOk=${itemsOk} sellOk=${sellOk} heroSkillsOk=${heroSkillsOk} ultRevivalOk=${ultRevivalOk} autoReviveOk=${autoReviveOk} skillsAllOk=${skillsAllOk}(${castWins}/${castTries}) newHeroOk=${newHeroOk} vortexOk=${vortexOk} aspdOk=${aspdOk} runeOk=${runeOk} botShopOk=${botShopOk} activeItemOk=${activeItemOk} mobaOk=${mobaOk} AI[towers=${eTowers},fighters=${eFighters},moving=${eMoving},heroes=${eHeroes}]${errs}`;
 }
 // re-apply camera focus last so ?foc wins over the hero-pick's auto-focus (debug screenshots)
 if (_foc){ const [fx,fz] = _foc.split(',').map(Number); if (!isNaN(fx)&&!isNaN(fz)) focusOn(fx, fz); }

@@ -1143,6 +1143,14 @@ export function castAbility(h, id, x, z){
         if (o.kind==='unit') o.slow = { mul: ab.slow, t: ab.slowT };
         FX.burst(o.mesh.position.clone().setY(o.mesh.position.y+1.2), ab.color, 6, 2, 3); }
       sfx('zap');
+    } else if (ab.kind==='vortex'){                          // GLACIAL RIFT: drag enemies INWARD to the point + chill (inverse of knockback)
+      for (const o of enemiesInRadius()){ if (ab.dmg) dealDamage(o, ab.dmg + lvlBonus*0.4, h);
+        if (o.kind==='unit'){ o.slow = { mul: ab.slow||0.5, t: ab.slowT||3 };
+          const a = Math.atan2(o.mesh.position.x-x, o.mesh.position.z-z);
+          o._knock = { vx: -Math.sin(a)*(ab.pull||10), vz: -Math.cos(a)*(ab.pull||10), t:0, dur:0.3 }; }   // negative dir = pull toward centre
+        FX.burst(o.mesh.position.clone().setY(o.mesh.position.y+1.2), ab.color, 6, 2, 3); }
+      FX.shockwave(x, gy, z, ab.color, R*0.6, 0.5);
+      sfx('zap');
     } else if (ab.kind==='heal'){
       for (const o of units()){ if (o.owner!==h.owner) continue;
         if (dxz(o.mesh.position, x, z) <= R){ o.hp=Math.min(o.maxHp, o.hp + ab.heal); FX.burst(o.mesh.position.clone().setY(o.mesh.position.y+1.4), ab.color, 7, 2, 4); } }
