@@ -1,5 +1,1 @@
-{
-  "version": "1.1.1",
-  "build": 20260609,
-  "notes": "Per-mode UI (RTS/TD no joystick), tower placement fixed, towers shoot at range, marchers no longer freeze, stack waves for bonus gold"
-}
+{ "version": "1.1.2", "build": 20260610, "notes": "TD: tower range ring on select, next-wave countdown; per-mode UI confirmed" }
