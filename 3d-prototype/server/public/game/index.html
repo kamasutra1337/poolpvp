@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<script>/* baked client version — bump BOTH this and version.json on every release */ window.APP_VERSION='1.1.7'; window.APP_BUILD=20260615;</script>
+<script>/* baked client version — bump BOTH this and version.json on every release */ window.APP_VERSION='1.1.8'; window.APP_BUILD=20260616;</script>
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -57,6 +57,14 @@
   #tdhud .li{color:#ff6a6a} #tdhud .wv{color:#ffd24a} #tdhud .lf{color:#9fb0c8;font-weight:700;font-size:12px}
   #tdhud .nx{color:#7fe0a0;font-weight:700;font-size:12px}
   #tdhud .pv{color:#cdd6e4;font-weight:700;font-size:13px;opacity:.92}
+  #modehint{position:fixed;left:50%;top:96px;transform:translateX(-50%) translateY(-8px);z-index:31;max-width:min(560px,92vw);
+    opacity:0;pointer-events:none;transition:opacity .3s,transform .3s}
+  #modehint.show{opacity:1;transform:translateX(-50%) translateY(0);pointer-events:auto}
+  #modehint .mh-card{background:rgba(10,15,24,.82);border:1px solid rgba(127,180,255,.35);border-radius:13px;padding:12px 16px;
+    backdrop-filter:blur(7px);box-shadow:0 12px 34px rgba(0,0,0,.5);font:600 13px/1.5 system-ui;color:#dfe7f5;text-align:center}
+  #modehint .mh-card b{color:#ffd24a}
+  #modehint .mh-x{display:inline-block;margin-left:8px;margin-top:6px;color:#7fd0ff;font-weight:800;font-size:12px;cursor:pointer;white-space:nowrap}
+  #modehint .mh-x:hover{color:#fff}
   /* team HP panel (top-centre) */
   #teamhp{position:fixed;top:50px;left:50%;transform:translateX(-50%);z-index:28;display:flex;gap:8px;pointer-events:none}
   #teamhp .th{width:62px;background:rgba(8,12,20,.66);border:1px solid rgba(255,255,255,.12);border-radius:7px;padding:3px 4px;backdrop-filter:blur(4px)}
@@ -464,6 +472,7 @@
 <div id="herohud"></div>
 <div id="killfeed"></div>
 <div id="tdhud"></div>
+<div id="modehint"></div>
 <div id="teamhp"></div>
 <div id="scoreboard"><div class="sbx"><div class="sbhead"><h3>SCOREBOARD</h3><div class="sbclose" id="sb-close">✕</div></div><div id="sb-body"></div></div></div>
 

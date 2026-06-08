@@ -639,6 +639,32 @@ function chooseHero(ck){
   startAmbient();           // soft atmospheric drone under the match
   setMobilePlaying(true);   // show joystick + skill bar (touch only)
   clearSel(); updateCard();
+  showModeHint(chosenMode); // brief 'how to play' tip for this mode
+}
+// a dismissible onboarding tip shown on entering a mode — explains the goal + core controls
+let _hintTimer = null;
+function showModeHint(mode){
+  const el = document.getElementById('modehint'); if (!el) return;
+  const ru = getLang()==='ru', touch = document.body.classList.contains('touch');
+  const tap = touch ? (ru?'тап':'tap') : (ru?'ЛКМ':'left-click');
+  const cmd = touch ? (ru?'тап по точке':'tap a spot') : (ru?'ПКМ':'right-click');
+  const HINTS = {
+    skirmish: ru
+      ? `⚔️ <b>Стратегия</b> — выбери рабочего (${tap}), строй здания и нанимай армию у казарм/Ратуши, добывай золото и дерево. Цель: снести вражескую Ратушу. Команда юнитам — ${cmd}.`
+      : `⚔️ <b>Skirmish</b> — select a worker (${tap}), build, train an army at the barracks/Town Hall, gather gold & wood. Goal: raze the enemy Town Hall. Command units with ${cmd}.`,
+    moba: ru
+      ? `🛡️ <b>Rift Clash</b> — управляй своим героем (${touch?'джойстик слева':'WASD / клик'}), качай скиллы, добивай крипов за золото, пушь линии. Цель: разрушить вражеский Алтарь.`
+      : `🛡️ <b>Rift Clash</b> — pilot your hero (${touch?'left joystick':'WASD / click'}), level skills, last-hit creeps for gold, push lanes. Goal: raze the enemy Ancient.`,
+    td: ru
+      ? `🏰 <b>Tower Defense</b> — строй башни вдоль дороги (${tap} «Tower» → ${tap} по карте) и улучшай их. Спецспособности: ☄ Метеор, ❄ Заморозка. Не пропусти 100 волн к Ядру!`
+      : `🏰 <b>Tower Defense</b> — build towers along the road (${tap} 'Tower' → ${tap} the map) and upgrade them. Powers: ☄ Meteor, ❄ Freeze. Survive 100 waves — don't let them reach the Core!`,
+  };
+  el.innerHTML = `<div class="mh-card">${HINTS[mode] || ''}<span class="mh-x">${ru?'понятно ✕':'got it ✕'}</span></div>`;
+  el.classList.add('show');
+  const hide = () => { el.classList.remove('show'); if (_hintTimer){ clearTimeout(_hintTimer); _hintTimer=null; } };
+  el.querySelector('.mh-x').onclick = hide;
+  if (_hintTimer) clearTimeout(_hintTimer);
+  _hintTimer = setTimeout(hide, 11000);   // auto-dismiss after 11s
 }
 // ============ ACCOUNT → MENU → LOBBY → ROOM → MATCH ============
 const $id = id => document.getElementById(id);
