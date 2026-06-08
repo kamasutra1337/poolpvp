@@ -18,6 +18,16 @@ const MOTIF = {
   // ultimate motifs (also addressable directly via the `art` field)
   leap:'leap', heal:'heal', sprint:'sprint', stun:'quake', blink:'blink',
   berserk:'fang', meteor:'meteor', frost:'frost',
+  // newer role-hero kits (guardian/seraph/reaper/gunner/bruiser/sorceress/beastmaster/juggernaut/oracle)
+  chargeslam:'charge', aegisguard:'aegis', seismicwave:'shockwave',
+  mendlight:'heal', blessward:'blessing', radiantnova:'radiance',
+  shadowblink:'blink', reaversweep:'scythe', deathmark:'deathmark',
+  quickdraw:'gun', piercerounds:'bullet', scattershot:'scatter',
+  flyingknee:'fist', warcry:'roar', crushblow:'crush',
+  arcaneburst:'arcaneburst', phaseblink:'blink', starfall:'starfall',
+  summonbeasts:'wolf', packfury:'claw', wildstampede:'boar',
+  warleap:'leap', bladewhirl:'whirlblades', avatar:'aura',
+  hexbolt:'hex', wardveil:'eye', oblivion:'void',
 };
 
 // lighten/darken a #rrggbb hex by amount (-1..1)
@@ -166,6 +176,93 @@ function motifSVG(motif, c, lo, hi){
     case 'blink': return `
       <path d="M40 12 L18 36 H30 L24 52 L46 28 H34 Z" fill="${c}" stroke="${hi}" stroke-width="1.5"/>
       <g stroke="${hi}" stroke-width="2" stroke-linecap="round"><path d="M50 18 l5 -3 M52 30 l6 1 M48 44 l5 4"/></g>`;
+    case 'charge': return `
+      <path d="M26 14 L44 20 V32 C44 42 37 48 30 50 C25 47 20 42 20 33 V20 Z" fill="${c}" stroke="${hi}" stroke-width="2"/>
+      <path d="M30 22 L30 44 M22 30 H38" ${stroke}/>
+      <g stroke="${hi}" stroke-width="2.6" stroke-linecap="round"><path d="M6 22 H16 M3 32 H14 M6 42 H16"/></g>`;
+    case 'aegis': return `
+      <path d="M32 14 L46 19 V31 C46 41 40 47 32 50 C24 47 18 41 18 31 V19 Z" fill="${c}" stroke="${hi}" stroke-width="2"/>
+      <path d="M18 22 q-9 1 -12 7 q7 -1 11 2 Z M46 22 q9 1 12 7 q-7 -1 -11 2 Z" fill="${hi}" opacity="0.85"/>
+      <path d="M32 22 l4 9 h-8 Z" fill="${hi}"/>`;
+    case 'shockwave': return `
+      <g stroke="${hi}" stroke-width="2.6" fill="none" stroke-linecap="round">
+        <path d="M14 28 a20 20 0 0 1 36 0"/><path d="M20 34 a13 13 0 0 1 24 0"/></g>
+      <path d="M22 42 L29 34 L33 46 L38 36 L43 48" stroke="${c}" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`;
+    case 'blessing': return `
+      <circle cx="32" cy="30" r="11" fill="${c}" stroke="${hi}" stroke-width="2"/>
+      <path d="M32 23 V37 M26 30 H38" stroke="${hi}" stroke-width="2.6" stroke-linecap="round"/>
+      <g stroke="${hi}" stroke-width="2" stroke-linecap="round">${[0,45,90,135,180,225,270,315].map(a=>{const r=a*Math.PI/180;return `<path d="M${(32+Math.cos(r)*15).toFixed(1)} ${(30+Math.sin(r)*15).toFixed(1)} L${(32+Math.cos(r)*21).toFixed(1)} ${(30+Math.sin(r)*21).toFixed(1)}"/>`;}).join('')}</g>`;
+    case 'radiance': return `
+      <circle cx="32" cy="32" r="9" fill="${c}" stroke="${hi}" stroke-width="2"/>
+      <g stroke="${hi}" stroke-width="2.8" stroke-linecap="round">${[0,30,60,90,120,150,180,210,240,270,300,330].map(a=>{const r=a*Math.PI/180;return `<path d="M${(32+Math.cos(r)*13).toFixed(1)} ${(32+Math.sin(r)*13).toFixed(1)} L${(32+Math.cos(r)*22).toFixed(1)} ${(32+Math.sin(r)*22).toFixed(1)}"/>`;}).join('')}</g>`;
+    case 'scythe': return `
+      <path d="M44 12 C24 14 14 26 16 44" stroke="${lo}" stroke-width="3" fill="none" stroke-linecap="round"/>
+      <path d="M44 12 C26 12 16 24 16 40 C26 30 36 24 46 24 C46 18 46 14 44 12 Z" fill="${hi}"/>
+      <path d="M16 40 L21 54" stroke="${lo}" stroke-width="3" stroke-linecap="round"/>`;
+    case 'deathmark': return `
+      <path d="M22 26 a10 11 0 0 1 20 0 c0 6 -3 8 -3 12 H25 c0 -4 -3 -6 -3 -12 Z" fill="${c}" stroke="${hi}" stroke-width="1.5"/>
+      <circle cx="28" cy="28" r="2.6" fill="${lo}"/><circle cx="36" cy="28" r="2.6" fill="${lo}"/>
+      <path d="M30 37 l2 -3 l2 3" stroke="${lo}" stroke-width="1.6" fill="none"/>
+      <g stroke="${hi}" stroke-width="2.4" stroke-linecap="round"><path d="M14 14 H20 M14 14 V20 M50 14 H44 M50 14 V20 M14 50 H20 M14 50 V44 M50 50 H44 M50 50 V44"/></g>`;
+    case 'gun': return `
+      <path d="M12 26 H42 V34 H30 L26 47 H18 L22 34 H12 Z" fill="${c}" stroke="${hi}" stroke-width="1.5"/>
+      <circle cx="20" cy="30" r="3" fill="${hi}"/>
+      <path d="M42 28 H53" stroke="${lo}" stroke-width="3" stroke-linecap="round"/>`;
+    case 'bullet': return `
+      <path d="M30 24 H46 a8 8 0 0 1 0 16 H30 Z" fill="${c}" stroke="${hi}" stroke-width="1.5"/>
+      <path d="M30 24 V40" stroke="${lo}" stroke-width="2"/>
+      <g stroke="${hi}" stroke-width="2.6" stroke-linecap="round"><path d="M6 26 H22 M3 32 H18 M6 38 H22"/></g>`;
+    case 'scatter': return `
+      <circle cx="15" cy="44" r="3.4" fill="${lo}"/>
+      <g stroke="${hi}" stroke-width="1.6" opacity="0.7">${[[44,16],[50,28],[52,42],[48,52]].map(([x,y])=>`<path d="M17 42 L${x-3} ${y+1}"/>`).join('')}</g>
+      <g fill="${c}">${[[44,16],[50,28],[40,30],[52,42],[38,42],[48,52]].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="3.4"/>`).join('')}</g>`;
+    case 'fist': return `
+      <path d="M22 30 V24 a3 3 0 0 1 6 0 V22 a3 3 0 0 1 6 0 V24 a3 3 0 0 1 6 0 V26 a3 3 0 0 1 5 2 V40 a10 10 0 0 1 -20 0 Z" fill="${c}" stroke="${hi}" stroke-width="1.5"/>
+      <path d="M22 33 H40" stroke="${lo}" stroke-width="1.6"/>
+      <g stroke="${hi}" stroke-width="2.4" stroke-linecap="round"><path d="M50 18 l5 -4 M54 30 l6 0 M50 42 l5 4"/></g>`;
+    case 'roar': return `
+      <path d="M22 22 a11 11 0 1 0 4 20 l-3 6 l9 -3 a11 11 0 0 0 -10 -23 Z" fill="${c}" stroke="${hi}" stroke-width="1.5"/>
+      <circle cx="24" cy="28" r="2.2" fill="${lo}"/>
+      <path d="M20 36 q6 4 12 1" stroke="${lo}" stroke-width="2" fill="none" stroke-linecap="round"/>
+      <g stroke="${hi}" stroke-width="2.4" fill="none" stroke-linecap="round"><path d="M42 24 a10 10 0 0 1 0 16"/><path d="M48 20 a16 16 0 0 1 0 24"/></g>`;
+    case 'crush': return `
+      <rect x="20" y="12" width="24" height="14" rx="2" fill="${c}" stroke="${hi}" stroke-width="1.5"/>
+      <rect x="29" y="24" width="6" height="20" rx="2" fill="${lo}"/>
+      <g stroke="${hi}" stroke-width="2.6" stroke-linecap="round"><path d="M14 50 l6 -6 M32 53 V47 M50 50 l-6 -6 M22 53 l3 -5 M42 53 l-3 -5"/></g>`;
+    case 'arcaneburst': return `
+      <circle cx="32" cy="32" r="10" fill="${c}" stroke="${hi}" stroke-width="2"/>
+      <circle cx="32" cy="32" r="4" fill="${hi}"/>
+      <g stroke="${hi}" stroke-width="2.2" stroke-linecap="round" fill="none">${[20,80,150,210,290].map(a=>{const r=a*Math.PI/180;return `<path d="M${(32+Math.cos(r)*14).toFixed(1)} ${(32+Math.sin(r)*14).toFixed(1)} l${(Math.cos(r)*9).toFixed(1)} ${(Math.sin(r)*9).toFixed(1)}"/>`;}).join('')}</g>
+      <g fill="${hi}">${[55,120,250,320].map(a=>{const r=a*Math.PI/180,x=32+Math.cos(r)*19,y=32+Math.sin(r)*19;return `<path d="M${x.toFixed(1)} ${(y-3).toFixed(1)} l2.5 3 l-2.5 3 l-2.5 -3 Z"/>`;}).join('')}</g>`;
+    case 'starfall': return `
+      <g stroke="${hi}" stroke-width="2" stroke-linecap="round">${[[16,10,26,26],[34,8,42,24],[10,28,18,42]].map(([x1,y1,x2,y2])=>`<path d="M${x1} ${y1} L${x2} ${y2}"/>`).join('')}</g>
+      <g fill="${c}">${[[28,28],[44,26],[20,44],[40,46]].map(([x,y])=>{const pts=[];for(let i=0;i<5;i++){const a=(i*144-90)*Math.PI/180;pts.push((x+Math.cos(a)*5).toFixed(1)+' '+(y+Math.sin(a)*5).toFixed(1));}return `<path d="M${pts.join(' L')} Z"/>`;}).join('')}</g>`;
+    case 'claw': return `
+      <g stroke="${hi}" stroke-width="4" stroke-linecap="round" fill="none">
+        <path d="M16 14 C22 28 24 40 22 52"/><path d="M30 12 C34 28 34 40 32 54"/><path d="M44 14 C44 28 42 40 38 52"/></g>
+      <g stroke="${c}" stroke-width="1.6" stroke-linecap="round" fill="none" opacity="0.8">
+        <path d="M18 16 C23 28 24 38 23 48"/><path d="M44 16 C44 28 42 38 39 48"/></g>`;
+    case 'aura': return `
+      <circle cx="32" cy="20" r="6" fill="${c}" stroke="${hi}" stroke-width="1.5"/>
+      <path d="M24 50 C24 38 28 30 32 30 C36 30 40 38 40 50 Z" fill="${c}" stroke="${hi}" stroke-width="1.5"/>
+      <g stroke="${hi}" stroke-width="2.2" stroke-linecap="round" fill="none" opacity="0.9">
+        <path d="M14 44 a22 22 0 0 1 0 -24"/><path d="M50 44 a22 22 0 0 0 0 -24"/>
+        <path d="M8 46 a30 30 0 0 1 0 -30"/><path d="M56 46 a30 30 0 0 0 0 -30"/></g>`;
+    case 'hex': return `
+      <g stroke="${hi}" stroke-width="2.2" fill="none">
+        <path d="M32 12 L50 42 H14 Z"/><path d="M32 52 L14 22 H50 Z"/></g>
+      <circle cx="32" cy="32" r="5" fill="${c}"/>`;
+    case 'eye': return `
+      <path d="M10 32 Q32 16 54 32 Q32 48 10 32 Z" fill="${c}" stroke="${hi}" stroke-width="2"/>
+      <circle cx="32" cy="32" r="7" fill="${lo}"/><circle cx="32" cy="32" r="3.2" fill="${hi}"/>
+      <g stroke="${hi}" stroke-width="2" stroke-linecap="round"><path d="M32 12 V6 M14 18 L10 14 M50 18 L54 14"/></g>`;
+    case 'void': return `
+      <circle cx="32" cy="32" r="8" fill="${lo}"/>
+      <g stroke="${hi}" stroke-width="2.4" fill="none">
+        <circle cx="32" cy="32" r="13" stroke-dasharray="3 4"/>
+        <circle cx="32" cy="32" r="19" stroke-dasharray="2 6" opacity="0.7"/></g>
+      <g stroke="${c}" stroke-width="2.4" stroke-linecap="round" fill="none">
+        <path d="M32 13 a19 19 0 0 1 13 6"/><path d="M32 51 a19 19 0 0 1 -13 -6"/></g>`;
     default: return `<circle cx="32" cy="32" r="13" fill="${c}" stroke="${hi}" stroke-width="2"/>`;
   }
 }
