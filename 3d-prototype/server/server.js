@@ -129,6 +129,9 @@ function serveStatic(req, res){
   if (p === '/' || p === '') p = '/index.html';
   let fp = path.normalize(path.join(PUBLIC, p));
   if (!fp.startsWith(PUBLIC)){ res.writeHead(403); return res.end('forbidden'); }   // path-traversal guard
+  // APKs are stored on disk as *.apk.bin (so the *.apk deploy-ignore doesn't drop them) but served as a real apk download
+  const apkServe = p.toLowerCase().endsWith('.apk');
+  if (apkServe) fp += '.bin';
   fs.stat(fp, (err, st) => {
     if (!err && st.isDirectory()) fp = path.join(fp, 'index.html');
     fs.readFile(fp, (e2, data) => {
@@ -137,8 +140,10 @@ function serveStatic(req, res){
         res.writeHead(404, {'content-type':'text/plain'}); return res.end('Not found');
       }
       const ext = path.extname(fp).toLowerCase();
-      res.writeHead(200, { 'content-type': MIME[ext] || 'application/octet-stream',
-        'cache-control': ext === '.apk' ? 'no-cache' : 'public, max-age=600' });
+      const head = { 'content-type': apkServe ? 'application/vnd.android.package-archive' : (MIME[ext] || 'application/octet-stream'),
+        'cache-control': (apkServe || ext === '.apk') ? 'no-cache' : 'public, max-age=600' };
+      if (apkServe) head['content-disposition'] = 'attachment; filename="STRATEGY-ONLINE.apk"';
+      res.writeHead(200, head);
       res.end(data);
     });
   });

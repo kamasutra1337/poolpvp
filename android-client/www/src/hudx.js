@@ -1,6 +1,7 @@
 // hudx.js — MOBA HUD extras: kill feed, allied team-HP panel, and the K/D/A scoreboard overlay.
 import * as S from './sim.js';
-import { HERO_CLASSES } from './data.js';
+import { HERO_CLASSES, ITEMS } from './data.js';
+import { itemIconURL } from './icons.js';
 
 const $ = id => document.getElementById(id);
 const initial = name => (name || '?').slice(0, 1).toUpperCase();
@@ -10,11 +11,12 @@ const clsName = c => (HERO_CLASSES[c] && HERO_CLASSES[c].name) || c || 'Hero';
 export function renderKillFeed(){
   const el = $('killfeed'); if (!el) return;
   const feed = S.state.killFeed || [];
+  const col = o => o === 0 ? '#7fb4ff' : '#ff8a6a';   // team A blue / team B red (matches scoreboard)
   el.innerHTML = '';
   for (const k of feed.slice(0, 5)){
     const row = document.createElement('div'); row.className = 'kf';
     row.style.opacity = Math.max(0.12, 1 - k.t / 7);
-    row.innerHTML = `<b>${k.killer || '⚔'}</b><span class="sk">🗡</span><span class="vt">${k.victim}</span>`;
+    row.innerHTML = `<b style="color:${col(k.ko)}">${k.killer || '⚔'}</b><span class="sk">🗡</span><span class="vt" style="color:${col(k.vo)}">${k.victim}</span>`;
     el.appendChild(row);
   }
 }
@@ -83,8 +85,11 @@ export function renderScoreboard(){
   const rows = S.scoreboard();
   const side = o => rows.filter(r => r.owner === o);
   const kills = list => list.reduce((s, r) => s + r.k, 0);
-  const table = (list, team) => `<table class="team${team}"><thead><tr><th class="nm" style="text-align:left">Hero</th><th>Lv</th><th>K</th><th>D</th><th>A</th></tr></thead><tbody>`
-    + list.map(r => `<tr class="${r.mine ? 'me' : ''}"><td class="nm">${r.name}${r.alive ? '' : ` · ☠${r.respawn || 0}s`}</td><td>${r.level}</td><td>${r.k}</td><td>${r.d}</td><td>${r.a}</td></tr>`).join('')
+  const fmtNet = g => g >= 1000 ? (g / 1000).toFixed(1) + 'k' : String(g | 0);
+  const itemCells = r => (r.items || []).slice(0, 6).map(k => { const it = ITEMS[k]; if (!it) return '';
+      return `<span class="bi" title="${it.name}" style="background-image:url(&quot;${itemIconURL(k, it)}&quot;)"></span>`; }).join('') || '<span class="bi-x">—</span>';
+  const table = (list, team) => `<table class="team${team}"><thead><tr><th class="nm" style="text-align:left">Hero</th><th>Lv</th><th>K/D/A</th><th>Net</th><th class="it" style="text-align:left">Items</th></tr></thead><tbody>`
+    + list.map(r => `<tr class="${r.mine ? 'me' : ''}"><td class="nm">${r.name}${r.alive ? '' : ` · ☠${r.respawn || 0}s`}</td><td>${r.level}</td><td>${r.k}/${r.d}/${r.a}</td><td class="net">${fmtNet(r.worth || 0)}</td><td class="it">${itemCells(r)}</td></tr>`).join('')
     + `</tbody></table>`;
   const A = side(0), B = side(1);
   body.innerHTML = `<div style="display:flex;gap:18px"><div style="flex:1"><div style="color:#7fb4ff;font-weight:800;margin-bottom:5px">TEAM A · ${kills(A)} kills</div>${table(A, 'A')}</div>`

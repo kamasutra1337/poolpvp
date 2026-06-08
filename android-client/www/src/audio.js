@@ -47,6 +47,9 @@ export function sfx(name, v){
     case 'multikill': { const steps = 3 + (v||0);                                                                 // escalating stab — longer & higher per streak tier
       for (let i=0;i<steps;i++) tone(440*Math.pow(1.18,i), 0.18, 'square', 0.09, null, i*0.085);
       if ((v||0)>=3) tone(1180, 0.55, 'sawtooth', 0.06, 2360, steps*0.085); break; }                              // rampage flourish
+    case 'firstblood': noise(0.12, 0.16); tone(160, 0.32, 'sawtooth', 0.10, 540); tone(1046, 0.5, 'sine', 0.05, 1568, 0.12); break;   // dramatic stab + high ring
+    case 'streak': { const n = 2 + Math.min(5, (v||0)); for (let i=0;i<n;i++) tone(392*Math.pow(1.16,i), 0.16, 'triangle', 0.085, null, i*0.07); break; }   // rising fanfare, taller per tier
+    case 'buy': tone(784, 0.07, 'triangle', 0.08, 1046); tone(1046, 0.12, 'sine', 0.06, 1318, 0.06); break;       // two-note purchase chime (distinct from coin pickup)
   }
 }
 
