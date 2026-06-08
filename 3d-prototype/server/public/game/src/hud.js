@@ -127,6 +127,9 @@ export function updateCard(){
       const cd = S.state.tdCd || {};
       add('td:meteor', 'Meteor', '☄', (cd.meteor||0)<=0, cd.meteor>0?Math.ceil(cd.meteor)+'s':'ready', ()=> window.tdCast && window.tdCast('meteor'), t('Drop a meteor on the monsters nearest your Core (free, on cooldown)'));
       add('td:freeze', 'Freeze', '❄', (cd.freeze||0)<=0, cd.freeze>0?Math.ceil(cd.freeze)+'s':'ready', ()=> window.tdCast && window.tdCast('freeze'), t('Freeze every monster on the road for a few seconds'));
+      add('td:goldrush', 'Gold Rush', '💰', (cd.goldrush||0)<=0, cd.goldrush>0?Math.ceil(cd.goldrush)+'s':'ready', ()=> window.tdCast && window.tdCast('goldrush'), t('Instant gold injection — afford a clutch tower or upgrade (scales with wave)'));
+      const coreFull = (S.state.tdLives||0) >= (S.state.tdLivesMax||20);
+      add('td:repair', 'Repair Core', '🔧', (cd.repair||0)<=0 && !coreFull, coreFull?'full':(cd.repair>0?Math.ceil(cd.repair)+'s':'ready'), ()=> window.tdCast && window.tdCast('repair'), t('Restore Core lives — long cooldown, use it as a save'));
       if (S.state.tdCanCall) add('tdwave', 'Call Wave', '⚑', true, '+gold', ()=> window.tdCallWave && window.tdCallWave(), t('Start the next wave now — stack waves for bonus gold'));
       return renderCmds(specs);
     }

@@ -279,10 +279,16 @@ const TD_MAPS = {
 let chosenTdMap = 'serpent';
 const TD_TOTAL = 100;                          // number of waves to survive
 let tdCore = TD_MAPS.serpent.core, tdRoad = TD_MAPS.serpent.road;
-let tdLives = 0, tdWave = 0, tdQueue = [], tdSpawnT = 0, tdBetweenT = 0, tdActive = false;
+let tdLives = 0, tdLivesMax = 20, tdWave = 0, tdQueue = [], tdSpawnT = 0, tdBetweenT = 0, tdActive = false;
 // player active powers (free, on cooldown) — active agency beyond building towers
-const TD_ABILITIES = { meteor:{ name:'Meteor', radius:20, cdMax:22 }, freeze:{ name:'Freeze', slow:0.32, dur:4.5, cdMax:34 } };
-let tdCd = { meteor:0, freeze:0 };
+const TD_ABILITIES = {
+  meteor:{ name:'Meteor', radius:20, cdMax:22 },
+  freeze:{ name:'Freeze', slow:0.32, dur:4.5, cdMax:34 },
+  goldrush:{ name:'Gold Rush', cdMax:30 },      // instant bounty so you can afford a clutch tower/upgrade
+  repair:{ name:'Repair Core', heal:4, cdMax:50 },  // claw back lives — long cooldown so it's a save, not a crutch
+};
+const TD_CD0 = () => ({ meteor:0, freeze:0, goldrush:0, repair:0 });
+let tdCd = TD_CD0();
 function tdCast(id){
   if (S.state.mode!=='td' || !tdActive || S.state.status!=='play' || tdCd[id]>0) return;
   const A = TD_ABILITIES[id]; const marchers = S.units().filter(u=>u._td && u.alive);
@@ -297,6 +303,18 @@ function tdCast(id){
   } else if (id==='freeze'){
     for (const u of marchers){ u.slow = { mul:A.slow, t:A.dur }; const p=u.mesh.position; fxBurst(new THREE.Vector3(p.x, p.y+1.5, p.z), '#9fe8ff', 6, 1.5, 3); }
     S.state.announce = { text:'❄ FROZEN', color:'#9fe8ff', owner:PLAYER, age:0 }; sfx('zap');
+  } else if (id==='goldrush'){
+    const bonus = 120 + tdWave*15;                            // scales with wave so it stays meaningful late
+    S.state.res[PLAYER].gold += bonus;
+    const c = tdCore, gy = worldHeight(c.x, c.z);
+    fxBurst(new THREE.Vector3(c.x, gy+2, c.z), '#ffd24a', 24, 9, 5);
+    S.state.announce = { text:`💰 +${bonus} GOLD`, color:'#ffd24a', owner:PLAYER, age:0 }; sfx('coin');
+  } else if (id==='repair'){
+    if (tdLives >= tdLivesMax) return;                        // already full — don't waste the cooldown
+    tdLives = Math.min(tdLivesMax, tdLives + A.heal);
+    const c = tdCore, gy = worldHeight(c.x, c.z);
+    fxShock(c.x, gy, c.z, '#7fe0a0', 12, 0.6); fxBurst(new THREE.Vector3(c.x, gy+2, c.z), '#7fe0a0', 20, 8, 5);
+    S.state.announce = { text:`❤ CORE REPAIRED · ${tdLives} left`, color:'#7fe0a0', owner:PLAYER, age:0 }; sfx('level');
   }
   tdCd[id] = A.cdMax;
 }
@@ -327,8 +345,8 @@ function buildTdMap(def){
   buildTdRoadVisual();                                          // show the path + spawn portal + Core ring
   S.state.res[PLAYER].gold = 500; S.state.res[PLAYER].wood = 360;   // starting build fund
   S.recomputeFood();
-  tdLives = 20; tdWave = 0; tdQueue = []; tdSpawnT = 0; tdBetweenT = 3; tdActive = true;   // first wave after 3s
-  tdCd = { meteor:0, freeze:0 };
+  tdLivesMax = 20; tdLives = tdLivesMax; tdWave = 0; tdQueue = []; tdSpawnT = 0; tdBetweenT = 3; tdActive = true;   // first wave after 3s
+  tdCd = TD_CD0();
   S.state.tdBetween = false;
   focusOn(tdCore.x*0.35, tdCore.z*0.2);
 }
@@ -398,7 +416,7 @@ function renderTdHud(){
   const el = document.getElementById('tdhud'); if (!el) return;
   if (S.state.mode!=='td'){ if (el.style.display!=='none') el.style.display='none'; return; }
   el.style.display = 'flex';
-  S.state.tdWave = tdWave; S.state.tdLives = tdLives;   // expose for the end-match overlay
+  S.state.tdWave = tdWave; S.state.tdLives = tdLives; S.state.tdLivesMax = tdLivesMax;   // expose for the end-match overlay + HUD
   const alive = S.units().filter(u=>u._td && u.alive).length;
   const left = tdQueue.length + alive;   // monsters still to deal with this wave
   const lull = tdQueue.length===0 && alive===0 && tdWave < TD_TOTAL;
@@ -413,8 +431,8 @@ function renderTdHud(){
 function updateTd(dt){
   if (S.state.mode!=='td' || !tdActive) return;
   renderTdHud();
-  tdCd.meteor = Math.max(0, tdCd.meteor - dt); tdCd.freeze = Math.max(0, tdCd.freeze - dt);   // tick power cooldowns
-  S.state.tdCd = tdCd;                                                                          // expose for the HUD buttons
+  for (const k in tdCd) tdCd[k] = Math.max(0, tdCd[k] - dt);   // tick power cooldowns
+  S.state.tdCd = tdCd;                                          // expose for the HUD buttons
   if (S.state.status!=='play') return;
   // drive every marcher along the road with its OWN waypoint follower (robust — no RTS order queue, so they never freeze),
   // and retire any that reach the Core (−1 life)
@@ -1338,7 +1356,10 @@ if (_test){
     const hp0 = m.reduce((s,u)=>s+u.hp,0);
     tdCast('meteor'); const meteorHit = m.reduce((s,u)=>s+u.hp,0) < hp0 && tdCd.meteor>0;
     tdCast('freeze'); const froze = m.some(u=>u.slow) && tdCd.freeze>0;
-    tdPowersOk = meteorHit && froze && (window.__errs||[]).length===_eP;
+    const g0 = S.state.res[PLAYER].gold; tdCast('goldrush'); const goldRushOk = S.state.res[PLAYER].gold > g0 && tdCd.goldrush>0;
+    tdLives = 5; tdCast('repair'); const repairOk = tdLives === 9 && tdCd.repair>0;        // +4 heal, capped at tdLivesMax(20)
+    tdLives = tdLivesMax; const before = tdLives; tdCd.repair = 0; tdCast('repair'); const repairCapOk = tdLives === before && tdCd.repair===0;   // full → no-op, cooldown not wasted
+    tdPowersOk = meteorHit && froze && goldRushOk && repairOk && repairCapOk && (window.__errs||[]).length===_eP;
     tdActive=false; S.state.mode='skirmish'; }
   // AUTO-UPDATE: the version-compare drives the ОБНОВИТЬ prompt (newer server build → update available)
   const updateOk = updateAvailable(100,{build:101})===true && updateAvailable(100,{build:100})===false && updateAvailable(100,{build:99})===false && updateAvailable(100,null)===false;
