@@ -35,7 +35,34 @@ buildDecoration([
   if (m){ m.position.set(x, worldHeight(x,z), z); m.rotation.y = (seed%628)/100; scene.add(m); }
 });
 
-function base(o, B, mirror){
+// ---------------- Skirmish maps: pick a size + feature mix (RTS mode) ----------------
+// Each map is a hand-authored def. 'valley' reproduces the original layout exactly so the
+// headless ?test harness (which never changes the map) keeps seeing the same world.
+const SKIRMISH_MAPS = {
+  valley: { key:'valley', name:'Riftvalley', size:'Medium',
+    desc:'Balanced 1v1 — full feature set: 4 camps + Behemoth, 3 obelisks, 2 merc camps, 2 super mines',
+    pb:{x:-100,z:100}, eb:{x:100,z:-100},
+    nodes:[['gold',0,0],['wood',10,-8],['wood',-10,8],['gold',-35,35],['gold',35,-35]],
+    camps:[['creep',-35,35,3],['creep',35,-35,3],['creep',0,-7,2],['boss',0,7,1]],
+    merchants:[[52,52],[-52,-52]], obelisks:[['war',0,-42],['gold',42,18],['sight',-42,-18]],
+    mercCamps:[[48,-48],[-48,48]], superMines:[[40,-60],[-40,60]] },
+  duel: { key:'duel', name:'Clash Hollow', size:'Small',
+    desc:'Tight rush map — close bases, one central Behemoth, a single super mine. Fast & bloody',
+    pb:{x:-66,z:66}, eb:{x:66,z:-66},
+    nodes:[['gold',0,0],['wood',12,-12],['wood',-12,12]],
+    camps:[['creep',-24,24,2],['creep',24,-24,2],['boss',0,0,1]],
+    merchants:[[34,34],[-34,-34]], obelisks:[['war',0,-30],['gold',30,12]],
+    mercCamps:[], superMines:[[0,44]] },
+  frontier: { key:'frontier', name:'Wild Frontier', size:'Large',
+    desc:'Sprawling map — far bases, rich edge expansions, TWIN Behemoths, double merc camps & obelisks',
+    pb:{x:-135,z:135}, eb:{x:135,z:-135},
+    nodes:[['gold',0,0],['wood',14,-10],['wood',-14,10],['gold',-52,52],['gold',52,-52],['gold',-95,5],['gold',95,-5],['wood',5,-95],['wood',-5,95]],
+    camps:[['creep',-52,52,3],['creep',52,-52,3],['creep',-95,5,3],['creep',95,-5,3],['creep',0,-22,2],['boss',-24,24,1],['boss',24,-24,1]],
+    merchants:[[66,66],[-66,-66],[0,0]], obelisks:[['war',0,-58],['gold',58,26],['sight',-58,-26],['gold',-26,58],['war',26,-58]],
+    mercCamps:[[72,-72],[-72,72],[104,40],[-104,-40]], superMines:[[58,-84],[-58,84]] },
+};
+let chosenSkirmishMap = 'valley', _builtSkirmishMap = null;
+function buildSkirmishBase(o, B, mirror){
   const m = mirror ? -1 : 1;
   S.spawnBuilding('keep', o, B.x, B.z, true);
   S.spawnBuilding('barracks', o, B.x + 18*m, B.z + 4*m, true);
@@ -44,52 +71,30 @@ function base(o, B, mirror){
   S.spawnBuilding('spire', o, B.x - 8*m, B.z - 16*m, true);
   S.spawnBuilding('farm', o, B.x + 6*m, B.z + 16*m, true);
   S.spawnBuilding('forge', o, B.x + 16*m, B.z + 14*m, true);
-  // resource nodes
   S.spawnNode('gold', B.x + 14*m, B.z + 10*m);
   S.spawnNode('wood', B.x - 6*m, B.z + 18*m);
   S.spawnNode('wood', B.x - 14*m, B.z + 12*m);
-  // workers
   for (let i=0;i<5;i++){ const u = S.spawnUnit('worker', o, B.x + (i*2.2)*m, B.z + 2*m);
     S.assignGather(u, S.nearestNode(u, i<3?'gold':'wood')); }
-  // a starting squad (recruit your hero at the Town Hall — pick a class)
   S.spawnUnit('soldier', o, B.x + 6*m, B.z - 2*m);
   S.spawnUnit('soldier', o, B.x + 8*m, B.z - 4*m);
   S.spawnUnit(o===PLAYER?'knight':'archer', o, B.x + 4*m, B.z - 6*m);
   // the enemy auto-recruits a hero class on its first train tick (see ai.js)
 }
-base(PLAYER, PB, false);
-base(ENEMY, EB, true);
-
-// neutral contested nodes
-S.spawnNode('gold', 0, 0); S.spawnNode('wood', 10, -8); S.spawnNode('wood', -10, 8);
-S.spawnNode('gold', -35, 35); S.spawnNode('gold', 35, -35);
-
-// neutral monster camps guarding the contested mines — PvE risk/reward:
-// kill them for a gold bounty + hero XP; the central Behemoth boss empowers your hero (Riftcrown)
-S.registerCamp('creep', -35, 35, 3);
-S.registerCamp('creep',  35,-35, 3);
-S.registerCamp('creep',   0, -7, 2);
-S.registerCamp('boss',    0,  7, 1);   // central Behemoth — all camps respawn after being cleared
-
-// neutral Mystic Merchant shops — bring a hero close to buy items / hire mercenaries
-S.spawnBuilding('merchant', NEUTRAL, 52, 52, true);
-S.spawnBuilding('merchant', NEUTRAL, -52, -52, true);
-
-// capturable Arcane Obelisks — hold one with a unit nearby for gold / +damage / vision
-S.spawnObelisk('war',   0,  -42);
-S.spawnObelisk('gold',  42,  18);
-S.spawnObelisk('sight', -42,-18);
-
-// Mercenary Camps — clear the guards to claim; while held they pay gold + send a free merc squad
-S.spawnMercCamp( 48, -48);
-S.spawnMercCamp(-48,  48);
-
-// super gold mines — 4× the gold of a normal mine (glowing, contested mid-map)
-S.spawnNode('gold',  40, -60, true);
-S.spawnNode('gold', -40,  60, true);
-
-S.recomputeFood();
-focusOn(PB.x, PB.z);
+function buildSkirmishMap(def){
+  buildSkirmishBase(PLAYER, def.pb, false);
+  buildSkirmishBase(ENEMY, def.eb, true);
+  for (const [tp,x,z] of (def.nodes||[])) S.spawnNode(tp, x, z);               // neutral contested nodes
+  for (const [k,x,z,n] of (def.camps||[])) S.registerCamp(k, x, z, n);          // monster camps + Behemoth boss(es)
+  for (const [x,z] of (def.merchants||[])) S.spawnBuilding('merchant', NEUTRAL, x, z, true);
+  for (const [k,x,z] of (def.obelisks||[])) S.spawnObelisk(k, x, z);            // capturable Arcane Obelisks
+  for (const [x,z] of (def.mercCamps||[])) S.spawnMercCamp(x, z);               // mercenary camps
+  for (const [x,z] of (def.superMines||[])) S.spawnNode('gold', x, z, true);    // 4× super gold mines
+  S.recomputeFood();
+  focusOn(def.pb.x, def.pb.z);
+  _builtSkirmishMap = def.key;
+}
+buildSkirmishMap(SKIRMISH_MAPS.valley);   // default world (also what the headless ?test harness uses)
 
 // ---------------- MOBA mode (Rift Clash): hero-only lane push ----------------
 const ANCIENT = { [PLAYER]:{ x:PB.x, z:PB.z }, [ENEMY]:{ x:EB.x, z:EB.z } };
@@ -394,6 +399,8 @@ let chosenDiff = 'captain', chosenRace = 'human', chosenMode = 'skirmish', chose
 function chooseHero(ck){
   S.state.mode = chosenMode;
   if (chosenMode==='moba'){ S.resetWorld(); resetAI(); buildMobaMap(); }   // swap the skirmish world for the lane map
+  else if (chosenMode==='skirmish' && _builtSkirmishMap !== chosenSkirmishMap){   // rebuild only when a different skirmish map is picked (the harness keeps 'valley' → no rebuild)
+    S.resetWorld(); resetAI(); buildSkirmishMap(SKIRMISH_MAPS[chosenSkirmishMap] || SKIRMISH_MAPS.valley); }
   S.setRace(PLAYER, chosenRace);
   const others = RACE_PICKS.filter(r => r !== chosenRace);
   S.setRace(ENEMY, others[Math.floor(Math.random()*others.length)]);   // enemy fields a different race
@@ -582,17 +589,30 @@ function startFromRoom(roster, hostId, reconnect){
   if (net.isOnline() && hostId && me.clientId){ netsync.startNetSync(hostId, me.clientId); }   // begin in-match hero sync
 }
 function showHeroPick(){
+  const skRow = document.getElementById('hp-skmap');
+  const syncSkRow = () => { if (skRow) skRow.style.display = (chosenMode==='skirmish') ? 'flex' : 'none'; };
   const mr = document.getElementById('hp-mode');
   if (mr){ mr.innerHTML = '';
-    for (const mk of ['skirmish','moba']){ const M = GAME_MODES[mk];
+    const MODE_LABEL = { skirmish:'Skirmish · RTS', moba:'Rift Clash · MOBA', td:'Tower Defense' };
+    for (const mk of ['skirmish','moba','td']){ const M = GAME_MODES[mk]; if (!M) continue;
       const b = document.createElement('div'); b.className = 'diff-btn' + (mk===chosenMode?' on':'');
-      b.textContent = mk==='moba' ? 'Rift Clash · MOBA' : 'Skirmish · RTS'; b.title = M.desc;
-      b.onclick = () => { chosenMode = mk; for (const c of mr.children) c.classList.remove('on'); b.classList.add('on'); };
+      b.textContent = MODE_LABEL[mk] || M.name; b.title = M.desc;
+      b.onclick = () => { chosenMode = mk; for (const c of mr.children) c.classList.remove('on'); b.classList.add('on'); syncSkRow(); };
       mr.appendChild(b);
     }
     const mp = document.createElement('div'); mp.className = 'diff-btn'; mp.textContent = '🌐 Multiplayer'; mp.title = 'Online lobby (foundation — fills with bots until a server is live)';
     mp.onclick = () => showLobby();
     mr.appendChild(mp);
+  }
+  // skirmish map picker (size + feature mix) — only relevant in RTS mode
+  if (skRow){ skRow.innerHTML = '';
+    for (const mk of ['duel','valley','frontier']){ const M = SKIRMISH_MAPS[mk];
+      const b = document.createElement('div'); b.className = 'diff-btn' + (mk===chosenSkirmishMap?' on':'');
+      b.innerHTML = `${M.name} <small style="opacity:.7">· ${M.size}</small>`; b.title = M.desc;
+      b.onclick = () => { chosenSkirmishMap = mk; for (const c of skRow.children) c.classList.remove('on'); b.classList.add('on'); };
+      skRow.appendChild(b);
+    }
+    syncSkRow();
   }
   const rr = document.getElementById('hp-race');
   if (rr){ rr.innerHTML = '';
@@ -725,6 +745,7 @@ if (_params.get('leapdiag')){                     // ?leapdiag → force a Warde
   cam.yaw = 0; cam.dist = 28; cam.pitch = 0.30; updateCamera();
 } else if (!_test){
   if (_params.get('moba')) chosenMode = 'moba';   // ?moba=1 → start the lane map
+  if (_params.get('skmap') && SKIRMISH_MAPS[_params.get('skmap')]) chosenSkirmishMap = _params.get('skmap');   // ?skmap=duel|valley|frontier
   const _h = _params.get('hero');                 // ?hero=warden auto-picks (for screenshots / debug — skips auth)
   const _mp = _params.get('mp');                   // ?mp=auth|menu|lobby|room → jump to a multiplayer screen (debug/screenshots)
   if (_h && HERO_CLASSES[_h]){ chooseHero(_h);
@@ -977,7 +998,15 @@ if (_test){
   S.spawnUnit('hero', PLAYER, ANCIENT[PLAYER].x+6, ANCIENT[PLAYER].z-6, 'warden');
   const _mu0 = S.units().length; spawnLaneWave(PLAYER); spawnLaneWave(ENEMY);
   const mobaOk = _mTowers===26 && _mL5===26 && _mKeeps===2 && !!MOBA_LANES && MOBA_LANES.length===3 && S.state.obstacles.length>0 && S.units().length > _mu0+10;   // 3 lanes×3 + 4 keep-guard towers, per side
-  document.title = `TEST gold=${Math.floor(S.state.res[0].gold)} pUnits=${pU} status=${S.state.status} heroes=${heroes} fly=${fly} creeps=${creeps} boss=${boss} abilOk=${abilOk} castOk=${castOk} flyH=${gwFlyH} itemOk=${itemOk} shopOk=${shopOk} obeliskOk=${obeliskOk} spireOk=${spireOk} alertOk=${alertOk} garrisonOk=${garrisonOk} xpDmgOk=${xpDmgOk} vetDmgOk=${vetDmgOk} xpBldOk=${xpBldOk} superOk=${superOk} campOk=${campOk} autoCastOk=${autoCastOk} leadXpOk=${leadXpOk} repairBtnOk=${repairBtnOk} bUpOk=${bUpOk} diffOk=${diffOk} tower5Ok=${tower5Ok} talentOk=${talentOk} activeOk=${activeOk} wardOk=${wardOk} raceOk=${raceOk} championOk=${championOk} patrolOk=${patrolOk} queueOk=${queueOk} stanceOk=${stanceOk} mercCampOk=${mercCampOk} formationOk=${formationOk} qolOk=${qolOk} announceOk=${announceOk} itemsOk=${itemsOk} sellOk=${sellOk} heroSkillsOk=${heroSkillsOk} ultRevivalOk=${ultRevivalOk} autoReviveOk=${autoReviveOk} skillsAllOk=${skillsAllOk}(${castWins}/${castTries}) newHeroOk=${newHeroOk} aspdOk=${aspdOk} runeOk=${runeOk} botShopOk=${botShopOk} activeItemOk=${activeItemOk} mobaOk=${mobaOk} AI[towers=${eTowers},fighters=${eFighters},moving=${eMoving},heroes=${eHeroes}]${errs}`;
+  // SKIRMISH MAPS: every map def builds cleanly with both keeps + its features, no errors
+  let skmapOk=false; { const _eSk=(window.__errs||[]).length; let ok=true;
+    for (const mk of ['duel','valley','frontier']){ const def=SKIRMISH_MAPS[mk]; S.state.mode='skirmish'; S.resetWorld(); resetAI();
+      try { buildSkirmishMap(def); } catch(e){ ok=false; }
+      const pk=S.buildings().some(b=>b.owner===PLAYER&&b.type==='keep'), ek=S.buildings().some(b=>b.owner===ENEMY&&b.type==='keep');
+      const camps=(def.camps||[]).length, mines=S.nodes.filter(n=>n.rich).length;
+      if (!pk || !ek || mines!==(def.superMines||[]).length) ok=false; }
+    skmapOk = ok && (window.__errs||[]).length===_eSk; }
+  document.title = `TEST gold=${Math.floor(S.state.res[0].gold)} pUnits=${pU} status=${S.state.status} heroes=${heroes} fly=${fly} creeps=${creeps} boss=${boss} skmapOk=${skmapOk} abilOk=${abilOk} castOk=${castOk} flyH=${gwFlyH} itemOk=${itemOk} shopOk=${shopOk} obeliskOk=${obeliskOk} spireOk=${spireOk} alertOk=${alertOk} garrisonOk=${garrisonOk} xpDmgOk=${xpDmgOk} vetDmgOk=${vetDmgOk} xpBldOk=${xpBldOk} superOk=${superOk} campOk=${campOk} autoCastOk=${autoCastOk} leadXpOk=${leadXpOk} repairBtnOk=${repairBtnOk} bUpOk=${bUpOk} diffOk=${diffOk} tower5Ok=${tower5Ok} talentOk=${talentOk} activeOk=${activeOk} wardOk=${wardOk} raceOk=${raceOk} championOk=${championOk} patrolOk=${patrolOk} queueOk=${queueOk} stanceOk=${stanceOk} mercCampOk=${mercCampOk} formationOk=${formationOk} qolOk=${qolOk} announceOk=${announceOk} itemsOk=${itemsOk} sellOk=${sellOk} heroSkillsOk=${heroSkillsOk} ultRevivalOk=${ultRevivalOk} autoReviveOk=${autoReviveOk} skillsAllOk=${skillsAllOk}(${castWins}/${castTries}) newHeroOk=${newHeroOk} aspdOk=${aspdOk} runeOk=${runeOk} botShopOk=${botShopOk} activeItemOk=${activeItemOk} mobaOk=${mobaOk} AI[towers=${eTowers},fighters=${eFighters},moving=${eMoving},heroes=${eHeroes}]${errs}`;
 }
 // re-apply camera focus last so ?foc wins over the hero-pick's auto-focus (debug screenshots)
 if (_foc){ const [fx,fz] = _foc.split(',').map(Number); if (!isNaN(fx)&&!isNaN(fz)) focusOn(fx, fz); }
