@@ -2,108 +2,184 @@
 <html lang="ru"><head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>STRATEGY-ONLINE — 3D MOBA</title>
-<meta name="description" content="STRATEGY-ONLINE — 3D real-time strategy MOBA. Original universe, 3 races, per-race hero skills, 9 super-abilities, 3v3 online. Play in browser or download for Android.">
+<title>STRATEGY-ONLINE — RTS · MOBA · Tower Defense в одной 3D-игре</title>
+<meta name="description" content="STRATEGY-ONLINE — 3D-стратегия в реальном времени: режим RTS, MOBA (как Дота) и Tower Defense с 100 волнами и боссами. 13 героев, башни до 10 уровня, онлайн 3 на 3. Играй в браузере или скачай на Android.">
 <style>
-  :root{--bg:#080b12;--panel:#121a2a;--line:#26324a;--ink:#dfe7f5;--muted:#8b97ad;--gold:#e7c66a;--accent:#5a8fd8}
+  :root{--bg:#070a11;--panel:#121a2a;--line:#26324a;--ink:#e6edfa;--muted:#8b97ad;--gold:#e7c66a;
+    --rts:#7fb4ff;--moba:#c79bff;--td:#ffae5a;--good:#7fe0a0}
   *{box-sizing:border-box} html,body{margin:0}
-  body{background:radial-gradient(130% 90% at 50% -10%,#16213a,#070a10 65%);color:var(--ink);
-    font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,system-ui,sans-serif;min-height:100vh}
+  body{background:var(--bg);color:var(--ink);font:16px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,system-ui,sans-serif;
+    min-height:100vh;overflow-x:hidden}
   a{color:inherit;text-decoration:none}
-  .wrap{max-width:1040px;margin:0 auto;padding:0 22px}
-  header{display:flex;align-items:center;gap:12px;padding:20px 22px;max-width:1040px;margin:0 auto}
-  .logo{font-weight:900;letter-spacing:3px;font-size:18px} .logo b{color:var(--gold)}
-  .srv{margin-left:auto;font-size:12px;color:var(--muted);display:flex;align-items:center;gap:7px}
-  .dot{width:9px;height:9px;border-radius:50%;background:#7fe0a0;box-shadow:0 0 10px #7fe0a0}
+  /* atmospheric drifting backdrop */
+  .bg{position:fixed;inset:-20%;z-index:-1;background:
+    radial-gradient(50% 45% at 18% 12%,rgba(127,180,255,.20),transparent 60%),
+    radial-gradient(45% 40% at 82% 22%,rgba(199,155,255,.16),transparent 60%),
+    radial-gradient(55% 50% at 50% 92%,rgba(255,174,90,.14),transparent 60%),
+    radial-gradient(120% 90% at 50% -10%,#15203a,#070a10 70%);
+    animation:drift 26s ease-in-out infinite alternate}
+  @keyframes drift{from{transform:translate3d(-2%,-1%,0) scale(1.02)}to{transform:translate3d(2%,1%,0) scale(1.06)}}
+  .grain{position:fixed;inset:0;z-index:-1;opacity:.04;pointer-events:none;
+    background-image:radial-gradient(#fff 1px,transparent 1px);background-size:3px 3px}
+  .wrap{max-width:1080px;margin:0 auto;padding:0 22px}
 
-  .hero{text-align:center;padding:46px 0 18px}
-  .hero h1{font-size:clamp(40px,9vw,88px);font-weight:900;letter-spacing:3px;margin:0;line-height:1}
-  .hero h1 b{color:var(--gold)}
-  .hero .tag{color:var(--muted);font-size:clamp(15px,2.4vw,20px);margin:14px auto 0;max-width:640px}
+  header{position:sticky;top:0;z-index:10;display:flex;align-items:center;gap:12px;padding:14px 22px;max-width:1080px;margin:0 auto;
+    backdrop-filter:blur(8px)}
+  .logo{font-weight:900;letter-spacing:3px;font-size:17px} .logo b{color:var(--gold)}
+  .nav{margin-left:auto;display:flex;gap:18px;align-items:center;font-size:13px;color:var(--muted)}
+  .nav a:hover{color:var(--ink)}
+  .srv{display:flex;align-items:center;gap:7px;font-size:12px;color:var(--muted)}
+  .dot{width:9px;height:9px;border-radius:50%;background:var(--good);box-shadow:0 0 10px var(--good)}
+
+  .hero{text-align:center;padding:60px 0 24px}
+  .kicker{display:inline-block;font:800 11px system-ui;letter-spacing:3px;text-transform:uppercase;color:var(--gold);
+    border:1px solid rgba(231,198,106,.4);border-radius:999px;padding:6px 14px;margin-bottom:18px}
+  .hero h1{font-size:clamp(42px,10vw,104px);font-weight:900;letter-spacing:2px;margin:0;line-height:.95;
+    text-shadow:0 6px 50px rgba(127,180,255,.35)} .hero h1 b{color:var(--gold)}
+  .hero .tag{color:var(--muted);font-size:clamp(15px,2.4vw,21px);margin:18px auto 0;max-width:680px}
   .cta{display:flex;gap:14px;flex-wrap:wrap;justify-content:center;margin:30px 0 8px}
-  .btn{display:inline-flex;align-items:center;gap:10px;padding:15px 28px;border-radius:14px;font-weight:800;font-size:16px;
+  .btn{display:inline-flex;align-items:center;gap:10px;padding:16px 30px;border-radius:14px;font-weight:800;font-size:16px;
     border:1.5px solid var(--line);background:linear-gradient(180deg,#1d2940,#131c2e);box-shadow:0 14px 40px rgba(0,0,0,.45);transition:.16s}
-  .btn:hover{transform:translateY(-2px);border-color:var(--gold)}
-  .btn.primary{border-color:var(--gold);background:linear-gradient(180deg,#2f3d5c,#1a2336)}
-  .btn .ic{font-size:20px}
-  .hint{color:var(--muted);font-size:12.5px;text-align:center;margin-top:6px}
+  .btn:hover{transform:translateY(-3px);border-color:var(--gold)}
+  .btn.primary{border-color:var(--gold);color:#0a0f18;background:linear-gradient(180deg,#ffd87a,#e6b43c);box-shadow:0 14px 40px rgba(230,180,60,.4)}
+  .btn .ic{font-size:19px}
+  .hint{color:var(--muted);font-size:12.5px;margin-top:8px}
 
-  .shot{max-width:920px;margin:34px auto 0;border-radius:18px;overflow:hidden;border:1px solid var(--line);box-shadow:0 30px 80px rgba(0,0,0,.6);
-    aspect-ratio:16/8;background:linear-gradient(135deg,#0e1626,#070b12);display:flex;align-items:center;justify-content:center;position:relative}
-  .shot .ph{position:absolute;inset:0;background:
-     radial-gradient(60% 80% at 20% 30%,rgba(90,143,216,.22),transparent 60%),
-     radial-gradient(50% 70% at 80% 70%,rgba(231,198,106,.16),transparent 60%)}
-  .shot .play{position:relative;z-index:1;display:inline-flex;align-items:center;gap:12px;padding:18px 34px;border-radius:16px;
-    border:1.5px solid var(--gold);background:rgba(20,28,46,.7);backdrop-filter:blur(4px);font-weight:900;font-size:20px;letter-spacing:1px}
-  .shot .play:hover{transform:scale(1.03)}
+  .modes{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin:46px 0 0}
+  .mode{position:relative;border-radius:18px;padding:24px 22px;overflow:hidden;border:1px solid var(--line);
+    background:linear-gradient(180deg,#141d2e,#0d1422);transition:.18s;text-align:left}
+  .mode:hover{transform:translateY(-5px);border-color:var(--mc)}
+  .mode::before{content:"";position:absolute;inset:0 0 auto 0;height:4px;background:var(--mc)}
+  .mode .me{font-size:30px} .mode h3{margin:12px 0 4px;font-size:20px;color:var(--mc)}
+  .mode .sub{font:700 10px system-ui;letter-spacing:1.5px;text-transform:uppercase;color:var(--muted)}
+  .mode p{margin:10px 0 0;color:var(--muted);font-size:13.5px}
+  .mode .ms-rts{--mc:var(--rts)}
 
-  .sec{padding:54px 0 8px} .sec h2{text-align:center;font-size:clamp(24px,4vw,34px);font-weight:800;margin:0 0 6px} .sec h2 b{color:var(--gold)}
-  .sec .lead{text-align:center;color:var(--muted);margin:0 auto 28px;max-width:600px}
-  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px}
-  .card{background:linear-gradient(180deg,#141d2e,#0d1422);border:1px solid var(--line);border-radius:16px;padding:22px}
-  .card .e{font-size:30px} .card h3{margin:10px 0 6px;font-size:17px} .card p{margin:0;color:var(--muted);font-size:13.5px}
+  .sec{padding:64px 0 8px} .sec h2{text-align:center;font-size:clamp(26px,4vw,38px);font-weight:900;margin:0 0 8px;letter-spacing:1px} .sec h2 b{color:var(--gold)}
+  .sec .lead{text-align:center;color:var(--muted);margin:0 auto 30px;max-width:640px}
 
-  .dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px;margin-top:8px}
-  .plat{background:linear-gradient(180deg,#141d2e,#0d1422);border:1px solid var(--line);border-radius:16px;padding:24px;text-align:center}
-  .plat .pe{font-size:38px} .plat h3{margin:10px 0 4px} .plat .meta{color:var(--muted);font-size:12px;min-height:32px}
-  .plat .pb{display:inline-block;margin-top:12px;padding:12px 22px;border-radius:11px;font-weight:800;font-size:14px;border:1.5px solid var(--gold);background:linear-gradient(180deg,#2f3d5c,#1a2336)}
-  .plat .pb.ghost{border-color:var(--line);background:linear-gradient(180deg,#1d2940,#131c2e)}
+  .heroes{display:flex;flex-wrap:wrap;gap:12px;justify-content:center}
+  .hchip{width:96px;text-align:center}
+  .hchip .av{width:64px;height:64px;margin:0 auto;border-radius:14px;border:2px solid var(--line);background:#0d121b center/contain no-repeat;
+    box-shadow:0 8px 22px rgba(0,0,0,.45);transition:.15s}
+  .hchip:hover .av{transform:translateY(-4px) scale(1.05)}
+  .hchip .hn{font:800 11px system-ui;margin-top:7px} .hchip .hr{font-size:8.5px;text-transform:uppercase;letter-spacing:.4px;color:var(--muted)}
 
-  footer{text-align:center;color:var(--muted);font-size:12px;padding:46px 22px 34px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:16px}
+  .card{background:linear-gradient(180deg,#141d2e,#0d1422);border:1px solid var(--line);border-radius:16px;padding:22px;transition:.16s}
+  .card:hover{border-color:var(--gold);transform:translateY(-3px)}
+  .card .e{font-size:28px} .card h3{margin:10px 0 6px;font-size:16px} .card p{margin:0;color:var(--muted);font-size:13px}
+  .card .big{font:900 30px system-ui;color:var(--gold);line-height:1}
+
+  .dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px}
+  .plat{background:linear-gradient(180deg,#141d2e,#0d1422);border:1px solid var(--line);border-radius:16px;padding:26px;text-align:center}
+  .plat .pe{font-size:36px} .plat h3{margin:10px 0 4px} .plat .meta{color:var(--muted);font-size:12.5px;min-height:34px}
+  .plat .pb{display:inline-block;margin-top:14px;padding:13px 24px;border-radius:11px;font-weight:800;font-size:14px;border:1.5px solid var(--gold);
+    color:#0a0f18;background:linear-gradient(180deg,#ffd87a,#e6b43c)}
+  .plat .pb.ghost{border-color:var(--line);color:var(--ink);background:linear-gradient(180deg,#1d2940,#131c2e)}
+  .plat .pb:hover{filter:brightness(1.06)}
+
+  .upd{margin:18px auto 0;max-width:640px;text-align:center;border:1px dashed rgba(127,224,160,.4);border-radius:14px;padding:16px 18px;
+    background:rgba(127,224,160,.05);color:var(--muted);font-size:13px}
+  .upd b{color:var(--good)}
+
+  footer{text-align:center;color:var(--muted);font-size:12px;padding:54px 22px 40px}
   footer b{color:var(--ink)}
+  @media (max-width:720px){ .modes{grid-template-columns:1fr} .nav a:not(.srv-wrap){display:none} }
 </style></head>
 <body>
+<div class="bg"></div><div class="grain"></div>
+
 <header>
   <div class="logo">STRATEGY-<b>ONLINE</b></div>
-  <div class="srv"><span class="dot"></span><span id="srvtxt">server online</span></div>
+  <nav class="nav">
+    <a href="#modes">Режимы</a><a href="#heroes">Герои</a><a href="#download">Скачать</a>
+    <span class="srv srv-wrap"><span class="dot" id="dot"></span><span id="srvtxt">сервер онлайн</span></span>
+  </nav>
 </header>
 
 <main class="wrap">
   <section class="hero">
+    <div class="kicker">RTS · MOBA · Tower Defense — в одной игре</div>
     <h1>STRATEGY-<b>ONLINE</b></h1>
-    <p class="tag">3D-стратегия в реальном времени в стиле MOBA. Свой мир, 3 расы, у каждого героя — свои скиллы под расу, 9 супер-способностей и онлайн 3 на 3.</p>
+    <p class="tag">3D-стратегия в реальном времени с тремя полноценными режимами, 13 героями и онлайном. Играй прямо в браузере — или скачай на Android.</p>
     <div class="cta">
       <a class="btn primary" href="/game/" target="_blank"><span class="ic">▶</span> Играть в браузере</a>
-      <a class="btn" href="https://github.com/NArekoman/strategy-online/releases/download/v1.0/STRATEGY-ONLINE.apk" download><span class="ic">🤖</span> Скачать для Android</a>
+      <a class="btn" href="/game/STRATEGY-ONLINE.apk" download><span class="ic">🤖</span> Скачать на Android</a>
     </div>
-    <div class="hint">Браузер — Windows · Mac · Linux · телефон. Онлайн подключается автоматически.</div>
+    <div class="hint">Браузер: Windows · macOS · Linux · телефон. Онлайн подключается автоматически.</div>
 
-    <a class="shot" href="/game/" target="_blank"><div class="ph"></div><div class="play">▶ Запустить</div></a>
+    <div class="modes" id="modes">
+      <div class="mode ms-rts" style="--mc:var(--rts)">
+        <div class="me">⚔️</div><div class="sub">Режим 1</div><h3>Стратегия · RTS</h3>
+        <p>Строй базу, добывай ресурсы, обучай армию и снеси вражескую Ратушу. 3 карты — от тесной дуэли до огромного фронтира с боссами.</p>
+      </div>
+      <div class="mode" style="--mc:var(--moba)">
+        <div class="me">🛡️</div><div class="sub">Режим 2</div><h3>Rift Clash · MOBA</h3>
+        <p>Как в Доте: один герой, три линии башен, руны и боссы. Прокачка скиллов, предметы, и онлайн 3 на 3 с ботами в пустых слотах.</p>
+      </div>
+      <div class="mode" style="--mc:var(--td)">
+        <div class="me">🏰</div><div class="sub">Режим 3 · новое</div><h3>Tower Defense</h3>
+        <p>5 карт-дорог, башни до 10 уровня (пушка / тесла / огонь), 100 нарастающих волн и боссы каждые 5/10 волн. Финал — Rift Titan.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec" id="heroes">
+    <h2>13 <b>героев</b></h2>
+    <p class="lead">У каждого — свой класс, роль и набор способностей с нарисованными иконками. Раса меняет их умения.</p>
+    <div class="heroes" id="heroStrip"></div>
   </section>
 
   <section class="sec">
     <h2>Что внутри</h2>
-    <p class="lead">Полноценная 3D-RTS/MOBA — оригинальные модели, герои, скиллы и онлайн-лобби.</p>
     <div class="grid">
-      <div class="card"><div class="e">⚔️</div><h3>3 расы</h3><p>Люди, орки, эльфы — разные размеры, цвета подсветки и стиль боя. Орки крупнее, эльфы ловчее.</p></div>
-      <div class="card"><div class="e">🦸</div><h3>Герои со скиллами под расу</h3><p>Мечник, маг и лучник — у каждого свои способности и оружие в зависимости от расы (топор/кинжалы, огонь/вода/воздух, лук/арбалет/рогатка).</p></div>
-      <div class="card"><div class="e">✦</div><h3>9 супер-способностей</h3><p>Прыжок, исцеление, рывок, стан, щит, телепорт, ярость, метеор, лёд — выбираешь перед матчем.</p></div>
-      <div class="card"><div class="e">🌐</div><h3>Онлайн 3 на 3</h3><p>Регистрация, лобби, комнаты: выбираешь расу/героя/скилл, жмёшь «готов», хост стартует. Пустые слоты — боты.</p></div>
-      <div class="card"><div class="e">🏰</div><h3>MOBA-карта</h3><p>Три линии, башни 5 уровня, ратуши-фонтаны, авто-возрождение с растущим кулдауном, авто-атака и авто-игра.</p></div>
-      <div class="card"><div class="e">📱</div><h3>Мобильное управление</h3><p>Виртуальный джойстик, бар скиллов по дуге, мини-карта, авто-атака — заточено под телефон.</p></div>
+      <div class="card"><div class="big">3</div><h3>игровых режима</h3><p>RTS, MOBA и Tower Defense — переключаешься в меню перед матчем.</p></div>
+      <div class="card"><div class="big">100</div><h3>волн в обороне</h3><p>Каждая сильнее прошлой, с мини-боссами и Титаном на финале.</p></div>
+      <div class="card"><div class="big">L10</div><h3>уровней башен</h3><p>Три ветки апгрейда: осадная пушка, цепная тесла, поджигающий огонь.</p></div>
+      <div class="card"><div class="e">🌐</div><h3>Онлайн 3 на 3</h3><p>Аккаунты, лобби, комнаты, MMR-рейтинг, реконнект и host-миграция.</p></div>
+      <div class="card"><div class="e">📱</div><h3>Мобильное управление</h3><p>Джойстик, дуга скиллов, мини-карта, авто-атака — заточено под телефон.</p></div>
+      <div class="card"><div class="e">⬇️</div><h3>Авто-обновления</h3><p>Клиент сам предлагает «ОБНОВИТЬ» при входе, когда выходит новая версия.</p></div>
     </div>
   </section>
 
   <section class="sec" id="download">
     <h2>Скачать <b>клиент</b></h2>
-    <p class="lead">Сервер уже онлайн. Android — установочный файл. Windows и Mac — играй прямо в браузере (без установки).</p>
+    <p class="lead">Сервер онлайн. Android — установочный APK. Windows/Mac/Linux — играй в браузере без установки.</p>
     <div class="dl">
-      <div class="plat"><div class="pe">🤖</div><h3>Android</h3><div class="meta">Установочный APK · онлайн-мультиплеер</div><a class="pb" href="https://github.com/NArekoman/strategy-online/releases/download/v1.0/STRATEGY-ONLINE.apk" download>Скачать .apk</a></div>
-      <div class="plat"><div class="pe">🪟</div><h3>Windows</h3><div class="meta">Играй в браузере — без установки</div><a class="pb ghost" href="/game/" target="_blank">Играть в браузере</a></div>
-      <div class="plat"><div class="pe">🍎</div><h3>macOS</h3><div class="meta">Играй в браузере — без установки</div><a class="pb ghost" href="/game/" target="_blank">Играть в браузере</a></div>
+      <div class="plat"><div class="pe">🤖</div><h3>Android</h3><div class="meta">APK · онлайн + авто-обновления</div><a class="pb" href="/game/STRATEGY-ONLINE.apk" download>Скачать .apk</a></div>
+      <div class="plat"><div class="pe">🖥️</div><h3>Браузер</h3><div class="meta">Windows · macOS · Linux — без установки</div><a class="pb ghost" href="/game/" target="_blank">Играть сейчас</a></div>
+      <div class="plat"><div class="pe">🎮</div><h3>Режимы</h3><div class="meta">RTS · MOBA · Tower Defense</div><a class="pb ghost" href="/game/" target="_blank">Выбрать в меню</a></div>
     </div>
-    <div class="hint" style="margin-top:14px">Android: при установке разреши «неизвестные источники». Игра не оптимизирована под слабые телефоны — это активная разработка.</div>
+    <div class="upd">⬇️ <b>Авто-обновление:</b> поставь APK один раз — дальше клиент сам предложит обновиться до свежей версии при запуске.</div>
+    <div class="hint" style="text-align:center;margin-top:12px">Android: при установке разреши «неизвестные источники». Это активная разработка — на слабых телефонах может тормозить.</div>
   </section>
 </main>
 
 <footer>
-  STRATEGY-ONLINE · оригинальная вселенная · <b id="ver">v1.0</b><br>
-  Сделано на Three.js. Сервер на Railway. <span style="opacity:.7">© 2026</span>
+  STRATEGY-ONLINE · оригинальная вселенная · <b id="ver">v1.1.0</b><br>
+  Three.js · сервер на Railway · <span style="opacity:.7">© 2026</span>
 </footer>
 
 <script>
-  // tiny liveness ping to the same host
-  fetch('/healthz').then(r=>r.ok&&(document.getElementById('srvtxt').textContent='server online')).catch(()=>{
-    document.getElementById('srvtxt').textContent='server offline'; document.querySelector('.dot').style.background='#ff6a6a'; });
+  // liveness ping
+  fetch('/healthz').then(r=>{ if(!r.ok) throw 0; }).catch(()=>{
+    document.getElementById('srvtxt').textContent='сервер офлайн'; document.getElementById('dot').style.background='#ff6a6a'; });
+  // version from the deployed game
+  fetch('/version.json',{cache:'no-store'}).then(r=>r.json()).then(v=>{ if(v&&v.version) document.getElementById('ver').textContent='v'+v.version; }).catch(()=>{});
+</script>
+<script type="module">
+  // real hero avatars from the game's own icon engine (progressive enhancement)
+  try {
+    const [{ heroIconURL }, data] = await Promise.all([ import('/game/src/icons.js'), import('/game/src/data.js') ]);
+    const { HERO_CLASSES, HERO_PICKS } = data;
+    const strip = document.getElementById('heroStrip');
+    for (const ck of (HERO_PICKS||[])){ const HC = HERO_CLASSES[ck]; if (!HC) continue;
+      const c = document.createElement('div'); c.className='hchip';
+      c.innerHTML = `<div class="av" style="background-image:url('${heroIconURL(HC)}');border-color:${HC.accent}"></div>`
+        + `<div class="hn" style="color:${HC.accent}">${HC.name}</div>` + (HC.role?`<div class="hr">${HC.role}</div>`:'');
+      strip.appendChild(c);
+    }
+  } catch(e){ document.getElementById('heroes').style.display='none'; }
 </script>
 </body></html>
