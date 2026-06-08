@@ -69,6 +69,9 @@ export const HERO_CLASSES = {
   pyromancer: { key:'pyromancer', name:'Pyromancer', model:'Mage',   accent:'#ff6a2a', visualAs:'archon', role:'AoE Mage',
     hp:440, dmg:30, range:18,  atk:'ranged', atkType:'magic',  armor:'light', speed:8.6, mana:480, manaRegen:12,
     abilities:['fireball','cinderchain','inferno'], desc:'Fire mage — burning AoE bursts, chaining flames & a raging inferno ultimate' },
+  harbinger:  { key:'harbinger',  name:'Harbinger',  model:'Knight', accent:'#5fd8e0', visualAs:'warden', role:'Disruptor',
+    hp:620, dmg:33, range:2.8, atk:'melee',  atkType:'normal', armor:'medium', speed:8.8, mana:300, manaRegen:8,
+    abilities:['harpoon','frostnova','quakeslam'], desc:'Disruptor — hooks a foe in, freezes the pack, then shatters the ground' },
 };
 // MOBA economy — gold from kills (last-hit/farm), hero bounties (+streak), structures, and recall
 export const ECON = {
@@ -89,7 +92,7 @@ export const ECON = {
   megaMax: 4,            // cap on mega-creep buff stacks
   multiKillWindow: 4.5,  // seconds between kills to chain a multi-kill
 };
-export const HERO_PICKS = ['warden','archon','nightshade','guardian','seraph','reaper','gunner','bruiser','sorceress','beastmaster','juggernaut','oracle','pyromancer'];
+export const HERO_PICKS = ['warden','archon','nightshade','guardian','seraph','reaper','gunner','bruiser','sorceress','beastmaster','juggernaut','oracle','pyromancer','harbinger'];
 // per-(class × race) ability sets — every hero of every race plays differently (human Warden stays the classic set)
 export const HERO_ABILITIES = {
   warden:     { human:['warstrike','rally','bulwark'], orc:['harpoon','bloodthirst','quakeslam'], elf:['bladedash','moonward','bladestorm'] },
