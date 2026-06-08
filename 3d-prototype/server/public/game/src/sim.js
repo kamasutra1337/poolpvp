@@ -500,6 +500,12 @@ export function useActive(hero, key){
       FX.burst(o.mesh.position.clone().setY(o.mesh.position.y+1.2), '#cfe0ff', 6, 2, 4); }
     if (a.heal) hero.hp = Math.min(hero.maxHp, hero.hp + a.heal);
     FX.burst(hero.mesh.position.clone().setY(hero.mesh.position.y+1.4), '#cfe0ff', 16, 3, 5); }
+  else if (key==='soulbolt'){ const tgt = nearestEnemy(hero, a.range); if (!tgt) return false;   // offensive nuke — bolt the nearest enemy
+    const from = hero.mesh.position.clone().setY(hero.mesh.position.y+1.6);
+    const to = tgt.mesh.position.clone().setY(tgt.mesh.position.y+1.2);
+    FX.projectile(from, to, { kind:'bolt', color:'#b98bff', speed:95, onHit:()=>{ FX.burst(to,'#b98bff',14,2.5,4); } });
+    dealDamage(tgt, a.dmg, hero);   // instant magic burst — the bolt is cosmetic
+    sfx('zap'); }
   else if (a.ward){ spawnWard(hero.owner, hero.mesh.position.x, hero.mesh.position.z, a.ward, a);   // plant a vision / sentry ward here
     if (hero.owner===state.myOwner) FX.floatText(hero.mesh.position.clone().setY(hero.barH), a.ward==='sentry'?'sentry placed':'ward placed', '#9fd0ff'); }
   if (a.charges){ slot.charges--; if (slot.charges<=0) hero.actives = hero.actives.filter(x => x!==slot); }

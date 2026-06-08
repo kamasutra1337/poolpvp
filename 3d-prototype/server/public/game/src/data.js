@@ -434,8 +434,9 @@ export const ACTIVES = {
   sentryward:   { name:'Sentry Ward',   icon:'🔭', cost:55, charges:2, ward:'sentry',   sight:22, life:90,  desc:'Reveals & destroys nearby enemy wards for 90s (2 charges)' },
   glyph:        { name:'Glyph of Sundering', icon:'🌟', cost:600, cd:60, invuln:2.5,    desc:'Become INVULNERABLE for 2.5s & cleanse slows/burns (60s cd)' },
   forcestaff:   { name:'Force Staff',   icon:'🌬', cost:320, cd:16, radius:9, push:11, heal:60, desc:'Shove nearby enemies away & heal yourself (16s cd)' },
+  soulbolt:     { name:'Soul Bolt',     icon:'⚡', cost:280, cd:10, range:26, dmg:240,           desc:'Hurl a bolt at the nearest enemy for 240 magic damage (10s cd)' },
 };
-export const SHOP_ACTIVES = ['potion','scroll','blink','forcestaff','glyph','observerward','sentryward'];
+export const SHOP_ACTIVES = ['potion','scroll','blink','soulbolt','forcestaff','glyph','observerward','sentryward'];
 
 // ---- GAME MODES (architecture hook for the upcoming DOTA-style maps) ----
 // 'skirmish' = the current full RTS. 'moba' = hero-only lane-push: every player drives ONE hero, no workers/

@@ -1251,7 +1251,10 @@ if (_test){
     const hp0 = gh.hp; S.dealDamage(gh, 500, { owner:ENEMY, atkType:'normal' }); const immune = (gh.hp === hp0);
     const en = S.spawnUnit('soldier', ENEMY, gh.mesh.position.x+3, gh.mesh.position.z, undefined);
     gh.actives = [{key:'forcestaff',charges:0,cd:0}]; S.useActive(gh, 'forcestaff'); const pushed = !!en._knock;
-    activeItemOk = invuln && immune && pushed && (window.__errs||[]).length===_eA; }
+    const enHp0 = en.alive ? en.hp : 0;                                            // Soul Bolt: instant nuke on the nearest enemy
+    gh.actives = [{key:'soulbolt',charges:0,cd:0}]; const boltCast = S.useActive(gh, 'soulbolt');
+    const boltOk = boltCast && (!en.alive || en.hp < enHp0) && ((gh.actives.find(x=>x.key==='soulbolt')||{}).cd||0) > 0;
+    activeItemOk = invuln && immune && pushed && boltOk && (window.__errs||[]).length===_eA; }
   for (let i=0;i<N;i++){ S.updateSim(1/30); updateAI(1/30); updateFx(1/30); animateCharacters(S.units(), 1/30); if (i%4===0) updateFog(); }
   updateFog();
   const pkeep = S.buildings().find(b=>b.owner===PLAYER && b.type==='keep');   // raise the under-attack alert
