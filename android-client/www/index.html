@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<script>/* baked client version — bump BOTH this and version.json on every release */ window.APP_VERSION='1.1.0'; window.APP_BUILD=20260608; window.SO_VERSION_URL='https://strategy-online-production.up.railway.app/version.json'; window.SO_APK_URL='https://strategy-online-production.up.railway.app/game/STRATEGY-ONLINE.apk';</script>
+<script>/* baked client version — bump BOTH this and version.json on every release */ window.APP_VERSION='1.1.1'; window.APP_BUILD=20260609; window.SO_VERSION_URL='https://strategy-online-production.up.railway.app/version.json'; window.SO_APK_URL='https://strategy-online-production.up.railway.app/game/STRATEGY-ONLINE.apk';</script>
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -241,19 +241,20 @@
   body.touch #mini.open{width:300px;opacity:.97;z-index:11;border-color:var(--gold)}
   body.touch #mini.open .cap{display:block;font-size:9px}
   /* bottom bar on mobile = ONLY artifacts, openable/closable with the arrow; everything else hidden */
-  body.touch #portrait, body.touch #cardtext, body.touch #cmds{display:none}
-  body.touch #bar{display:none;left:50%;right:auto;transform:translateX(-50%);max-width:none;bottom:0;padding:8px 14px 10px;gap:0}
+  /* MOBA on touch hides the command card (the hero skillbar replaces it); RTS & TD KEEP the command card to build/command */
+  body.touch.mode-moba #portrait, body.touch.mode-moba #cardtext, body.touch.mode-moba #cmds{display:none}
+  body.touch #bar{left:50%;right:auto;transform:translateX(-50%);max-width:none;bottom:0;padding:8px 14px 10px;gap:0}
   body.touch #bar.collapsed{transform:translateX(-50%) translateY(100%)}   /* arrow hides it (override the desktop centred transform) */
-  body.touch #inv{display:grid !important;margin:0}
-  body.touch.playing.has-hero #bar{display:flex}
+  body.touch.mode-moba #bar{display:none}          /* MOBA: no build bar */
+  body.touch.mode-moba #inv{display:grid !important;margin:0}
 
   /* virtual joystick (Android/touch only) — moves the player hero (Mobile-Legends style: ring + chevrons + knob) */
   #joystick{position:fixed;left:26px;bottom:12px;width:150px;height:150px;z-index:9;display:none;border-radius:50%;
     background:radial-gradient(circle at 50% 42%,rgba(48,64,96,.42),rgba(10,16,28,.5));
     border:2px solid rgba(170,200,245,.32);box-shadow:0 12px 40px rgba(0,0,0,.5),inset 0 0 30px rgba(0,0,0,.45);touch-action:none}
-  body.touch.playing #joystick{display:block}
+  body.touch.playing.mode-moba #joystick{display:block}
   #actbtns{position:fixed;left:14px;bottom:182px;z-index:9;display:none;flex-direction:column;gap:9px}
-  body.touch.playing.has-hero #actbtns{display:flex}
+  body.touch.playing.mode-moba.has-hero #actbtns{display:flex}
   .actb{width:52px;height:52px;border-radius:50%;background:rgba(12,18,28,.7);border:1.5px solid rgba(170,200,245,.3);display:flex;flex-direction:column;align-items:center;justify-content:center;color:#dfe8f5;font-size:19px;line-height:1;backdrop-filter:blur(4px);user-select:none;cursor:pointer}
   .actb small{font-size:7px;letter-spacing:.04em;opacity:.8;margin-top:2px}
   .actb:active{transform:scale(.92);border-color:var(--gold)}
@@ -271,7 +272,7 @@
 
   /* mobile skill cluster — circular buttons fanned in an arc at bottom-right (Mobile-Legends style) */
   #skillbar{position:fixed;right:14px;bottom:16px;width:250px;height:236px;z-index:9;display:none}
-  body.touch.playing.has-hero #skillbar{display:block}
+  body.touch.playing.mode-moba.has-hero #skillbar{display:block}
   .skbtn{position:absolute;width:56px;height:56px;border-radius:50%;border:2px solid var(--ring,#7f93b8);
     background:#0e131c center/cover no-repeat;box-shadow:0 6px 18px rgba(0,0,0,.55),0 0 0 3px rgba(8,12,20,.55);
     user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;overflow:hidden}
@@ -326,7 +327,7 @@
   #autoplay-btn{display:none;cursor:pointer;font-size:11px;font-weight:800;letter-spacing:1px;padding:6px 11px;border-radius:11px;
     border:1.5px solid var(--line);background:linear-gradient(180deg,#1d273b,#141d2e);color:var(--ink);user-select:none;-webkit-user-select:none}
   #autoplay-btn.on{border-color:var(--gold);color:var(--gold);box-shadow:0 0 12px rgba(231,198,106,.4)}
-  body.touch.playing #autoplay-btn{display:block}
+  body.touch.playing.mode-moba #autoplay-btn{display:block}
 
   /* ===== auth / menu / room ===== */
   #auth{position:fixed;inset:0;z-index:18;display:none;align-items:center;justify-content:center;padding:20px;

@@ -1,5 +1,5 @@
 {
-  "version": "1.1.0",
-  "build": 20260608,
-  "notes": "5 TD maps, towers to Lv10, 100 waves with bosses, drawn icons, hero crests"
+  "version": "1.1.1",
+  "build": 20260609,
+  "notes": "Per-mode UI (RTS/TD no joystick), tower placement fixed, towers shoot at range, marchers no longer freeze, stack waves for bonus gold"
 }

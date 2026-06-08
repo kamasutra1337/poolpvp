@@ -35,10 +35,19 @@ export function enterPlacement(type){
   cancelPlacement();
   const ghost = MODELS.makeGhost(S.buildMaker(type), 0);
   ghost.visible = false; scene.add(ghost);
-  controls.placement = { type, ghost, ghosts:[ghost], ok:false, line:null };
+  let rangeRing = null;
+  if (type==='tower'){   // show the tower's reach so it gets placed within firing range of the road
+    const R = 24;        // base (Lv1) range; upgrades extend it further
+    rangeRing = new THREE.Mesh(new THREE.RingGeometry(R-1.1, R, 56),
+      new THREE.MeshBasicMaterial({ color:0xffe06a, transparent:true, opacity:0.5, side:THREE.DoubleSide, depthWrite:false }));
+    rangeRing.rotation.x = -Math.PI/2; rangeRing.visible = false; rangeRing.renderOrder = 4; scene.add(rangeRing);
+  }
+  controls.placement = { type, ghost, ghosts:[ghost], ok:false, line:null, rangeRing };
 }
 export function cancelPlacement(){
-  if (controls.placement){ for (const g of controls.placement.ghosts) scene.remove(g); controls.placement = null; }
+  if (controls.placement){ for (const g of controls.placement.ghosts) scene.remove(g);
+    if (controls.placement.rangeRing) scene.remove(controls.placement.rangeRing);
+    controls.placement = null; }
 }
 export function placementActive(){ return !!controls.placement; }
 
@@ -197,11 +206,14 @@ let tStart=null, tPan=null, tMoved=false, pinchD=0;
 const touchDist = ts => Math.hypot(ts[0].clientX-ts[1].clientX, ts[0].clientY-ts[1].clientY);
 renderer.domElement.addEventListener('touchstart', e => {
   e.preventDefault();
-  if (e.touches.length===1){ const t=e.touches[0]; tStart={x:t.clientX,y:t.clientY}; tPan={x:t.clientX,y:t.clientY}; tMoved=false; }
+  if (e.touches.length===1){ const t=e.touches[0]; tStart={x:t.clientX,y:t.clientY}; tPan={x:t.clientX,y:t.clientY}; tMoved=false;
+    if (controls.placement){ controls.mouse.x=t.clientX; controls.mouse.y=t.clientY; } }   // aim the placement ghost at the touch point
   else if (e.touches.length===2){ pinchD=touchDist(e.touches); }
 }, {passive:false});
 renderer.domElement.addEventListener('touchmove', e => {
   e.preventDefault();
+  if (controls.placement && e.touches.length===1){   // dragging during placement aims the ghost + range ring (not the camera)
+    const t=e.touches[0]; controls.mouse.x=t.clientX; controls.mouse.y=t.clientY; tMoved=true; return; }
   if (e.touches.length===1 && tPan){ const t=e.touches[0], dx=t.clientX-tPan.x, dy=t.clientY-tPan.y;
     if (Math.abs(dx)+Math.abs(dy)>6){ tMoved=true; camFollow=false; }   // grabbing the map stops the camera following the hero
     const k=cam.dist*0.0017;
@@ -213,10 +225,18 @@ renderer.domElement.addEventListener('touchmove', e => {
 }, {passive:false});
 renderer.domElement.addEventListener('touchend', e => {
   e.preventDefault();
-  if (tStart && !tMoved) tapCommand(tStart.x, tStart.y);
+  if (controls.placement && tStart) tapCommand(controls.mouse.x, controls.mouse.y);   // placement: drop at the aimed spot (even after dragging the ghost)
+  else if (tStart && !tMoved) tapCommand(tStart.x, tStart.y);
   tStart=null; tPan=null; if (e.touches.length<2) pinchD=0;
 }, {passive:false});
 function tapCommand(x, y){
+  // building placement (RTS/Tower-Defense on touch): a tap drops the building at that spot
+  if (controls.placement){
+    const pl = controls.placement, p = groundPoint(x, y);
+    if (p && validPlace(p.x, p.z, pl.type) && S.canAfford(0, pl.type)){ S.placeBuilding(pl.type, 0, p.x, p.z); cancelPlacement(); }
+    else cancelPlacement();
+    return;
+  }
   // armed hero ability (ground-target): the next battlefield tap casts it — mobile skill bar relies on this
   if (castArmed){ const c=castArmed; castArmed=null; document.body.style.cursor='';
     const p = groundPoint(x, y); if (p) S.castAbility(c.hero, c.id, p.x, p.z); return; }
@@ -347,8 +367,9 @@ export function updateCameraControls(dt){
       else for (const g of pl.ghosts) g.visible=false;
     } else {
       const g = pl.ghosts[0];
-      if (p){ g.visible=true; g.position.set(p.x, worldHeight(p.x,p.z), p.z); pl.ok=validPlace(p.x,p.z,pl.type); MODELS.tintGhost(g, pl.ok); }
-      else g.visible=false;
+      if (p){ g.visible=true; g.position.set(p.x, worldHeight(p.x,p.z), p.z); pl.ok=validPlace(p.x,p.z,pl.type); MODELS.tintGhost(g, pl.ok);
+        if (pl.rangeRing){ pl.rangeRing.visible=true; pl.rangeRing.position.set(p.x, worldHeight(p.x,p.z)+0.3, p.z); } }
+      else { g.visible=false; if (pl.rangeRing) pl.rangeRing.visible=false; }
     }
   }
 }

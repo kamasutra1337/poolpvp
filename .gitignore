@@ -60,5 +60,3 @@ local.properties
 # Crashlytics / Photon secrets (keep AppIds out of source)
 PhotonServerSettings.asset
 
-# hosted APK binary (served via server route; deployed from working dir, not git)
-*.apk.bin
