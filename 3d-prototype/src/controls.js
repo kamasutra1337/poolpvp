@@ -217,6 +217,13 @@ renderer.domElement.addEventListener('touchend', e => {
   tStart=null; tPan=null; if (e.touches.length<2) pinchD=0;
 }, {passive:false});
 function tapCommand(x, y){
+  // building placement (RTS/Tower-Defense on touch): a tap drops the building at that spot
+  if (controls.placement){
+    const pl = controls.placement, p = groundPoint(x, y);
+    if (p && validPlace(p.x, p.z, pl.type) && S.canAfford(0, pl.type)){ S.placeBuilding(pl.type, 0, p.x, p.z); cancelPlacement(); }
+    else cancelPlacement();
+    return;
+  }
   // armed hero ability (ground-target): the next battlefield tap casts it — mobile skill bar relies on this
   if (castArmed){ const c=castArmed; castArmed=null; document.body.style.cursor='';
     const p = groundPoint(x, y); if (p) S.castAbility(c.hero, c.id, p.x, p.z); return; }

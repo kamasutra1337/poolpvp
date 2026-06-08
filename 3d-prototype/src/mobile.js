@@ -42,6 +42,7 @@ function setupJoystick(){
 // drive the hero each frame: push joystick → move that way; release → auto-attack a nearby enemy
 export function updateMobileDrive(dt){
   if (!enabled || S.state.status!=='play') return;
+  if (S.state.mode !== 'moba'){ document.body.classList.remove('has-hero'); return; }   // hero joystick/skillbar is MOBA-only; RTS/TD use the command card
   const h = playerHero();
   document.body.classList.toggle('has-hero', !!h);
   refreshSkillbar();                 // keep the skill bar in sync every frame (reliable; the hud tick missed it)
@@ -248,5 +249,6 @@ export function initMobile(){
 export function setMobilePlaying(on){
   if (!enabled) return;
   document.body.classList.toggle('playing', !!on);
-  if (on) setCamFollow(true);   // start the match with the camera locked onto the hero
+  // only MOBA is hero-piloted (camera follows the hero); RTS & Tower Defense keep a free, player-panned camera
+  setCamFollow(!!on && S.state.mode === 'moba');
 }

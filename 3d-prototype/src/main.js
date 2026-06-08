@@ -529,6 +529,8 @@ const _langBtn = document.getElementById('langbtn'); if (_langBtn) _langBtn.oncl
 let chosenDiff = 'captain', chosenRace = 'human', chosenMode = 'skirmish', chosenUlt = 'valorleap', _matchRoster = null, selectedHero = 'warden';
 function chooseHero(ck){
   S.state.mode = chosenMode;
+  document.body.classList.remove('mode-skirmish','mode-moba','mode-td');   // per-mode UI: RTS/TD keep the command card; only MOBA gets the hero joystick/skillbar
+  document.body.classList.add('mode-' + chosenMode);
   if (chosenMode!=='td'){ clearTdRoad(); tdActive = false; }   // leaving TD → remove the painted road + stop wave logic
   if (chosenMode==='moba'){ S.resetWorld(); resetAI(); buildMobaMap(); }   // swap the skirmish world for the lane map
   else if (chosenMode==='td'){ S.resetWorld(); resetAI(); buildTdMap(TD_MAPS[chosenTdMap]); }   // Tower Defense road + Core
