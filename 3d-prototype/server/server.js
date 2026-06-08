@@ -141,6 +141,9 @@ function serveStatic(req, res){
       }
       const ext = path.extname(fp).toLowerCase();
       const head = { 'content-type': apkServe ? 'application/vnd.android.package-archive' : (MIME[ext] || 'application/octet-stream'),
+        // public game assets — allow cross-origin reads so the native APK (WebView origin https://localhost)
+        // can fetch version.json for the in-app update check without being CORS-blocked.
+        'access-control-allow-origin': '*',
         'cache-control': (apkServe || ext === '.apk') ? 'no-cache' : 'public, max-age=600' };
       if (apkServe) head['content-disposition'] = 'attachment; filename="STRATEGY-ONLINE.apk"';
       res.writeHead(200, head);

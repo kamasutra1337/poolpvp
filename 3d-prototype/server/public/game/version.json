@@ -1,1 +1,1 @@
-{ "version": "1.1.9", "build": 20260617, "notes": "In-game pause menu (resume/restart/quit); onboarding hints; TD wave preview & powers" }
+{ "version": "1.2.0", "build": 20260618, "notes": "Auto-update fix (CORS + native download); v1.2.0" }
