@@ -1361,9 +1361,22 @@ if (_test){
     tdLives = tdLivesMax; const before = tdLives; tdCd.repair = 0; tdCast('repair'); const repairCapOk = tdLives === before && tdCd.repair===0;   // full → no-op, cooldown not wasted
     tdPowersOk = meteorHit && froze && goldRushOk && repairOk && repairCapOk && (window.__errs||[]).length===_eP;
     tdActive=false; S.state.mode='skirmish'; }
+  // TOWER TARGET PRIORITY: a tower picks its victim by mode (Closest/First/Last/Strongest)
+  let towerTargetOk=false; { const _eT=(window.__errs||[]).length;
+    S.state.mode='td'; S.resetWorld(); resetAI(); buildTdMap();
+    const tw = S.spawnBuilding('tower', PLAYER, 0, 0, true); tw.range = 500;   // huge range so all test enemies qualify
+    const eNear = S.spawnUnit('soldier', ENEMY, 3, 0);  eNear.hp=50;  eNear._tdWp=1;   // close · weak · early on the road
+    const eFar  = S.spawnUnit('soldier', ENEMY, 40, 0); eFar.hp=900;  eFar._tdWp=7;     // far · tanky · furthest along
+    tw.targetMode='near';   const tNear   = S.towerTarget(tw)===eNear;
+    tw.targetMode='strong'; const tStrong = S.towerTarget(tw)===eFar;
+    tw.targetMode='first';  const tFirst  = S.towerTarget(tw)===eFar;    // highest _tdWp = closest to Core
+    tw.targetMode='last';   const tLast   = S.towerTarget(tw)===eNear;   // lowest _tdWp
+    tw.targetMode='strong'; S.cycleTowerTarget(tw); const tCycle = tw.targetMode==='near';   // last mode wraps back to 'near'
+    towerTargetOk = tNear && tStrong && tFirst && tLast && tCycle && (window.__errs||[]).length===_eT;
+    tdActive=false; S.state.mode='skirmish'; }
   // AUTO-UPDATE: the version-compare drives the ОБНОВИТЬ prompt (newer server build → update available)
   const updateOk = updateAvailable(100,{build:101})===true && updateAvailable(100,{build:100})===false && updateAvailable(100,{build:99})===false && updateAvailable(100,null)===false;
-  document.title = `TEST gold=${Math.floor(S.state.res[0].gold)} pUnits=${pU} status=${S.state.status} heroes=${heroes} fly=${fly} creeps=${creeps} boss=${boss} skmapOk=${skmapOk} tdOk=${tdOk} enemiesOk=${enemiesOk} tdPowersOk=${tdPowersOk} updateOk=${updateOk} abilOk=${abilOk} castOk=${castOk} flyH=${gwFlyH} itemOk=${itemOk} shopOk=${shopOk} obeliskOk=${obeliskOk} spireOk=${spireOk} alertOk=${alertOk} garrisonOk=${garrisonOk} xpDmgOk=${xpDmgOk} vetDmgOk=${vetDmgOk} xpBldOk=${xpBldOk} superOk=${superOk} campOk=${campOk} autoCastOk=${autoCastOk} leadXpOk=${leadXpOk} repairBtnOk=${repairBtnOk} bUpOk=${bUpOk} diffOk=${diffOk} tower5Ok=${tower5Ok} talentOk=${talentOk} activeOk=${activeOk} wardOk=${wardOk} raceOk=${raceOk} championOk=${championOk} patrolOk=${patrolOk} queueOk=${queueOk} stanceOk=${stanceOk} mercCampOk=${mercCampOk} formationOk=${formationOk} qolOk=${qolOk} announceOk=${announceOk} itemsOk=${itemsOk} sellOk=${sellOk} heroSkillsOk=${heroSkillsOk} ultRevivalOk=${ultRevivalOk} autoReviveOk=${autoReviveOk} skillsAllOk=${skillsAllOk}(${castWins}/${castTries}) newHeroOk=${newHeroOk} aspdOk=${aspdOk} runeOk=${runeOk} botShopOk=${botShopOk} activeItemOk=${activeItemOk} mobaOk=${mobaOk} AI[towers=${eTowers},fighters=${eFighters},moving=${eMoving},heroes=${eHeroes}]${errs}`;
+  document.title = `TEST gold=${Math.floor(S.state.res[0].gold)} pUnits=${pU} status=${S.state.status} heroes=${heroes} fly=${fly} creeps=${creeps} boss=${boss} skmapOk=${skmapOk} tdOk=${tdOk} enemiesOk=${enemiesOk} tdPowersOk=${tdPowersOk} towerTargetOk=${towerTargetOk} updateOk=${updateOk} abilOk=${abilOk} castOk=${castOk} flyH=${gwFlyH} itemOk=${itemOk} shopOk=${shopOk} obeliskOk=${obeliskOk} spireOk=${spireOk} alertOk=${alertOk} garrisonOk=${garrisonOk} xpDmgOk=${xpDmgOk} vetDmgOk=${vetDmgOk} xpBldOk=${xpBldOk} superOk=${superOk} campOk=${campOk} autoCastOk=${autoCastOk} leadXpOk=${leadXpOk} repairBtnOk=${repairBtnOk} bUpOk=${bUpOk} diffOk=${diffOk} tower5Ok=${tower5Ok} talentOk=${talentOk} activeOk=${activeOk} wardOk=${wardOk} raceOk=${raceOk} championOk=${championOk} patrolOk=${patrolOk} queueOk=${queueOk} stanceOk=${stanceOk} mercCampOk=${mercCampOk} formationOk=${formationOk} qolOk=${qolOk} announceOk=${announceOk} itemsOk=${itemsOk} sellOk=${sellOk} heroSkillsOk=${heroSkillsOk} ultRevivalOk=${ultRevivalOk} autoReviveOk=${autoReviveOk} skillsAllOk=${skillsAllOk}(${castWins}/${castTries}) newHeroOk=${newHeroOk} aspdOk=${aspdOk} runeOk=${runeOk} botShopOk=${botShopOk} activeItemOk=${activeItemOk} mobaOk=${mobaOk} AI[towers=${eTowers},fighters=${eFighters},moving=${eMoving},heroes=${eHeroes}]${errs}`;
 }
 // re-apply camera focus last so ?foc wins over the hero-pick's auto-focus (debug screenshots)
 if (_foc){ const [fx,fz] = _foc.split(',').map(Number); if (!isNaN(fx)&&!isNaN(fz)) focusOn(fx, fz); }

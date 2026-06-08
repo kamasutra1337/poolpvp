@@ -213,6 +213,9 @@ export function updateCard(){
         const ok = S.state.res[0].gold>=up.cost.gold && S.state.res[0].wood>=up.cost.wood;
         add('tup:'+up.branch+up.lvl, up.label, ICON.tower, ok, `${up.cost.gold}g ${up.cost.wood}w`, ()=> S.upgradeTower(sel, up.branch, up.lvl));
       }
+      const tm = sel.targetMode || 'near';
+      const tlbl = (S.TARGET_LABEL && S.TARGET_LABEL[tm]) || tm;
+      add('ttgt', t('Target')+': '+t(tlbl), '🎯', true, 'cycle', ()=> { S.cycleTowerTarget(sel); updateCard(); }, t('Cycle which enemy this tower fires at: Closest → First → Last → Strongest'));
       const gn = sel.garrison ? sel.garrison.length : 0;
       $('cdesc').textContent += ` · garrison ${gn}/${TOWER_GARRISON}`;
       if (gn>0) add('empty','Empty','⤓', true, 'unload', ()=> S.cmdUngarrison(sel));

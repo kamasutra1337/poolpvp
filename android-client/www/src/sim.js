@@ -301,7 +301,7 @@ export function spawnBuilding(type, owner, x, z, instant=false){
     queue:[], ptimer:0, rally:null, barH: type==='wall'||type==='gate'?7:14, armor:'fortified' };
   if (type==='keep') e.tier = 1;
   if (s.shop) e.isShop = true;     // neutral merchant: invulnerable, never targeted
-  if (type==='tower'){ e.branch='dart'; e.tlvl=1; e.garrison=[]; applyTowerStats(e); }
+  if (type==='tower'){ e.branch='dart'; e.tlvl=1; e.garrison=[]; e.targetMode='near'; applyTowerStats(e); }
   if (!e.isShop){ e._dmgMarks = MODELS.damageMarks(type); mesh.add(e._dmgMarks); e._dmgTier = -1; }   // battle-damage cracks (revealed as HP falls)
   mesh.userData.ent = e;
   scene.add(mesh); entities.push(e); return e;
@@ -1749,7 +1749,7 @@ function updateBuilding(b, dt){
   }
   // tower auto-attack (branch behaviours)
   if (b.dmg>0 && b.state==='done' && b.cool<=0){
-    const t = nearestEnemy(b, b.range);
+    const t = towerTarget(b);
     if (t){
       b.cool=b.atkCd;
       const fdmg = b.dmg + (b.garrison ? b.garrison.length : 0) * GARRISON_DMG;   // garrisoned units boost the tower
@@ -1775,6 +1775,33 @@ function updateBuilding(b, dt){
   }
 }
 function nearestEnemyExcept(e, r, exclude, origAttacker){ let best=null,bd=r; const air=canHitAir(origAttacker||e); for (const o of entities){ if(!o.alive||o.owner===e.owner||o.kind==='node'||o.isShop||o.inTower||exclude.includes(o))continue; if(o.flying&&!air)continue; const d=d2(e,o); if(d<bd){bd=d;best=o;} } return best; }
+// tower target priority: which enemy in range a tower fires at. 'near' = closest (default),
+// 'first' = furthest along the road (TD: highest waypoint → closest to Core), 'last' = least progress,
+// 'strong' = highest current HP (focus the tank). Non-TD enemies have no _tdWp, so first/last degrade to nearest.
+export const TARGET_MODES = ['near','first','last','strong'];
+export const TARGET_LABEL = { near:'Closest', first:'First', last:'Last', strong:'Strongest' };
+export function towerTarget(b){
+  const mode = b.targetMode || 'near'; const air = canHitAir(b); const r = b.range;
+  let best=null, bestKey=Infinity;
+  for (const o of entities){
+    if (!o.alive || o.owner===b.owner || o.kind==='node' || o.isShop || o.inTower) continue;
+    if (o.flying && !air) continue;
+    const d = d2(b,o); if (d > r) continue;
+    let key;
+    if (mode==='strong')     key = -(o.hp||0);                      // highest HP first
+    else if (mode==='first') key = -((o._tdWp||0)*1e6) + d;         // furthest along, tiebreak nearest
+    else if (mode==='last')  key =  ((o._tdWp||0)*1e6) + d;         // least progress, tiebreak nearest
+    else                     key = d;                               // nearest
+    if (key < bestKey){ bestKey=key; best=o; }
+  }
+  return best;
+}
+export function cycleTowerTarget(b){
+  if (!b || b.type!=='tower') return null;
+  const i = TARGET_MODES.indexOf(b.targetMode||'near');
+  b.targetMode = TARGET_MODES[(i+1) % TARGET_MODES.length];
+  return b.targetMode;
+}
 function applyBurn(t, dps, src){ t._burn={ dps, t:3, src }; }
 
 export const helpers = { d2, dxz };
