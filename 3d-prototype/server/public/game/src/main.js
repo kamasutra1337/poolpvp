@@ -3,7 +3,7 @@ import { THREE, scene, camera, cam, updateCamera, renderer, renderFrame, buildDe
   fogClearVisible, fogReveal, fogIsVisible, fogIsExplored, fogCommit, tickCamShake } from './engine.js';
 import * as S from './sim.js';
 import { PLAYER, ENEMY, NEUTRAL, HERO_CLASSES, HERO_PICKS, HERO_ABILITIES, ABILITIES, ULTIMATES, ULTIMATE_PICKS, DIFFICULTY, DIFF_PICKS, TALENTS, RACES, RACE_PICKS, ITEMS, RECIPE_ITEMS, GAME_MODES, ECON } from './data.js';
-import { skillIconURL } from './icons.js';
+import { skillIconURL, heroIconURL } from './icons.js';
 import { initMobile, updateMobileDrive, setMobilePlaying, setPingHandler } from './mobile.js';
 import * as net from './net.js';
 import * as account from './account.js';
@@ -15,7 +15,7 @@ import { updateTop, updateCard, drawMini, checkOverlay, checkAlert, jumpToAlert,
 import { makeRallyFlag } from './models.js';
 import { t, getLang, toggleLang } from './i18n.js';
 import { updateFx, updateHealthBars } from './fx.js';
-import { startAudio, startAmbient, toggleMute, isMuted } from './audio.js';
+import { startAudio, startAmbient, toggleMute, isMuted, sfx } from './audio.js';
 import { loadAssets, animateCharacters, randTree, randRock } from './assets.js';
 
 controls.onSelect = updateCard;
@@ -35,7 +35,34 @@ buildDecoration([
   if (m){ m.position.set(x, worldHeight(x,z), z); m.rotation.y = (seed%628)/100; scene.add(m); }
 });
 
-function base(o, B, mirror){
+// ---------------- Skirmish maps: pick a size + feature mix (RTS mode) ----------------
+// Each map is a hand-authored def. 'valley' reproduces the original layout exactly so the
+// headless ?test harness (which never changes the map) keeps seeing the same world.
+const SKIRMISH_MAPS = {
+  valley: { key:'valley', name:'Riftvalley', size:'Medium',
+    desc:'Balanced 1v1 — full feature set: 4 camps + Behemoth, 3 obelisks, 2 merc camps, 2 super mines',
+    pb:{x:-100,z:100}, eb:{x:100,z:-100},
+    nodes:[['gold',0,0],['wood',10,-8],['wood',-10,8],['gold',-35,35],['gold',35,-35]],
+    camps:[['creep',-35,35,3],['creep',35,-35,3],['creep',0,-7,2],['boss',0,7,1]],
+    merchants:[[52,52],[-52,-52]], obelisks:[['war',0,-42],['gold',42,18],['sight',-42,-18]],
+    mercCamps:[[48,-48],[-48,48]], superMines:[[40,-60],[-40,60]] },
+  duel: { key:'duel', name:'Clash Hollow', size:'Small',
+    desc:'Tight rush map — close bases, one central Behemoth, a single super mine. Fast & bloody',
+    pb:{x:-66,z:66}, eb:{x:66,z:-66},
+    nodes:[['gold',0,0],['wood',12,-12],['wood',-12,12]],
+    camps:[['creep',-24,24,2],['creep',24,-24,2],['boss',0,0,1]],
+    merchants:[[34,34],[-34,-34]], obelisks:[['war',0,-30],['gold',30,12]],
+    mercCamps:[], superMines:[[0,44]] },
+  frontier: { key:'frontier', name:'Wild Frontier', size:'Large',
+    desc:'Sprawling map — far bases, rich edge expansions, TWIN Behemoths, double merc camps & obelisks',
+    pb:{x:-135,z:135}, eb:{x:135,z:-135},
+    nodes:[['gold',0,0],['wood',14,-10],['wood',-14,10],['gold',-52,52],['gold',52,-52],['gold',-95,5],['gold',95,-5],['wood',5,-95],['wood',-5,95]],
+    camps:[['creep',-52,52,3],['creep',52,-52,3],['creep',-95,5,3],['creep',95,-5,3],['creep',0,-22,2],['boss',-24,24,1],['boss',24,-24,1]],
+    merchants:[[66,66],[-66,-66],[0,0]], obelisks:[['war',0,-58],['gold',58,26],['sight',-58,-26],['gold',-26,58],['war',26,-58]],
+    mercCamps:[[72,-72],[-72,72],[104,40],[-104,-40]], superMines:[[58,-84],[-58,84]] },
+};
+let chosenSkirmishMap = 'valley', _builtSkirmishMap = null;
+function buildSkirmishBase(o, B, mirror){
   const m = mirror ? -1 : 1;
   S.spawnBuilding('keep', o, B.x, B.z, true);
   S.spawnBuilding('barracks', o, B.x + 18*m, B.z + 4*m, true);
@@ -44,52 +71,30 @@ function base(o, B, mirror){
   S.spawnBuilding('spire', o, B.x - 8*m, B.z - 16*m, true);
   S.spawnBuilding('farm', o, B.x + 6*m, B.z + 16*m, true);
   S.spawnBuilding('forge', o, B.x + 16*m, B.z + 14*m, true);
-  // resource nodes
   S.spawnNode('gold', B.x + 14*m, B.z + 10*m);
   S.spawnNode('wood', B.x - 6*m, B.z + 18*m);
   S.spawnNode('wood', B.x - 14*m, B.z + 12*m);
-  // workers
   for (let i=0;i<5;i++){ const u = S.spawnUnit('worker', o, B.x + (i*2.2)*m, B.z + 2*m);
     S.assignGather(u, S.nearestNode(u, i<3?'gold':'wood')); }
-  // a starting squad (recruit your hero at the Town Hall — pick a class)
   S.spawnUnit('soldier', o, B.x + 6*m, B.z - 2*m);
   S.spawnUnit('soldier', o, B.x + 8*m, B.z - 4*m);
   S.spawnUnit(o===PLAYER?'knight':'archer', o, B.x + 4*m, B.z - 6*m);
   // the enemy auto-recruits a hero class on its first train tick (see ai.js)
 }
-base(PLAYER, PB, false);
-base(ENEMY, EB, true);
-
-// neutral contested nodes
-S.spawnNode('gold', 0, 0); S.spawnNode('wood', 10, -8); S.spawnNode('wood', -10, 8);
-S.spawnNode('gold', -35, 35); S.spawnNode('gold', 35, -35);
-
-// neutral monster camps guarding the contested mines — PvE risk/reward:
-// kill them for a gold bounty + hero XP; the central Behemoth boss empowers your hero (Riftcrown)
-S.registerCamp('creep', -35, 35, 3);
-S.registerCamp('creep',  35,-35, 3);
-S.registerCamp('creep',   0, -7, 2);
-S.registerCamp('boss',    0,  7, 1);   // central Behemoth — all camps respawn after being cleared
-
-// neutral Mystic Merchant shops — bring a hero close to buy items / hire mercenaries
-S.spawnBuilding('merchant', NEUTRAL, 52, 52, true);
-S.spawnBuilding('merchant', NEUTRAL, -52, -52, true);
-
-// capturable Arcane Obelisks — hold one with a unit nearby for gold / +damage / vision
-S.spawnObelisk('war',   0,  -42);
-S.spawnObelisk('gold',  42,  18);
-S.spawnObelisk('sight', -42,-18);
-
-// Mercenary Camps — clear the guards to claim; while held they pay gold + send a free merc squad
-S.spawnMercCamp( 48, -48);
-S.spawnMercCamp(-48,  48);
-
-// super gold mines — 4× the gold of a normal mine (glowing, contested mid-map)
-S.spawnNode('gold',  40, -60, true);
-S.spawnNode('gold', -40,  60, true);
-
-S.recomputeFood();
-focusOn(PB.x, PB.z);
+function buildSkirmishMap(def){
+  buildSkirmishBase(PLAYER, def.pb, false);
+  buildSkirmishBase(ENEMY, def.eb, true);
+  for (const [tp,x,z] of (def.nodes||[])) S.spawnNode(tp, x, z);               // neutral contested nodes
+  for (const [k,x,z,n] of (def.camps||[])) S.registerCamp(k, x, z, n);          // monster camps + Behemoth boss(es)
+  for (const [x,z] of (def.merchants||[])) S.spawnBuilding('merchant', NEUTRAL, x, z, true);
+  for (const [k,x,z] of (def.obelisks||[])) S.spawnObelisk(k, x, z);            // capturable Arcane Obelisks
+  for (const [x,z] of (def.mercCamps||[])) S.spawnMercCamp(x, z);               // mercenary camps
+  for (const [x,z] of (def.superMines||[])) S.spawnNode('gold', x, z, true);    // 4× super gold mines
+  S.recomputeFood();
+  focusOn(def.pb.x, def.pb.z);
+  _builtSkirmishMap = def.key;
+}
+buildSkirmishMap(SKIRMISH_MAPS.valley);   // default world (also what the headless ?test harness uses)
 
 // ---------------- MOBA mode (Rift Clash): hero-only lane push ----------------
 const ANCIENT = { [PLAYER]:{ x:PB.x, z:PB.z }, [ENEMY]:{ x:EB.x, z:EB.z } };
@@ -252,12 +257,142 @@ function updateMoba(dt){
       S.state.announce = { text:'⚡ RUNE SPAWNED', color:'#9fe8ff', owner:(S.state.myOwner!=null?S.state.myOwner:PLAYER), age:0 }; } }   // contest the centre
 }
 
+// ---------------- Tower Defense mode: waves march a fixed road to your Core; build towers to stop them ----------------
+// 5 hand-authored roads (last waypoint = the Core). Pick one in the hero-pick screen (TD mode).
+const TD_MAPS = {
+  serpent:    { key:'serpent',    name:'Serpent Pass',    size:'Medium',
+    desc:'Classic S-bend road — balanced tower coverage', core:{x:0,z:122},
+    road:[{x:0,z:-132},{x:-96,z:-92},{x:92,z:-44},{x:-92,z:6},{x:92,z:58},{x:0,z:104},{x:0,z:122}] },
+  switchback: { key:'switchback', name:'Twin Switchback', size:'Medium',
+    desc:'Tight centre zigzag — a dense kill-zone', core:{x:0,z:128},
+    road:[{x:0,z:-132},{x:72,z:-110},{x:-72,z:-78},{x:72,z:-46},{x:-72,z:-14},{x:72,z:18},{x:-72,z:50},{x:72,z:82},{x:0,z:112},{x:0,z:128}] },
+  longmarch:  { key:'longmarch',  name:'The Long March',  size:'Easy',
+    desc:'A sprawling rim loop — lots of time to shoot; corner Core', core:{x:-120,z:120},
+    road:[{x:120,z:-130},{x:132,z:-30},{x:118,z:90},{x:40,z:128},{x:-30,z:88},{x:48,z:36},{x:64,z:-44},{x:-36,z:-64},{x:-122,z:-44},{x:-132,z:54},{x:-120,z:120}] },
+  spiral:     { key:'spiral',     name:'Spiral Keep',     size:'Hard',
+    desc:'A long spiral winding inward to a central Core — pack towers tight', core:{x:0,z:0},
+    road:[{x:0,z:-138},{x:122,z:-120},{x:132,z:120},{x:-120,z:132},{x:-132,z:-92},{x:-60,z:-60},{x:72,z:-50},{x:72,z:62},{x:-52,z:62},{x:-40,z:-28},{x:34,z:-18},{x:0,z:24},{x:0,z:0}] },
+  crossroads: { key:'crossroads', name:'Crossroads',      size:'Hard',
+    desc:'A short, fast straight-shot — high pressure, build wide', core:{x:0,z:120},
+    road:[{x:0,z:-130},{x:-54,z:-60},{x:54,z:-10},{x:-32,z:52},{x:0,z:120}] },
+};
+let chosenTdMap = 'serpent';
+const TD_TOTAL = 100;                          // number of waves to survive
+let tdCore = TD_MAPS.serpent.core, tdRoad = TD_MAPS.serpent.road;
+let tdLives = 0, tdWave = 0, tdQueue = [], tdSpawnT = 0, tdBetweenT = 0, tdActive = false;
+let tdRoadMeshes = [];
+function clearTdRoad(){ for (const m of tdRoadMeshes){ scene.remove(m); if (m.geometry) m.geometry.dispose(); if (m.material) m.material.dispose(); } tdRoadMeshes.length = 0; }
+// paint the road so the player can SEE where monsters march & where to build — worn tiles + a red spawn portal + a blue Core ring
+function buildTdRoadVisual(){
+  clearTdRoad();
+  const pts = tdRoad; let tot = 0;
+  for (let i=1;i<pts.length;i++) tot += Math.hypot(pts[i].x-pts[i-1].x, pts[i].z-pts[i-1].z);
+  const n = Math.max(2, Math.floor(tot/4.5));
+  const tileGeo = new THREE.CircleGeometry(3.6, 10);
+  for (let i=0;i<=n;i++){ const p = alongPath(pts, i/n);
+    const m = new THREE.Mesh(tileGeo, new THREE.MeshBasicMaterial({ color: i%2 ? 0x6f5d46 : 0x806c52, transparent:true, opacity:0.94 }));
+    m.rotation.x = -Math.PI/2; m.position.set(p.x, worldHeight(p.x,p.z)+0.12, p.z); m.renderOrder = 2;
+    scene.add(m); tdRoadMeshes.push(m); }
+  const s = pts[0];
+  const portal = new THREE.Mesh(new THREE.RingGeometry(4, 6.5, 24), new THREE.MeshBasicMaterial({ color:0xff5a4a, transparent:true, opacity:0.92, side:THREE.DoubleSide }));
+  portal.rotation.x = -Math.PI/2; portal.position.set(s.x, worldHeight(s.x,s.z)+0.22, s.z); portal.renderOrder = 3; scene.add(portal); tdRoadMeshes.push(portal);
+  const ring = new THREE.Mesh(new THREE.RingGeometry(8, 11, 30), new THREE.MeshBasicMaterial({ color:0x7fd0ff, transparent:true, opacity:0.9, side:THREE.DoubleSide }));
+  ring.rotation.x = -Math.PI/2; ring.position.set(tdCore.x, worldHeight(tdCore.x,tdCore.z)+0.22, tdCore.z); ring.renderOrder = 3; scene.add(ring); tdRoadMeshes.push(ring);
+}
+function buildTdMap(def){
+  def = def || TD_MAPS[chosenTdMap] || TD_MAPS.serpent;
+  tdCore = def.core; tdRoad = def.road;
+  S.spawnBuilding('keep', PLAYER, tdCore.x, tdCore.z, true);   // the Core you defend (if 0 lives → defeat)
+  buildTdRoadVisual();                                          // show the path + spawn portal + Core ring
+  S.state.res[PLAYER].gold = 500; S.state.res[PLAYER].wood = 360;   // starting build fund
+  S.recomputeFood();
+  tdLives = 20; tdWave = 0; tdQueue = []; tdSpawnT = 0; tdBetweenT = 3; tdActive = true;   // first wave after 3s
+  S.state.tdBetween = false;
+  focusOn(tdCore.x*0.35, tdCore.z*0.2);
+}
+// every wave is bigger & tougher than the last; mini-boss /5, big boss /10, a final Titan at wave 100
+function startTdWave(){
+  tdWave++;
+  const w = tdWave;
+  const n = Math.min(42, 6 + Math.floor(w*0.7));                              // wave size grows, capped for perf
+  const hpMul = (1 + (w-1)*0.14) * (1 + Math.max(0, w-40)*0.035);             // steady growth, accelerates late
+  const bounty = 5 + Math.floor(w*0.8);
+  for (let i=0;i<n;i++){
+    let type = 'soldier';
+    if (i%3===0) type='archer';
+    if (w>=5  && i%4===0) type='knight';
+    if (w>=20 && i%6===0) type='catapult';                                    // armoured marchers later on
+    tdQueue.push({ type, hpMul, bounty });
+  }
+  let boss = null;
+  if (w===TD_TOTAL)      boss = { type:'knight', hpMul: hpMul*42, bounty: 2000, boss:'mega', name:'THE RIFT TITAN' };
+  else if (w%10===0)     boss = { type:'knight', hpMul: hpMul*16, bounty: 200+w*3, boss:'big',  name:'WARLORD' };
+  else if (w%5===0)      boss = { type:'knight', hpMul: hpMul*6,  bounty: 60+w*2,  boss:'mini' };
+  if (boss) tdQueue.push(boss);
+  const big = boss && boss.boss!=='mini';
+  S.state.announce = { text: big ? `☠ ${boss.name} — WAVE ${w}/${TD_TOTAL}` : `WAVE ${w} / ${TD_TOTAL}`,
+                       color: boss ? '#ff5a5a' : '#ffd24a', owner:PLAYER, age:0 };
+  sfx(boss ? 'firstblood' : 'done');
+}
+function spawnTdEnemy(spec){
+  const s = tdRoad[0];
+  const u = S.spawnUnit(spec.type, ENEMY, s.x + (Math.random()*5-2.5), s.z + (Math.random()*5-2.5));
+  if (!u) return;
+  u._td = true; u._tdBounty = spec.bounty; u.isCreep = true;
+  if (spec.hpMul){ u.maxHp = Math.round(u.maxHp * spec.hpMul); u.hp = u.maxHp; }
+  if (spec.boss){ const sc = spec.boss==='mega' ? 3.0 : spec.boss==='big' ? 2.2 : 1.6;
+    u.mesh.scale.multiplyScalar(sc); u._baseScale = u.mesh.scale.x; u._tdBoss = spec.boss; }
+  // march the road with queued waypoints (plain move = ignores towers, just walks to the Core)
+  for (let i=1;i<tdRoad.length;i++) S.cmdMove([u], tdRoad[i].x, tdRoad[i].z, false, i>1);
+}
+function renderTdHud(){
+  const el = document.getElementById('tdhud'); if (!el) return;
+  if (S.state.mode!=='td'){ if (el.style.display!=='none') el.style.display='none'; return; }
+  el.style.display = 'flex';
+  const left = tdQueue.length + S.units().filter(u=>u._td && u.alive).length;   // monsters still to deal with this wave
+  el.innerHTML = `<span class="li">❤ ${Math.max(0,tdLives)}</span><span class="wv">WAVE ${tdWave}/${TD_TOTAL}</span><span class="lf">${left} left</span>`;
+}
+function updateTd(dt){
+  if (S.state.mode!=='td' || !tdActive) return;
+  renderTdHud();
+  if (S.state.status!=='play') return;
+  // marchers that reach the Core cost a life and vanish
+  for (const u of S.units()){
+    if (!u._td || !u.alive) continue;
+    if (Math.hypot(u.mesh.position.x-tdCore.x, u.mesh.position.z-tdCore.z) < 8){
+      u.alive = false; if (u.mesh) scene.remove(u.mesh);
+      tdLives--; sfx('thock');
+      S.state.announce = { text:`CORE HIT! ${Math.max(0,tdLives)} ❤ left`, color:'#ff6a6a', owner:PLAYER, age:0 };
+      if (tdLives<=0 && S.state.status==='play') S.state.status='lost';
+    }
+  }
+  // emit the current wave's queue, staggered
+  if (tdQueue.length){ S.state.tdBetween=false; tdSpawnT -= dt; if (tdSpawnT<=0){ tdSpawnT = 0.55; spawnTdEnemy(tdQueue.shift()); } return; }
+  // queue empty → wait for the field to clear, then start the next wave (or win)
+  const aliveTd = S.units().some(u=>u._td && u.alive);
+  if (!aliveTd && tdWave < TD_TOTAL){
+    S.state.tdBetween = true;                                  // lull → the "Call Wave" button is offered
+    tdBetweenT -= dt; if (tdBetweenT<=0){ tdBetweenT = 7; S.state.tdBetween=false; startTdWave(); }
+  } else {
+    S.state.tdBetween = false;
+    if (!aliveTd && tdWave >= TD_TOTAL && S.state.status==='play') S.state.status='won';   // all 100 waves cleared
+  }
+}
+// call the next wave early during the lull → instant start + a bounty for the aggression
+function tdCallWave(){
+  if (S.state.mode!=='td' || !tdActive || S.state.status!=='play') return;
+  if (tdQueue.length || S.units().some(u=>u._td && u.alive) || tdWave>=TD_TOTAL) return;
+  S.state.res[PLAYER].gold += 30 + tdWave*5;                   // early-call reward
+  S.state.tdBetween = false; tdBetweenT = 7; startTdWave();
+}
+window.tdCallWave = tdCallWave;
+
 // ---------------- fog of war ----------------
 function updateFog(){
   window.__fogN = (window.__fogN||0) + 1;
   const mo = S.state.myOwner != null ? S.state.myOwner : PLAYER;   // vision belongs to the side the local player commands (team B in PvP)
   fogClearVisible();
-  if (window.__reveal) fogReveal(0, 0, 999);   // debug: reveal whole map for screenshots
+  if (window.__reveal || S.state.mode==='td') fogReveal(0, 0, 999);   // TD has no fog — you watch the whole road; (debug reveal too)
   for (const e of S.entities){
     if (!e.alive || e.owner!==mo || e.inTower) continue;
     const r = e.kind==='building' ? (e.sight||20)+8 : (e.isHero?30:24);
@@ -324,6 +459,7 @@ function frame(now){
     S.updateSim(dt);
     updateAI(dt);
     updateMoba(dt);
+    updateTd(dt);                // Tower Defense: spawn waves, track lives & win/lose
     netsync.updateNetSync(dt);   // online: overlay remote heroes' network positions (no-op offline)
     updateTargetLock();          // spinning lock ring on the hero's current attack target
     tickCamShake(dt);            // decay + apply camera shake from big hits/ultimates
@@ -390,10 +526,14 @@ function applyLang(){
 const _langBtn = document.getElementById('langbtn'); if (_langBtn) _langBtn.onclick = ()=>{ toggleLang(); applyLang(); };
 
 // ---- intro: choose race + difficulty + your hero, then it spawns ----
-let chosenDiff = 'captain', chosenRace = 'human', chosenMode = 'skirmish', chosenUlt = 'valorleap', _matchRoster = null;
+let chosenDiff = 'captain', chosenRace = 'human', chosenMode = 'skirmish', chosenUlt = 'valorleap', _matchRoster = null, selectedHero = 'warden';
 function chooseHero(ck){
   S.state.mode = chosenMode;
+  if (chosenMode!=='td'){ clearTdRoad(); tdActive = false; }   // leaving TD → remove the painted road + stop wave logic
   if (chosenMode==='moba'){ S.resetWorld(); resetAI(); buildMobaMap(); }   // swap the skirmish world for the lane map
+  else if (chosenMode==='td'){ S.resetWorld(); resetAI(); buildTdMap(TD_MAPS[chosenTdMap]); }   // Tower Defense road + Core
+  else if (chosenMode==='skirmish' && _builtSkirmishMap !== chosenSkirmishMap){   // rebuild only when a different skirmish map is picked (the harness keeps 'valley' → no rebuild)
+    S.resetWorld(); resetAI(); buildSkirmishMap(SKIRMISH_MAPS[chosenSkirmishMap] || SKIRMISH_MAPS.valley); }
   S.setRace(PLAYER, chosenRace);
   const others = RACE_PICKS.filter(r => r !== chosenRace);
   S.setRace(ENEMY, others[Math.floor(Math.random()*others.length)]);   // enemy fields a different race
@@ -423,6 +563,9 @@ function chooseHero(ck){
       for (let i=0;i<3;i++){ const eh = S.spawnUnit('hero', ENEMY, B.x-6-i*4, B.z+6+i*4, rndHero()); S.setHeroUltimate(eh, rndUlt()); eh._bot = true; }
     }
     mobaWaveT = 6; _resultSent = false; const _mh = S.playerHero(); focusOn(_mh?_mh.mesh.position.x:A.x, _mh?_mh.mesh.position.z:A.z);   // centre the camera on the local player's hero (team B spawns at Ancient B)
+  } else if (chosenMode==='td'){
+    // Tower Defense: no hero — you only build & upgrade towers. Oversee the whole road.
+    focusOn(0, 0); cam.dist = 165; cam.pitch = 1.02; cam.yaw = 0; updateCamera();
   } else {
     const h = S.spawnUnit('hero', PLAYER, PB.x + 2, PB.z - 8, ck); S.linkPick(h); S.setHeroUltimate(h, chosenUlt);
     focusOn(PB.x, PB.z);
@@ -551,7 +694,7 @@ function renderRoom(room){
       o.innerHTML = (it.icon?`<span class="ri" style="background-image:url('${it.icon}')"></span>`:'') + it.name;
       o.onclick = () => onPick(it.key); el.appendChild(o); } };
   opts('rm-race', RACE_PICKS.map(k=>({key:k,name:(RACES[k]||{}).name||k})), me.race, 'race', k=>net.setMyPick({race:k}));
-  opts('rm-hero', HERO_PICKS.map(k=>({key:k,name:(HERO_CLASSES[k]||{}).name||k})), me.hero, 'hero', k=>net.setMyPick({hero:k}));
+  opts('rm-hero', HERO_PICKS.map(k=>({key:k,name:(HERO_CLASSES[k]||{}).name||k,icon:heroIconURL(HERO_CLASSES[k])})), me.hero, 'hero', k=>net.setMyPick({hero:k}));
   opts('rm-ult', ULTIMATE_PICKS.map(k=>({key:k,name:ULTIMATES[k].name,icon:skillIconURL(k,ULTIMATES[k].color,ULTIMATES[k].art)})), me.ult, 'ult', k=>net.setMyPick({ult:k}));
   // ready / start
   $id('rm-ready').textContent = me.ready ? '✓ Ready (tap to unready)' : "✓ I'm ready";
@@ -581,31 +724,55 @@ function startFromRoom(roster, hostId, reconnect){
   _matchRoster = null;
   if (net.isOnline() && hostId && me.clientId){ netsync.startNetSync(hostId, me.clientId); }   // begin in-match hero sync
 }
+// short RU blurbs so each option button explains itself at a glance
+const MODE_INFO = { skirmish:{name:'Стратегия · RTS', desc:'Полноценная RTS: строй базу, обучай армию, снеси вражескую Ратушу'},
+                    moba:{name:'Rift Clash · MOBA', desc:'Как в Доте: один герой, три линии башен, разрушь вражеский Алтарь'},
+                    td:{name:'Tower Defense', desc:'Строй башни вдоль дороги и останови 100 волн монстров до твоего Ядра'} };
+const RACE_INFO = { human:'Сбалансированная раса — крепкие универсалы',
+                    orc:'Орки — живучие, больше HP у воинов',
+                    elf:'Эльфы — быстрые и манёвренные' };
+// build one self-describing option button (title + one-line description)
+function optBtn(group, on, title, desc, onClick){
+  const b = document.createElement('div'); b.className = 'diff-btn' + (on?' on':'');
+  b.innerHTML = `<div class="bt">${title}</div>` + (desc?`<div class="bd">${desc}</div>`:'');
+  b.onclick = () => { for (const c of group.children) c.classList.remove('on'); b.classList.add('on'); onClick(); };
+  group.appendChild(b); return b;
+}
 function showHeroPick(){
-  const mr = document.getElementById('hp-mode');
+  const $sec = id => document.getElementById(id);
+  const syncSections = () => {   // show only the sections that matter for the chosen mode
+    const td = chosenMode==='td', moba = chosenMode==='moba', sk = chosenMode==='skirmish';
+    $sec('hp-skmap-sec').style.display = sk ? 'flex' : 'none';
+    $sec('hp-tdmap-sec').style.display = td ? 'flex' : 'none';
+    $sec('hp-race-sec').style.display  = td ? 'none' : 'flex';
+    $sec('hp-diff-sec').style.display  = td ? 'none' : 'flex';
+    $sec('hp-ult-sec').style.display   = td ? 'none' : 'flex';
+    $sec('hp-hero-sec').style.display  = td ? 'none' : 'flex';
+    const lb = $sec('hp-launch'); if (lb){ lb.textContent = td ? 'ЗАЩИЩАТЬ 🏰' : 'В БОЙ ⚔'; lb.disabled = false; }
+  };
+  const mr = $sec('hp-mode');
   if (mr){ mr.innerHTML = '';
-    for (const mk of ['skirmish','moba']){ const M = GAME_MODES[mk];
-      const b = document.createElement('div'); b.className = 'diff-btn' + (mk===chosenMode?' on':'');
-      b.textContent = mk==='moba' ? 'Rift Clash · MOBA' : 'Skirmish · RTS'; b.title = M.desc;
-      b.onclick = () => { chosenMode = mk; for (const c of mr.children) c.classList.remove('on'); b.classList.add('on'); };
-      mr.appendChild(b);
+    for (const mk of ['skirmish','moba','td']){ const M = GAME_MODES[mk]; if (!M) continue;
+      const info = MODE_INFO[mk] || { name:M.name, desc:M.desc };
+      optBtn(mr, mk===chosenMode, info.name, info.desc, () => { chosenMode = mk; syncSections(); });
     }
-    const mp = document.createElement('div'); mp.className = 'diff-btn'; mp.textContent = '🌐 Multiplayer'; mp.title = 'Online lobby (foundation — fills with bots until a server is live)';
-    mp.onclick = () => showLobby();
-    mr.appendChild(mp);
+    optBtn(mr, false, '🌐 Мультиплеер', 'Онлайн-лобби — игра против друзей или ботов', () => showLobby());
   }
-  const rr = document.getElementById('hp-race');
+  const skRow = $sec('hp-skmap');
+  if (skRow){ skRow.innerHTML = '';
+    for (const mk of ['duel','valley','frontier']){ const M = SKIRMISH_MAPS[mk];
+      optBtn(skRow, mk===chosenSkirmishMap, `${M.name} · ${M.size}`, M.desc, () => { chosenSkirmishMap = mk; }); } }
+  const tdRow = $sec('hp-tdmap');
+  if (tdRow){ tdRow.innerHTML = '';
+    for (const mk of ['serpent','switchback','longmarch','spiral','crossroads']){ const M = TD_MAPS[mk];
+      optBtn(tdRow, mk===chosenTdMap, `${M.name} · ${M.size}`, M.desc, () => { chosenTdMap = mk; }); } }
+  const rr = $sec('hp-race');
   if (rr){ rr.innerHTML = '';
     for (const rk of RACE_PICKS){ const R = RACES[rk];
-      const b = document.createElement('div'); b.className = 'diff-btn' + (rk===chosenRace?' on':'');
-      b.textContent = t(R.name); b.title = t(R.perkDesc);
-      b.onclick = () => { chosenRace = rk; for (const c of rr.children) c.classList.remove('on'); b.classList.add('on'); renderHeroCards(); };  // skills differ per race → redraw cards
-      rr.appendChild(b);
-    }
-  }
-  // SUPER ABILITY picker (active ultimate): 9 illustrated options, choose one
-  const ur = document.getElementById('hp-ult');
-  if (ur){ ur.innerHTML = `<div class="cap">${getLang()==='ru'?'Супер-способность':'Super ability'}</div>`;
+      optBtn(rr, rk===chosenRace, t(R.name), RACE_INFO[rk] || t(R.perkDesc||''), () => { chosenRace = rk; renderHeroes(); }); } }   // skills differ per race → redraw
+  // SUPER ABILITY picker (active ultimate): illustrated options
+  const ur = $sec('hp-ult');
+  if (ur){ ur.innerHTML = '';
     const grid = document.createElement('div'); grid.className = 'ult-grid';
     for (const uk of ULTIMATE_PICKS){ const U = ULTIMATES[uk];
       const o = document.createElement('div'); o.className = 'ult-opt' + (uk===chosenUlt?' on':'');
@@ -616,36 +783,42 @@ function showHeroPick(){
     }
     ur.appendChild(grid);
   }
-  const dr = document.getElementById('hp-diff');
+  const dr = $sec('hp-diff');
   if (dr){ dr.innerHTML = '';
     for (const dk of DIFF_PICKS){ const D = DIFFICULTY[dk];
-      const b = document.createElement('div'); b.className = 'diff-btn' + (dk===chosenDiff?' on':'');
-      b.textContent = t(D.label); b.title = t(D.desc);
-      b.onclick = () => { chosenDiff = dk; for (const c of dr.children) c.classList.remove('on'); b.classList.add('on'); };
-      dr.appendChild(b);
-    }
-  }
-  renderHeroCards();
-  document.getElementById('heropick').style.display = 'flex';
+      optBtn(dr, dk===chosenDiff, t(D.label), t(D.desc||''), () => { chosenDiff = dk; }); } }
+  renderHeroes();
+  syncSections();
+  const launch = $sec('hp-launch');
+  if (launch) launch.onclick = () => chooseHero(chosenMode==='td' ? (selectedHero||'warden') : selectedHero);
+  $sec('heropick').style.display = 'flex';
 }
-// hero cards reflect the CHOSEN RACE: each race has its own ability set + illustrated icons
-function renderHeroCards(){
-  const row = document.getElementById('hp-row'); if (!row) return;
-  // keep the active race button highlighted after a redraw
-  const rr = document.getElementById('hp-race');
-  if (rr) for (let i=0;i<RACE_PICKS.length && i<rr.children.length;i++) rr.children[i].classList.toggle('on', RACE_PICKS[i]===chosenRace);
-  row.innerHTML = '';
-  const uw = getLang()==='ru' ? 'откр. L' : 'unlock L';
+// hero picker: a compact grid of avatar tiles → clicking one opens a details "drawer" with its kit
+function renderHeroes(){
+  const grid = document.getElementById('hp-heroes'); if (!grid) return;
+  grid.innerHTML = '';
   for (const ck of HERO_PICKS){
     const HC = HERO_CLASSES[ck];
-    const set = (HERO_ABILITIES[ck] && HERO_ABILITIES[ck][chosenRace]) || HC.abilities;
-    const skills = set.map(id => { const a = ABILITIES[id]; if (!a) return '';
-      return `<div class="sk"><span class="si art" style="background-image:url('${skillIconURL(id, a.color, a.art)}')"></span><div><b>${t(a.name)}</b> <small>· ${uw}${a.unlock}</small><br><small>${t(a.desc)}</small></div></div>`; }).join('');
-    const card = document.createElement('div'); card.className = 'hero-card';
-    card.innerHTML = `<div class="hn">${t(HC.name)}</div><div class="hd">${t(HC.desc)}</div>${skills}<div class="pick">${t('Choose')} ${t(HC.name)}</div>`;
-    card.onclick = () => chooseHero(ck);
-    row.appendChild(card);
+    const tile = document.createElement('div'); tile.className = 'htile' + (ck===selectedHero?' on':'');
+    tile.innerHTML = `<div class="av" style="background-image:url('${heroIconURL(HC)}');border-color:${HC.accent}"></div>`
+      + `<div class="hnm" style="color:${HC.accent}">${t(HC.name)}</div>` + (HC.role?`<div class="hrl" style="color:${HC.accent}">${t(HC.role)}</div>`:'');
+    tile.title = t(HC.desc);
+    tile.onclick = () => { selectedHero = ck; for (const c of grid.children) c.classList.remove('on'); tile.classList.add('on'); renderHeroDrawer(); };
+    grid.appendChild(tile);
   }
+  renderHeroDrawer();
+}
+function renderHeroDrawer(){
+  const d = document.getElementById('hp-herodetail'); if (!d) return;
+  const HC = HERO_CLASSES[selectedHero]; if (!HC){ d.classList.remove('open'); return; }
+  const set = (HERO_ABILITIES[selectedHero] && HERO_ABILITIES[selectedHero][chosenRace]) || HC.abilities;
+  const uw = getLang()==='ru' ? 'откр. ур.' : 'unlock L';
+  const skills = set.map(id => { const a = ABILITIES[id]; if (!a) return '';
+    return `<div class="sk"><span class="si" style="background-image:url('${skillIconURL(id, a.color, a.art)}')"></span><div><b style="color:${a.color||'#fff'}">${t(a.name)}</b> <small>· ${uw}${a.unlock}</small><br><small>${t(a.desc)}</small></div></div>`; }).join('');
+  const crest = `<div class="hdav" style="background-image:url('${heroIconURL(HC)}');border-color:${HC.accent}"></div>`;
+  d.innerHTML = `<div class="hdcard">${crest}<div><div class="hdnm" style="color:${HC.accent}">${t(HC.name)}</div>`
+    + (HC.role?`<div class="hdrole" style="color:${HC.accent}">${t(HC.role)}</div>`:'') + `<div class="hddesc">${t(HC.desc)}</div>${skills}</div></div>`;
+  d.classList.add('open');
 }
 
 // debug: ?foc=x,z jumps the camera there (used to eyeball map areas in headless screenshots)
@@ -723,6 +896,9 @@ if (_params.get('leapdiag')){                     // ?leapdiag → force a Warde
   cam.yaw = 0; cam.dist = 28; cam.pitch = 0.30; updateCamera();
 } else if (!_test){
   if (_params.get('moba')) chosenMode = 'moba';   // ?moba=1 → start the lane map
+  if (_params.get('td')) chosenMode = 'td';       // ?td=1 → start Tower Defense
+  if (_params.get('skmap') && SKIRMISH_MAPS[_params.get('skmap')]) chosenSkirmishMap = _params.get('skmap');   // ?skmap=duel|valley|frontier
+  if (_params.get('tdmap') && TD_MAPS[_params.get('tdmap')]) chosenTdMap = _params.get('tdmap');   // ?tdmap=serpent|switchback|longmarch|spiral|crossroads
   const _h = _params.get('hero');                 // ?hero=warden auto-picks (for screenshots / debug — skips auth)
   const _mp = _params.get('mp');                   // ?mp=auth|menu|lobby|room → jump to a multiplayer screen (debug/screenshots)
   if (_h && HERO_CLASSES[_h]){ chooseHero(_h);
@@ -733,8 +909,43 @@ if (_params.get('leapdiag')){                     // ?leapdiag → force a Warde
     if (_mp==='auth') showAuth(); else if (_mp==='lobby'){ online=true; showLobby(); }
     else if (_mp==='room'){ online=true; showLobby(); net.createRoom('Rift Clash'); }
     else showMenu();
-  } else if (account.isLoggedIn()) showMenu();     // returning player → straight to the menu
+  } else if (_params.get('pick')){ if (!account.isLoggedIn()) account.register('tester@strategy.online','1234','Tester'); showHeroPick(); }   // ?pick=1 → jump to the mode/hero screen (debug/screenshots)
+  else if (account.isLoggedIn()) showMenu();       // returning player → straight to the menu
   else showAuth();                                 // new session → register / sign in first
+  checkForUpdate(!!_params.get('update'));         // on entry: compare baked version vs server → offer ОБНОВИТЬ (?update=1 forces it)
+}
+
+// ---------------- client auto-update: baked version vs server version.json ----------------
+// pure compare (also unit-tested in ?test): a higher server build means an update is available
+export function updateAvailable(localBuild, remote){ return !!(remote && typeof remote.build==='number' && remote.build > (localBuild||0)); }
+async function applyUpdate(remote){
+  try {
+    if ('serviceWorker' in navigator){
+      const regs = await navigator.serviceWorker.getRegistrations();
+      for (const r of regs){ try { if (r.waiting) r.waiting.postMessage({type:'SKIP_WAITING'}); await r.update(); } catch(e){} }
+    }
+    if (window.caches){ const ks = await caches.keys(); await Promise.all(ks.map(k=>caches.delete(k))); }   // purge cached old assets
+  } catch(e){}
+  if (window.Capacitor && window.SO_APK_URL){ location.href = window.SO_APK_URL; return; }   // native APK: fetch the new build
+  const u = new URL(location.href); u.searchParams.set('v', String((remote&&remote.build)||Date.now())); location.replace(u.toString());   // cache-busted reload onto the latest
+}
+function showUpdateModal(remote){
+  const m = document.getElementById('update-modal'); if (!m) return;
+  const sub = document.getElementById('um-sub');
+  if (sub && remote){ const notes = remote.notes ? `<br><span style="opacity:.8">${remote.notes}</span>` : '';
+    sub.innerHTML = `Новая версия <b>${remote.version||''}</b> доступна. Текущая: ${window.APP_VERSION||'?'}.${notes}`; }
+  m.classList.add('show');
+  const btn = document.getElementById('um-btn'); if (btn) btn.onclick = () => { btn.textContent='ОБНОВЛЯЮ…'; btn.disabled=true; applyUpdate(remote); };
+  const skip = document.getElementById('um-skip'); if (skip) skip.onclick = () => m.classList.remove('show');
+}
+async function checkForUpdate(force){
+  let remote = null;
+  // web client → relative version.json (same origin as the deploy); native APK → window.SO_VERSION_URL (absolute, points at the server)
+  const base = window.SO_VERSION_URL || 'version.json';
+  const url = base + (base.includes('?') ? '&' : '?') + 'ts=' + Date.now();
+  try { const r = await fetch(url, { cache:'no-store' }); if (r.ok) remote = await r.json(); } catch(e){}
+  if (force){ showUpdateModal(remote || { version:'(dev)', notes:'forced via ?update=1' }); return; }
+  if (updateAvailable(window.APP_BUILD, remote)) showUpdateModal(remote);
 }
 applyLang();   // apply the persisted language to all static + dynamic UI
 if (_test){
@@ -884,13 +1095,13 @@ if (_test){
   const skillsAllOk = castTries===(27+9*9) && castWins===castTries && (window.__errs||[]).length===_errBefore;
   // NEW ROLE HEROES: each new class's 3 abilities must cast cleanly
   let newTries=0, newWins=0; const _eN=(window.__errs||[]).length;
-  for (const cls of ['guardian','seraph','reaper','gunner','bruiser','sorceress','beastmaster','juggernaut','oracle']){
+  for (const cls of ['guardian','seraph','reaper','gunner','bruiser','sorceress','beastmaster','juggernaut','oracle','pyromancer']){
     const nh = S.spawnUnit('hero', PLAYER, PB.x-34, PB.z-34, cls); nh.level=5; nh.maxMana=9e6; nh.mana=9e6;
     const tgt = S.spawnUnit('soldier', ENEMY, PB.x-31, PB.z-34); tgt.maxHp=tgt.hp=9e6;
     for (const id of (HERO_CLASSES[cls].abilities||[])){ nh._leap=null; nh.cds[id]=0; nh.skillLvl[id]=4;
       newTries++; if (S.castAbility(nh, id, tgt.mesh.position.x, tgt.mesh.position.z)) newWins++; }
   }
-  const newHeroOk = newTries===27 && newWins===27 && (window.__errs||[]).length===_eN;
+  const newHeroOk = newTries===30 && newWins===30 && (window.__errs||[]).length===_eN;
   // ATTACK-SPEED item stat: equip an aspd item → hero.aspd rises, unequip → reverts (no drift)
   let aspdOk=false; { const ah = S.spawnUnit('hero', PLAYER, PB.x-36, PB.z-36, 'gunner');
     const a0 = ah.aspd||0; S.equipItem(ah,'fervorblade'); const a1 = ah.aspd||0;
@@ -975,7 +1186,36 @@ if (_test){
   S.spawnUnit('hero', PLAYER, ANCIENT[PLAYER].x+6, ANCIENT[PLAYER].z-6, 'warden');
   const _mu0 = S.units().length; spawnLaneWave(PLAYER); spawnLaneWave(ENEMY);
   const mobaOk = _mTowers===26 && _mL5===26 && _mKeeps===2 && !!MOBA_LANES && MOBA_LANES.length===3 && S.state.obstacles.length>0 && S.units().length > _mu0+10;   // 3 lanes×3 + 4 keep-guard towers, per side
-  document.title = `TEST gold=${Math.floor(S.state.res[0].gold)} pUnits=${pU} status=${S.state.status} heroes=${heroes} fly=${fly} creeps=${creeps} boss=${boss} abilOk=${abilOk} castOk=${castOk} flyH=${gwFlyH} itemOk=${itemOk} shopOk=${shopOk} obeliskOk=${obeliskOk} spireOk=${spireOk} alertOk=${alertOk} garrisonOk=${garrisonOk} xpDmgOk=${xpDmgOk} vetDmgOk=${vetDmgOk} xpBldOk=${xpBldOk} superOk=${superOk} campOk=${campOk} autoCastOk=${autoCastOk} leadXpOk=${leadXpOk} repairBtnOk=${repairBtnOk} bUpOk=${bUpOk} diffOk=${diffOk} tower5Ok=${tower5Ok} talentOk=${talentOk} activeOk=${activeOk} wardOk=${wardOk} raceOk=${raceOk} championOk=${championOk} patrolOk=${patrolOk} queueOk=${queueOk} stanceOk=${stanceOk} mercCampOk=${mercCampOk} formationOk=${formationOk} qolOk=${qolOk} announceOk=${announceOk} itemsOk=${itemsOk} sellOk=${sellOk} heroSkillsOk=${heroSkillsOk} ultRevivalOk=${ultRevivalOk} autoReviveOk=${autoReviveOk} skillsAllOk=${skillsAllOk}(${castWins}/${castTries}) newHeroOk=${newHeroOk} aspdOk=${aspdOk} runeOk=${runeOk} botShopOk=${botShopOk} activeItemOk=${activeItemOk} mobaOk=${mobaOk} AI[towers=${eTowers},fighters=${eFighters},moving=${eMoving},heroes=${eHeroes}]${errs}`;
+  // SKIRMISH MAPS: every map def builds cleanly with both keeps + its features, no errors
+  let skmapOk=false; { const _eSk=(window.__errs||[]).length; let ok=true;
+    for (const mk of ['duel','valley','frontier']){ const def=SKIRMISH_MAPS[mk]; S.state.mode='skirmish'; S.resetWorld(); resetAI();
+      try { buildSkirmishMap(def); } catch(e){ ok=false; }
+      const pk=S.buildings().some(b=>b.owner===PLAYER&&b.type==='keep'), ek=S.buildings().some(b=>b.owner===ENEMY&&b.type==='keep');
+      const camps=(def.camps||[]).length, mines=S.nodes.filter(n=>n.rich).length;
+      if (!pk || !ek || mines!==(def.superMines||[]).length) ok=false; }
+    skmapOk = ok && (window.__errs||[]).length===_eSk; }
+  // TOWER DEFENSE: map builds with a Core, a wave spawns marchers, a marcher at the Core costs a life, a kill pays gold
+  let tdOk=false; { const _eTd=(window.__errs||[]).length;
+    S.state.mode='td'; S.resetWorld(); resetAI(); buildTdMap();
+    const coreOk = S.buildings().some(b=>b.owner===PLAYER && b.type==='keep');
+    startTdWave(); const queued = tdQueue.length>0;
+    while (tdQueue.length) spawnTdEnemy(tdQueue.shift());              // emit the whole wave at once
+    const marchers = S.units().filter(u=>u._td && u.alive).length;
+    const lives0 = tdLives; const m0 = S.units().find(u=>u._td && u.alive);
+    if (m0) m0.mesh.position.set(tdCore.x, m0.mesh.position.y, tdCore.z);   // shove one onto the Core
+    updateTd(1/30); const lifeLost = tdLives === lives0-1;
+    const g0 = S.state.res[PLAYER].gold; const m1 = S.units().find(u=>u._td && u.alive);
+    if (m1) S.dealDamage(m1, 1e7, { owner:PLAYER, atkType:'normal' });        // tower kills a marcher
+    const goldUp = S.state.res[PLAYER].gold > g0;
+    // towers upgrade all the way to level 10
+    S.state.res[PLAYER].gold = 99999; S.state.res[PLAYER].wood = 99999;
+    const tw = S.placeBuilding('tower', PLAYER, tdCore.x+22, tdCore.z);
+    let lvl10Ok=false; if (tw){ let ok=true; for (let L=2;L<=10;L++) if (!S.upgradeTower(tw,'cannon',L)) ok=false; lvl10Ok = ok && tw.tlvl===10 && tw.dmg>=600; }
+    tdOk = coreOk && queued && marchers>0 && lifeLost && goldUp && lvl10Ok && (window.__errs||[]).length===_eTd;
+    tdActive=false; S.state.mode='skirmish'; }
+  // AUTO-UPDATE: the version-compare drives the ОБНОВИТЬ prompt (newer server build → update available)
+  const updateOk = updateAvailable(100,{build:101})===true && updateAvailable(100,{build:100})===false && updateAvailable(100,{build:99})===false && updateAvailable(100,null)===false;
+  document.title = `TEST gold=${Math.floor(S.state.res[0].gold)} pUnits=${pU} status=${S.state.status} heroes=${heroes} fly=${fly} creeps=${creeps} boss=${boss} skmapOk=${skmapOk} tdOk=${tdOk} updateOk=${updateOk} abilOk=${abilOk} castOk=${castOk} flyH=${gwFlyH} itemOk=${itemOk} shopOk=${shopOk} obeliskOk=${obeliskOk} spireOk=${spireOk} alertOk=${alertOk} garrisonOk=${garrisonOk} xpDmgOk=${xpDmgOk} vetDmgOk=${vetDmgOk} xpBldOk=${xpBldOk} superOk=${superOk} campOk=${campOk} autoCastOk=${autoCastOk} leadXpOk=${leadXpOk} repairBtnOk=${repairBtnOk} bUpOk=${bUpOk} diffOk=${diffOk} tower5Ok=${tower5Ok} talentOk=${talentOk} activeOk=${activeOk} wardOk=${wardOk} raceOk=${raceOk} championOk=${championOk} patrolOk=${patrolOk} queueOk=${queueOk} stanceOk=${stanceOk} mercCampOk=${mercCampOk} formationOk=${formationOk} qolOk=${qolOk} announceOk=${announceOk} itemsOk=${itemsOk} sellOk=${sellOk} heroSkillsOk=${heroSkillsOk} ultRevivalOk=${ultRevivalOk} autoReviveOk=${autoReviveOk} skillsAllOk=${skillsAllOk}(${castWins}/${castTries}) newHeroOk=${newHeroOk} aspdOk=${aspdOk} runeOk=${runeOk} botShopOk=${botShopOk} activeItemOk=${activeItemOk} mobaOk=${mobaOk} AI[towers=${eTowers},fighters=${eFighters},moving=${eMoving},heroes=${eHeroes}]${errs}`;
 }
 // re-apply camera focus last so ?foc wins over the hero-pick's auto-focus (debug screenshots)
 if (_foc){ const [fx,fz] = _foc.split(',').map(Number); if (!isNaN(fx)&&!isNaN(fz)) focusOn(fx, fz); }

@@ -940,7 +940,10 @@ function showUpdateModal(remote){
 }
 async function checkForUpdate(force){
   let remote = null;
-  try { const r = await fetch('version.json?ts=' + Date.now(), { cache:'no-store' }); if (r.ok) remote = await r.json(); } catch(e){}
+  // web client → relative version.json (same origin as the deploy); native APK → window.SO_VERSION_URL (absolute, points at the server)
+  const base = window.SO_VERSION_URL || 'version.json';
+  const url = base + (base.includes('?') ? '&' : '?') + 'ts=' + Date.now();
+  try { const r = await fetch(url, { cache:'no-store' }); if (r.ok) remote = await r.json(); } catch(e){}
   if (force){ showUpdateModal(remote || { version:'(dev)', notes:'forced via ?update=1' }); return; }
   if (updateAvailable(window.APP_BUILD, remote)) showUpdateModal(remote);
 }

@@ -6,7 +6,7 @@ import { selection, enterPlacement, armAttackMove, armPatrol, armAbility, armRep
 import { t } from './i18n.js';
 import { sfx, stopAmbient } from './audio.js';
 import { HERO, HERO_CLASSES, HERO_PICKS, ABILITIES, ULTIMATES, TIER_REQ, ITEMS, SHOP_ITEMS, SHOP_MERCS, ITEM_MAX, TOWER_GARRISON, ACTIVES, SHOP_ACTIVES } from './data.js';
-import { skillIconURL } from './icons.js';
+import { skillIconURL, itemIconURL } from './icons.js';
 
 const ICON = { worker:'⛏', soldier:'⚔', knight:'⛨', champion:'⚜', archer:'➶', mage:'✨', catapult:'◎', cleric:'✚', galewing:'🦅', hero:'★',
   keep:'⌂', barracks:'⚔', farm:'≋', forge:'⚒', tower:'♜', spire:'✦', wall:'▮', gate:'╫' };
@@ -53,10 +53,12 @@ function statBits(it){
   return b;
 }
 // full stat breakdown for a hero ability / super-ability (shown on hover)
-function abilityTip(id){
+function abilityTip(id, hero){
   const ab = ABILITIES[id] || ULTIMATES[id]; if (!ab) return '';
+  const st = hero && S.abilityStats ? S.abilityStats(hero, id) : null;   // effective values for THIS hero (level + skill rank)
   const b=[];
-  if (ab.dmg) b.push(`• ${ab.dmg} ${t('AoE damage')}`);
+  if (ab.dmg){ const eff = st ? st.dmg : ab.dmg;
+    b.push(`• ${eff} ${t('AoE damage')}` + (st && eff!==ab.dmg ? ` <span class='tc'>(${t('base')} ${ab.dmg})</span>` : '')); }
   if (ab.heal) b.push(`• +${ab.heal} ${t('heal')}`);
   if (ab.shield) b.push(`• ${ab.shield} ${t('shield')}`);
   if (ab.burn) b.push(`• ${ab.burn}/s ${t('burn')}`);
@@ -67,9 +69,10 @@ function abilityTip(id){
   if (ab.lifesteal) b.push(`• +${Math.round(ab.lifesteal*100)}% ${t('lifesteal')}`);
   if (ab.summon) b.push(`• ${t('summons')} ${ab.count||1}`);
   if (ab.radius) b.push(`• ${t('radius')} ${ab.radius}`);
-  b.push(`• ${t('cooldown')} ${ab.cd}s`);
+  b.push(`• ${t('cooldown')} ${st ? st.cd : ab.cd}s` + (st && st.mana ? ` · ${st.mana} ${t('mana')}` : ''));
+  const rankLine = st ? `<br><span class='tc'>${t('Rank')} ${st.rank}/${st.maxRank}${st.learned?'':` · ${t('not learned')}`}</span>` : '';
   const ult = ULTIMATES[id] ? `<br><span class='tc'>★ ${t('SUPER ABILITY')}</span>` : (ab.unlock>=4?`<br><span class='tc'>★ ULTIMATE</span>`:'');
-  return `<b>${t(ab.name)}</b><br><small>${t(ab.desc)}</small><br>${b.join('<br>')}${ult}`;
+  return `<b>${t(ab.name)}</b><br><small>${t(ab.desc)}</small><br>${b.join('<br>')}${rankLine}${ult}`;
 }
 function itemTip(key){
   const it = ITEMS[key]; if (!it) return '';
@@ -98,7 +101,8 @@ function renderInv(hero){
   let html = '<div class="cap">'+t('Artifacts')+'</div>';
   for (let i=0;i<ITEM_MAX;i++){ const k=items[i], it=k&&ITEMS[k];
     const tip = it ? itemTip(k) + `<br><span class='tc'>▾ ${t('click to sell')} ${S.itemSellValue(k)}g</span>` : '';
-    html += `<div class="slot${it?' full':''}" data-slot="${i}" data-tip="${tip}">${it?it.icon:''}</div>`; }
+    const bg = it ? ` style="background-image:url(&quot;${itemIconURL(k, it)}&quot;)"` : '';
+    html += `<div class="slot${it?' full art':''}" data-slot="${i}" data-tip="${tip}"${bg}></div>`; }
   _invEl.innerHTML = html; _invEl.className = 'show';
 }
 if (_invEl) _invEl.addEventListener('click', e => {     // click a filled slot → sell that artifact (50% refund)
@@ -116,7 +120,14 @@ export function updateCard(){
     : (document.body.classList.contains('touch') ? S.units().find(u=>u.owner===0 && u.isHero && u.alive) : null);
   renderInv(invHero);
 
-  if (!sel){ $('portrait').textContent='⚔'; $('cname').textContent=t('Selection'); $('cdesc').textContent=t('Left-drag to box-select · right-click to move');
+  if (!sel){
+    if (S.state.mode==='td'){    // Tower Defense: no army/workers — the only base action is to build a tower (then select it to upgrade)
+      $('portrait').textContent='🏰'; $('cname').textContent=t('Defense'); $('cdesc').textContent=t('Build towers along the road · select a tower to upgrade it');
+      add('bd:tower', BUILDING.tower.label, ICON.tower, S.canAfford(0,'tower'), costStr('tower'), ()=> enterPlacement('tower'), t('Build a tower — auto-fires at passing monsters. Upgrade it (cannon/tesla/flame) once placed.'));
+      if (S.state.tdBetween) add('tdwave', 'Call Wave', '⚑', true, '+gold', ()=> window.tdCallWave && window.tdCallWave(), t('Start the next wave now for bonus gold'));
+      return renderCmds(specs);
+    }
+    $('portrait').textContent='⚔'; $('cname').textContent=t('Selection'); $('cdesc').textContent=t('Left-drag to box-select · right-click to move');
     add('army','All Army','⚔', true, 'Z', ()=> selectAllArmy());
     const idle = S.units().filter(u=>u.owner===0&&u.type==='worker'&&u.alive&&u.st==='idle').length;
     add('idle','Idle Workers'+(idle?' ('+idle+')':''),'⛏', idle>0, 'C', ()=> selectIdleWorkers());
@@ -138,9 +149,9 @@ export function updateCard(){
       $('cdesc').textContent = `Trading · ${(HERO_CLASSES[hero.heroClass]||{}).name} · gold ${Math.floor(S.state.res[0].gold)}`;
       const full = (hero.items?hero.items.length:0) >= ITEM_MAX;
       for (const k of SHOP_ITEMS){ const it=ITEMS[k];
-        add('buy:'+k, it.name.split(' ')[0], it.icon, !full && S.state.res[0].gold>=it.cost, it.cost+'g', ()=> S.buyItem(hero, k), itemTip(k)); }
+        add('buy:'+k, it.name.split(' ')[0], it.icon, !full && S.state.res[0].gold>=it.cost, it.cost+'g', ()=> S.buyItem(hero, k), itemTip(k), itemIconURL(k, it)); }
       for (const k of SHOP_ACTIVES){ const a=ACTIVES[k];
-        add('ba:'+k, a.name.split(' ')[0], a.icon, S.state.res[0].gold>=a.cost, a.cost+'g', ()=> S.buyActive(hero, k)); }
+        add('ba:'+k, a.name.split(' ')[0], a.icon, S.state.res[0].gold>=a.cost, a.cost+'g', ()=> S.buyActive(hero, k), '', itemIconURL(k, a)); }
       for (const m of SHOP_MERCS){
         add('merc:'+m.type, 'Hire', ICON[m.type], S.state.res[0].gold>=m.gold, m.gold+'g', ()=> S.hireMerc(0, m.type, sel)); }
     } else $('cdesc').textContent = 'Bring your HERO next to the merchant to buy items, actives & hire mercs';
@@ -235,25 +246,25 @@ export function updateCard(){
     for (const id of (sel.abilities||HERO.abilities)){
       const ab = ABILITIES[id], cd = sel.cds[id]||0, locked = sel.level < ab.unlock;
       const label = locked ? `Lv${ab.unlock}` : (cd>0 ? Math.ceil(cd)+'s' : ab.name.split(' ')[0]);
-      add('ab:'+id, label, ab.icon, !locked && cd<=0, locked?'locked':'', ()=> armAbility(sel, id), abilityTip(id), skillIconURL(id, ab.color, ab.art));
+      add('ab:'+id, label, ab.icon, !locked && cd<=0, locked?'locked':'', ()=> armAbility(sel, id), abilityTip(id, sel), skillIconURL(id, ab.color, ab.art));
     }
     if (sel.ult && ULTIMATES[sel.ult.key]){                                   // chosen SUPER ABILITY (active ultimate)
       const uk=sel.ult.key, ua=ULTIMATES[uk], ucd=sel.cds[uk]||0;
       const ulabel = ucd>0 ? Math.ceil(ucd)+'s' : ua.name.split(' ')[0];
-      add('ult:'+uk, ulabel, '★', ucd<=0, ucd>0?'':'ULT', ()=> armAbility(sel, uk), abilityTip(uk), skillIconURL(uk, ua.color, ua.art));
+      add('ult:'+uk, ulabel, '★', ucd<=0, ucd>0?'':'ULT', ()=> armAbility(sel, uk), abilityTip(uk, sel), skillIconURL(uk, ua.color, ua.art));
     }
     for (const act of (sel.actives||[])){ const a = ACTIVES[act.key];      // USE owned active items
       const label = act.cd>0 ? Math.ceil(act.cd)+'s' : a.name.split(' ')[0];
       const cost = a.charges ? (act.charges+'×') : 'ready';
-      add('use:'+act.key, label, a.icon, (act.cd||0)<=0, cost, ()=> S.useActive(sel, act.key)); }
+      add('use:'+act.key, label, a.icon, (act.cd||0)<=0, cost, ()=> S.useActive(sel, act.key), '', itemIconURL(act.key, a)); }
     const shop = S.nearMerchant(sel);
     if (shop){
       $('cdesc').textContent += ' · at Merchant';
       const full = (sel.items?sel.items.length:0) >= ITEM_MAX;
       for (const k of SHOP_ITEMS){ const it = ITEMS[k];
-        add('buy:'+k, it.name.split(' ')[0], it.icon, !full && S.state.res[0].gold>=it.cost, it.cost+'g', ()=> S.buyItem(sel, k), itemTip(k)); }
+        add('buy:'+k, it.name.split(' ')[0], it.icon, !full && S.state.res[0].gold>=it.cost, it.cost+'g', ()=> S.buyItem(sel, k), itemTip(k), itemIconURL(k, it)); }
       for (const k of SHOP_ACTIVES){ const a = ACTIVES[k];
-        add('ba:'+k, a.name.split(' ')[0], a.icon, S.state.res[0].gold>=a.cost, a.cost+'g', ()=> S.buyActive(sel, k)); }
+        add('ba:'+k, a.name.split(' ')[0], a.icon, S.state.res[0].gold>=a.cost, a.cost+'g', ()=> S.buyActive(sel, k), '', itemIconURL(k, a)); }
       for (const m of SHOP_MERCS){
         add('merc:'+m.type, 'Hire', ICON[m.type], S.state.res[0].gold>=m.gold, m.gold+'g', ()=> S.hireMerc(0, m.type, shop)); }
     }
@@ -331,9 +342,16 @@ function renderPostMatch(win){
   const board = $('ov-board'); const rk = $('ov-rank');
   if (board && S.scoreboard){
     const rows = S.scoreboard(); const A = rows.filter(r=>r.owner===0), B = rows.filter(r=>r.owner===1);
-    const tbl = (list, team) => `<table class="team${team}"><thead><tr><th class="nm">${team==='A'?'Team A':'Team B'}</th><th>Lv</th><th>K</th><th>D</th><th>A</th></tr></thead><tbody>`
-      + list.map(r=>`<tr class="${r.mine?'me':''}"><td class="nm">${r.name}</td><td>${r.level}</td><td>${r.k}</td><td>${r.d}</td><td>${r.a}</td></tr>`).join('') + `</tbody></table>`;
-    board.innerHTML = `<div style="display:flex;gap:16px">${A.length?`<div style="flex:1">${tbl(A,'A')}</div>`:''}${B.length?`<div style="flex:1">${tbl(B,'B')}</div>`:''}</div>`;
+    // MVP = best overall impact (kills weighted, assists +, deaths −, net worth & level as tiebreak)
+    let mvp=null, best=-1e9;
+    for (const r of rows){ const sc = r.k*2 + r.a - r.d + (r.worth||0)/3000 + (r.level||0)*0.05; if (sc>best){ best=sc; mvp=r; } }
+    const fmtNet = g => g>=1000 ? (g/1000).toFixed(1)+'k' : String(g|0);
+    const itemCells = r => (r.items||[]).slice(0,6).map(k=>{ const it=ITEMS[k]; if(!it) return '';
+        return `<span class="bi" title="${it.name}" style="background-image:url(&quot;${itemIconURL(k, it)}&quot;)"></span>`; }).join('') || '<span class="bi-x">—</span>';
+    const tbl = (list, team) => `<table class="team${team}"><thead><tr><th class="nm">${team==='A'?t('Team A'):t('Team B')}</th><th>Lv</th><th>K/D/A</th><th>Net</th><th class="it">${t('Items')}</th></tr></thead><tbody>`
+      + list.map(r=>`<tr class="${r.mine?'me':''}${r===mvp?' mvp':''}"><td class="nm">${r===mvp?'<span class="mv">★</span> ':''}${r.name}${r.alive?'':' <span class="dead">†</span>'}</td><td>${r.level}</td><td>${r.k}/${r.d}/${r.a}</td><td class="net">${fmtNet(r.worth||0)}</td><td class="it">${itemCells(r)}</td></tr>`).join('') + `</tbody></table>`;
+    const mvpLine = mvp ? `<div class="mvp-line"><span class="mv">★</span> ${t('MVP')}: <b>${mvp.name}</b> · ${mvp.k}/${mvp.d}/${mvp.a}</div>` : '';
+    board.innerHTML = mvpLine + `<div style="display:flex;gap:16px">${A.length?`<div style="flex:1">${tbl(A,'A')}</div>`:''}${B.length?`<div style="flex:1">${tbl(B,'B')}</div>`:''}</div>`;
   }
   if (rk){
     let mmr=200, w=0, l=0; try { mmr=parseInt(localStorage.getItem('so_mmr')||'200')||200; w=parseInt(localStorage.getItem('so_wins')||'0')||0; l=parseInt(localStorage.getItem('so_losses')||'0')||0; } catch(e){}

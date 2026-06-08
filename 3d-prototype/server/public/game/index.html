@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<script>/* baked client version — bump BOTH this and version.json on every release */ window.APP_VERSION='1.1.0'; window.APP_BUILD=20260608;</script>
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -51,6 +52,9 @@
   #killfeed{position:fixed;top:54px;right:12px;z-index:30;display:flex;flex-direction:column;gap:4px;align-items:flex-end;pointer-events:none;font:600 12px/1.3 system-ui,sans-serif}
   #killfeed .kf{background:rgba(8,12,20,.72);border:1px solid rgba(255,255,255,.1);border-radius:6px;padding:3px 8px;color:#dfe6f2;backdrop-filter:blur(4px)}
   #killfeed .kf b{color:#ffd24a} #killfeed .kf .sk{opacity:.7;margin:0 5px} #killfeed .kf .vt{color:#ff8a6a}
+  #tdhud{position:fixed;top:54px;left:50%;transform:translateX(-50%);z-index:30;display:none;gap:14px;align-items:center;pointer-events:none;
+    background:rgba(8,12,20,.74);border:1px solid rgba(255,255,255,.12);border-radius:11px;padding:7px 16px;backdrop-filter:blur(5px);font:800 15px system-ui;box-shadow:0 8px 24px rgba(0,0,0,.45)}
+  #tdhud .li{color:#ff6a6a} #tdhud .wv{color:#ffd24a} #tdhud .lf{color:#9fb0c8;font-weight:700;font-size:12px}
   /* team HP panel (top-centre) */
   #teamhp{position:fixed;top:50px;left:50%;transform:translateX(-50%);z-index:28;display:flex;gap:8px;pointer-events:none}
   #teamhp .th{width:62px;background:rgba(8,12,20,.66);border:1px solid rgba(255,255,255,.12);border-radius:7px;padding:3px 4px;backdrop-filter:blur(4px)}
@@ -69,6 +73,9 @@
   #scoreboard td{padding:5px 6px;text-align:center;border-top:1px solid rgba(255,255,255,.06);color:#dfe6f2}
   #scoreboard td.nm{text-align:left} #scoreboard tr.me td{background:rgba(106,176,255,.12)}
   #scoreboard .teamA td.nm{color:#7fb4ff} #scoreboard .teamB td.nm{color:#ff8a6a}
+  #scoreboard td.net{color:#ffd24a;font-weight:800} #scoreboard td.it{text-align:left}
+  #scoreboard .bi{display:inline-block;width:19px;height:19px;margin:0 1px;vertical-align:middle;background-size:contain;background-repeat:no-repeat;background-position:center;border-radius:4px;background-color:rgba(255,255,255,.05)}
+  #scoreboard .bi-x{color:#566;opacity:.6}
   #scoreboard .sbhead{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px}
   #scoreboard .sbclose{cursor:pointer;color:#9fb0c8;font-size:18px;pointer-events:auto}
 
@@ -97,6 +104,7 @@
   #inv.show{display:grid}
   #inv .slot{width:32px;height:32px;border-radius:8px;border:1px solid var(--line);background:rgba(255,255,255,.04);display:flex;align-items:center;justify-content:center;font-size:17px;transition:transform .12s}
   #inv .slot.full{background:rgba(230,196,90,.14);border-color:#e6c45a;box-shadow:inset 0 0 8px rgba(230,196,90,.2)}
+  #inv .slot.art{background-size:24px 24px;background-repeat:no-repeat;background-position:center;filter:drop-shadow(0 1px 2px rgba(0,0,0,.55))}
   #inv .slot.full:hover{transform:translateY(-2px)}
   #inv .cap{grid-column:1/-1;font-size:8.5px;letter-spacing:1.5px;color:var(--muted);text-transform:uppercase;text-align:center;margin-bottom:-1px}
   #tooltip{position:fixed;z-index:40;display:none;pointer-events:none;max-width:240px;padding:9px 12px;border-radius:10px;
@@ -116,42 +124,79 @@
   #hint b{color:var(--ink)} kbd{display:inline-block;min-width:14px;text-align:center;padding:1px 5px;border-radius:5px;border:1px solid var(--line);background:#0e1626;font-size:10.5px;font-weight:700}
 
   #overlay{position:fixed;inset:0;z-index:12;display:none;align-items:center;justify-content:center;background:rgba(6,9,16,.78);backdrop-filter:blur(4px)}
+  #update-modal{position:fixed;inset:0;z-index:120;display:none;align-items:center;justify-content:center;background:rgba(5,8,14,.86);backdrop-filter:blur(6px)}
+  #update-modal.show{display:flex}
+  #update-modal .um-card{width:340px;max-width:88vw;text-align:center;padding:34px 30px;border-radius:18px;background:linear-gradient(180deg,#161d2a,#0e131c);border:1px solid #2a3344;box-shadow:0 30px 90px rgba(0,0,0,.6)}
+  #update-modal .um-icon{font-size:40px;color:#7fd0ff;animation:um-bob 1.6s ease-in-out infinite}
+  @keyframes um-bob{0%,100%{transform:translateY(0)}50%{transform:translateY(5px)}}
+  #update-modal h2{margin:10px 0 6px;font:800 22px system-ui;color:#eaf2ff}
+  #update-modal .um-sub{color:#8794a8;font-size:13px;line-height:1.5;margin-bottom:20px}
+  #update-modal #um-btn{width:100%;padding:14px;border:none;border-radius:11px;cursor:pointer;font:800 16px system-ui;letter-spacing:.06em;
+    color:#06121f;background:linear-gradient(180deg,#7fd0ff,#3a9fe0);box-shadow:0 8px 24px rgba(58,159,224,.4)}
+  #update-modal #um-btn:hover{filter:brightness(1.08)}
+  #update-modal .um-skip{margin-top:12px;color:#6b7890;font-size:12px;cursor:pointer}
+  #update-modal .um-skip:hover{color:#9fb0c8}
   #overlay .card{text-align:center;padding:40px 56px;border-radius:18px;background:var(--panel);border:1px solid var(--line);box-shadow:0 30px 90px rgba(0,0,0,.6)}
   #ov-title{font-size:46px;font-weight:900;letter-spacing:4px;margin:0} #ov-sub{color:var(--muted);margin:10px 0 6px}
   #ov-rank{margin:4px 0 14px;font:800 15px system-ui;color:#ffd24a}
   #ov-rank .dl{font-weight:700;font-size:12px;margin-left:6px}
-  #ov-board{margin:0 auto 18px;max-width:460px;font:600 12px system-ui;border-collapse:collapse}
+  #ov-board{margin:0 auto 18px;max-width:680px;font:600 12px system-ui;border-collapse:collapse}
   #ov-board table{width:100%;border-collapse:collapse} #ov-board th{font:700 10px system-ui;text-transform:uppercase;color:#7f8ba0;padding:3px 6px}
-  #ov-board td{padding:4px 6px;border-top:1px solid rgba(255,255,255,.07);color:#dfe6f2;text-align:center} #ov-board td.nm{text-align:left}
+  #ov-board td{padding:4px 6px;border-top:1px solid rgba(255,255,255,.07);color:#dfe6f2;text-align:center} #ov-board td.nm{text-align:left;white-space:nowrap}
   #ov-board .teamA td.nm{color:#7fb4ff} #ov-board .teamB td.nm{color:#ff8a6a} #ov-board tr.me td{background:rgba(106,176,255,.12)}
+  #ov-board td.net{color:#ffd24a;font-weight:800} #ov-board td.it{text-align:left}
+  #ov-board th.it{text-align:left}
+  #ov-board .bi{display:inline-block;width:20px;height:20px;margin:0 1px;vertical-align:middle;background-size:contain;background-repeat:no-repeat;background-position:center;border-radius:4px;background-color:rgba(255,255,255,.05)}
+  #ov-board .bi-x{color:#566;opacity:.6}
+  #ov-board tr.mvp td{background:rgba(255,210,74,.12)} #ov-board tr.mvp.me td{background:rgba(255,210,74,.18)}
+  #ov-board .mv{color:#ffd24a} #ov-board .dead{color:#ff7a6a;opacity:.8}
+  #ov-board .mvp-line{margin:0 0 10px;font:800 14px system-ui;color:#ffd24a}
   #ov-btn{padding:11px 26px;border-radius:11px;border:1px solid var(--gold);background:linear-gradient(180deg,#2a3550,#1a2336);color:#fff;font-weight:700;font-size:14px;cursor:pointer}
   #ov-btn:hover{background:linear-gradient(180deg,#34436a,#222d46)}
 
   /* hero selection (intro) */
-  #heropick{position:fixed;inset:0;z-index:14;display:none;align-items:center;justify-content:center;flex-direction:column;gap:20px;background:rgba(6,9,16,.88);backdrop-filter:blur(6px)}
-  #heropick h2{font-size:30px;font-weight:900;letter-spacing:3px;margin:0} #heropick h2 b{color:var(--gold)}
-  #heropick .sub{color:var(--muted);font-size:13px;margin-top:-10px}
-  #hp-race,#hp-diff,#hp-mode{display:flex;gap:10px}
-  .diff-btn{padding:7px 17px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--muted);cursor:pointer;font-weight:700;font-size:12px;transition:border-color .15s,color .15s}
-  .diff-btn:hover{border-color:var(--gold);color:var(--ink)}
-  .diff-btn.on{border-color:var(--gold);color:var(--gold);background:linear-gradient(180deg,#2a3550,#1a2336)}
-  #hp-row{display:flex;gap:18px;flex-wrap:wrap;justify-content:center;max-width:840px}
-  .hero-card{width:248px;padding:20px;border-radius:16px;background:var(--panel);border:1px solid var(--line);cursor:pointer;transition:transform .18s,border-color .18s;box-shadow:0 16px 50px rgba(0,0,0,.5)}
-  .hero-card:hover{transform:translateY(-5px);border-color:var(--gold)}
-  .hero-card .hn{font-size:21px;font-weight:800} .hero-card .hd{color:var(--muted);font-size:11.5px;margin:3px 0 12px;line-height:1.5}
-  .hero-card .sk{display:flex;align-items:flex-start;gap:9px;font-size:11px;margin:8px 0;line-height:1.45}
-  .hero-card .sk .si{font-size:16px;width:20px;text-align:center;color:var(--gold);flex:none} .hero-card .sk small{color:var(--muted)}
-  .hero-card .sk .si.art{width:30px;height:30px;background-size:contain;background-repeat:no-repeat;background-position:center;filter:drop-shadow(0 1px 2px rgba(0,0,0,.5))}
-  #hp-ult{display:flex;flex-direction:column;align-items:center;gap:8px;margin-top:2px}
-  #hp-ult .cap{font-size:11px;letter-spacing:2px;color:var(--muted);text-transform:uppercase}
-  .ult-grid{display:grid;grid-template-columns:repeat(9,1fr);gap:8px;max-width:560px}
-  .ult-opt{width:54px;text-align:center;cursor:pointer;border-radius:11px;border:1px solid var(--line);background:linear-gradient(180deg,#1d273b,#141d2e);padding:6px 3px;transition:.14s}
+  #heropick{position:fixed;inset:0;z-index:14;display:none;flex-direction:column;align-items:center;gap:8px;padding:22px 0 16px;
+    background:radial-gradient(1200px 700px at 50% -10%, rgba(58,120,200,.16), transparent 60%), rgba(6,9,16,.92);backdrop-filter:blur(7px)}
+  #heropick h2{font-size:30px;font-weight:900;letter-spacing:4px;margin:0;text-shadow:0 4px 24px rgba(58,159,224,.4)} #heropick h2 b{color:var(--gold)}
+  #heropick .sub{color:var(--muted);font-size:12.5px}
+  .hp-scroll{flex:1;min-height:0;overflow-y:auto;width:min(940px,94vw);padding:6px 14px;display:flex;flex-direction:column;gap:14px}
+  .hp-sec{display:flex;flex-direction:column;gap:8px}
+  .hp-lab{font:800 11px system-ui;letter-spacing:2px;text-transform:uppercase;color:#7f8ba0} .hp-lab small{font-weight:600;text-transform:none;letter-spacing:0;opacity:.8}
+  .opt-row{display:flex;gap:10px;flex-wrap:wrap}
+  /* option button = title + a one-line description so every choice is self-explanatory */
+  .diff-btn{flex:1 1 0;min-width:150px;max-width:280px;text-align:left;padding:10px 14px;border-radius:12px;border:1px solid var(--line);
+    background:linear-gradient(180deg,#161d2a,#10151e);color:var(--ink);cursor:pointer;transition:border-color .15s,transform .15s,box-shadow .15s}
+  .diff-btn:hover{border-color:var(--gold);transform:translateY(-2px)}
+  .diff-btn.on{border-color:var(--gold);box-shadow:0 0 0 1px var(--gold),0 10px 28px rgba(0,0,0,.45);background:linear-gradient(180deg,#243047,#161f31)}
+  .diff-btn .bt{font:800 13.5px system-ui} .diff-btn.on .bt{color:var(--gold)}
+  .diff-btn .bd{font-size:10.5px;color:var(--muted);line-height:1.4;margin-top:2px}
+  /* hero avatar grid (compact tiles) → opens a details drawer for the picked hero */
+  #hp-heroes{display:flex;gap:9px;flex-wrap:wrap}
+  .htile{width:88px;padding:8px 6px;border-radius:12px;border:1px solid var(--line);background:linear-gradient(180deg,#161d2a,#10151e);cursor:pointer;text-align:center;transition:.14s}
+  .htile:hover{transform:translateY(-3px);border-color:var(--gold)}
+  .htile.on{border-color:var(--gold);box-shadow:0 0 0 1px var(--gold),0 8px 22px rgba(0,0,0,.5)}
+  .htile .av{width:52px;height:52px;margin:0 auto;border-radius:11px;border:2px solid var(--line);background:#0d121b center/contain no-repeat}
+  .htile .hnm{font:800 11px system-ui;margin-top:5px;line-height:1.1} .htile .hrl{font-size:8.5px;text-transform:uppercase;letter-spacing:.05em;opacity:.85}
+  /* the "drawer" that slides open with the selected hero's kit */
+  #hp-herodetail{overflow:hidden;max-height:0;opacity:0;transition:max-height .3s ease,opacity .25s ease}
+  #hp-herodetail.open{max-height:340px;opacity:1;margin-top:4px}
+  #hp-herodetail .hdcard{display:flex;gap:14px;padding:14px 16px;border-radius:14px;border:1px solid var(--line);background:linear-gradient(180deg,#19212f,#10151e)}
+  #hp-herodetail .hdav{width:64px;height:64px;flex:none;border-radius:13px;border:2px solid var(--line);background:#0d121b center/contain no-repeat}
+  #hp-herodetail .hdnm{font:800 19px system-ui;line-height:1.1} #hp-herodetail .hdrole{font:700 10px system-ui;text-transform:uppercase;letter-spacing:.08em}
+  #hp-herodetail .hddesc{color:var(--muted);font-size:11.5px;line-height:1.5;margin:4px 0 10px}
+  #hp-herodetail .sk{display:flex;align-items:flex-start;gap:9px;font-size:11px;margin:7px 0;line-height:1.45}
+  #hp-herodetail .sk .si{width:30px;height:30px;flex:none;background-size:contain;background-repeat:no-repeat;background-position:center;filter:drop-shadow(0 1px 2px rgba(0,0,0,.5))}
+  #hp-herodetail .sk small{color:var(--muted)}
+  #hp-ult{display:flex;flex-direction:column;gap:8px}
+  .ult-grid{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:8px;max-width:600px}
+  .ult-opt{text-align:center;cursor:pointer;border-radius:11px;border:1px solid var(--line);background:linear-gradient(180deg,#1d273b,#141d2e);padding:6px 3px;transition:.14s}
   .ult-opt:hover{border-color:var(--gold);transform:translateY(-2px)}
   .ult-opt.on{border-color:var(--gold);box-shadow:0 0 0 1px var(--gold),0 8px 22px rgba(0,0,0,.5)}
-  .ult-opt .ui{width:40px;height:40px;margin:0 auto;background-size:contain;background-repeat:no-repeat;background-position:center;filter:drop-shadow(0 1px 2px rgba(0,0,0,.6))}
+  .ult-opt .ui{width:38px;height:38px;margin:0 auto;background-size:contain;background-repeat:no-repeat;background-position:center;filter:drop-shadow(0 1px 2px rgba(0,0,0,.6))}
   .ult-opt .un{font-size:8.5px;font-weight:700;margin-top:3px;line-height:1.1;color:var(--ink)}
-  .hero-card .pick{margin-top:14px;text-align:center;padding:9px;border-radius:9px;border:1px solid var(--gold);background:linear-gradient(180deg,#2a3550,#1a2336);font-weight:700;font-size:13px}
-  .hero-card:hover .pick{background:linear-gradient(180deg,#34436a,#222d46)}
+  #hp-launch{flex:none;padding:14px 54px;border:none;border-radius:13px;cursor:pointer;font:900 17px system-ui;letter-spacing:.1em;color:#06121f;
+    background:linear-gradient(180deg,#ffd87a,#e6b43c);box-shadow:0 10px 30px rgba(230,180,60,.4)}
+  #hp-launch:hover{filter:brightness(1.07)} #hp-launch:disabled{opacity:.4;cursor:default;filter:grayscale(.6)}
 
   /* hero talent popup (Dota-style) */
   #talentpick{position:fixed;inset:0;z-index:15;display:none;align-items:center;justify-content:center;flex-direction:column;gap:18px;background:rgba(6,9,16,.9);backdrop-filter:blur(6px)}
@@ -415,6 +460,7 @@
 <div id="vignette"></div>
 <div id="herohud"></div>
 <div id="killfeed"></div>
+<div id="tdhud"></div>
 <div id="teamhp"></div>
 <div id="scoreboard"><div class="sbx"><div class="sbhead"><h3>SCOREBOARD</h3><div class="sbclose" id="sb-close">✕</div></div><div id="sb-body"></div></div></div>
 
@@ -494,9 +540,29 @@
   </div>
 </div>
 
-<div id="heropick"><h2>CHOOSE YOUR <b>HERO</b></h2><div class="sub">Pick a race &amp; difficulty, then a champion to lead your army</div><div id="hp-mode"></div><div id="hp-race"></div><div id="hp-diff"></div><div id="hp-ult"></div><div id="hp-row"></div></div>
+<div id="heropick">
+  <h2>STRATEGY <b>ONLINE</b></h2>
+  <div class="sub">Выбери режим, карту и героя — и в бой</div>
+  <div class="hp-scroll">
+    <div class="hp-sec"><div class="hp-lab">Режим игры</div><div id="hp-mode" class="opt-row"></div></div>
+    <div class="hp-sec" id="hp-skmap-sec"><div class="hp-lab">Карта (стратегия)</div><div id="hp-skmap" class="opt-row"></div></div>
+    <div class="hp-sec" id="hp-tdmap-sec"><div class="hp-lab">Карта (оборона)</div><div id="hp-tdmap" class="opt-row"></div></div>
+    <div class="hp-sec" id="hp-race-sec"><div class="hp-lab">Раса</div><div id="hp-race" class="opt-row"></div></div>
+    <div class="hp-sec" id="hp-diff-sec"><div class="hp-lab">Сложность</div><div id="hp-diff" class="opt-row"></div></div>
+    <div class="hp-sec" id="hp-ult-sec"><div class="hp-lab">Супер-способность</div><div id="hp-ult"></div></div>
+    <div class="hp-sec" id="hp-hero-sec"><div class="hp-lab">Герой <small>— нажми, чтобы увидеть его умения</small></div><div id="hp-heroes"></div><div id="hp-herodetail"></div></div>
+  </div>
+  <button id="hp-launch">В БОЙ ⚔</button>
+</div>
 
 <div id="overlay"><div class="card"><h1 id="ov-title">VICTORY</h1><div id="ov-sub"></div><div id="ov-rank"></div><div id="ov-board"></div><button id="ov-btn">Play again</button></div></div>
+<div id="update-modal"><div class="um-card">
+  <div class="um-icon">⬇</div>
+  <h2>Доступно обновление</h2>
+  <div class="um-sub" id="um-sub">Вышла новая версия игры. Обновите, чтобы получить новые карты и фичи.</div>
+  <button id="um-btn">ОБНОВИТЬ</button>
+  <div class="um-skip" id="um-skip">Позже</div>
+</div></div>
 
 <div id="loading"><div class="l">STRATEGY-<b>ONLINE</b></div><div>loading 3D engine…</div></div>
 

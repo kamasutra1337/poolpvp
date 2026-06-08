@@ -120,10 +120,11 @@ export function teamNetWorth(owner){
 }
 const MULTI_KILL = { 2:'DOUBLE KILL', 3:'TRIPLE KILL', 4:'ULTRA KILL', 5:'RAMPAGE' };
 // every hero in the match (alive + waiting to respawn) for the scoreboard, with persistent KDA
+const itemWorth = (items) => (items||[]).reduce((sum,k)=> sum + ((ITEMS[k]&&ITEMS[k].cost)||0), 0);
 export function scoreboard(){
   const rows = [];
-  for (const e of entities) if (e.isHero && e.alive) rows.push({ key:e._heroKey, owner:e.owner, cls:e.heroClass, name:heroName(e), level:e.level||1, k:e.kills||0, d:e.deaths||0, a:e.assists||0, mine:!!e._isMine, alive:true });
-  for (const r of state.respawns){ const s=r.snap; if (s && s.heroClass) rows.push({ key:s._heroKey, owner:r.owner, cls:s.heroClass, name:(HERO_CLASSES[s.heroClass]&&HERO_CLASSES[s.heroClass].name)||s.heroClass, level:s.level||1, k:s.kills||0, d:s.deaths||0, a:s.assists||0, mine:!!s._isMine, alive:false, respawn:Math.ceil(r.t) }); }
+  for (const e of entities) if (e.isHero && e.alive) rows.push({ key:e._heroKey, owner:e.owner, cls:e.heroClass, name:heroName(e), level:e.level||1, k:e.kills||0, d:e.deaths||0, a:e.assists||0, items:(e.items||[]).slice(), worth:itemWorth(e.items), mine:!!e._isMine, alive:true });
+  for (const r of state.respawns){ const s=r.snap; if (s && s.heroClass) rows.push({ key:s._heroKey, owner:r.owner, cls:s.heroClass, name:(HERO_CLASSES[s.heroClass]&&HERO_CLASSES[s.heroClass].name)||s.heroClass, level:s.level||1, k:s.kills||0, d:s.deaths||0, a:s.assists||0, items:(s.items||[]).slice(), worth:itemWorth(s.items), mine:!!s._isMine, alive:false, respawn:Math.ceil(r.t) }); }
   return rows;
 }
 export const buildings = () => entities.filter(e => e.kind==='building' && e.alive);
@@ -412,13 +413,13 @@ export function buyItem(hero, key){
     if (state.res[hero.owner].gold < r.combine) return false;
     for (const c of r.from){ const i = hero.items.indexOf(c); if (i>=0) removeItemAt(hero, i); }   // consume components
     state.res[hero.owner].gold -= r.combine; equipItem(hero, key);
-    if (hero.owner===state.myOwner) sfx('coin');
+    if (hero.owner===state.myOwner) sfx('buy');
     return true;
   }
   if ((hero.items ? hero.items.length : 0) >= ITEM_MAX) return false;
   if (state.res[hero.owner].gold < it.cost) return false;
   state.res[hero.owner].gold -= it.cost; equipItem(hero, key);
-  if (hero.owner===state.myOwner) sfx('coin');
+  if (hero.owner===state.myOwner) sfx('buy');
   return true;
 }
 // refund value for selling an equipped artifact (50% of its cost)
@@ -465,7 +466,7 @@ export function buyActive(hero, key){
   state.res[hero.owner].gold -= a.cost;
   if (ex){ ex.charges = (ex.charges||0) + (a.charges||0); }
   else hero.actives.push({ key, charges:a.charges||0, cd:0 });
-  if (hero.owner===PLAYER) sfx('coin');
+  if (hero.owner===PLAYER) sfx('buy');
   return true;
 }
 export function useActive(hero, key){
@@ -687,17 +688,21 @@ export function dealDamage(t, dmg, attacker){
 // rolling kill-streak tiers (consecutive kills within the window) + First Blood
 const STREAK_TIERS = { 3:'Killing Spree', 4:'Dominating', 5:'Rampage', 7:'Unstoppable', 9:'Legendary', 12:'GODLIKE' };
 const STREAK_COLOR = { 3:'#ffd24a', 4:'#ffb03a', 5:'#ff8a3a', 7:'#ff5a3a', 9:'#ff3a6a', 12:'#c79bff' };
-function announceBanner(owner, text, color){ state.announce = { text, color, owner, age:0 }; if (owner===PLAYER) sfx('done'); }
+function announceBanner(owner, text, color, sound, v){ state.announce = { text, color, owner, age:0 }; if (owner===PLAYER) sfx(sound||'done', v); }
 function creditKill(owner){
-  if (!state.firstBlood){ state.firstBlood = true; announceBanner(owner, (owner===PLAYER?'':'ENEMY ')+'FIRST BLOOD!', owner===PLAYER?'#ff6a6a':'#ff9a6a'); }
+  if (!state.firstBlood){ state.firstBlood = true; announceBanner(owner, (owner===PLAYER?'':'ENEMY ')+'FIRST BLOOD!', owner===PLAYER?'#ff6a6a':'#ff9a6a', 'firstblood'); }
   const s = state.streak[owner];
   s.n = (state.time - s.t <= 9) ? s.n+1 : 1; s.t = state.time;
   const name = STREAK_TIERS[s.n] || (s.n>12 && s.n%4===0 ? 'GODLIKE' : null);
-  if (name) announceBanner(owner, (owner===ENEMY?'ENEMY ':'')+name.toUpperCase()+(s.n>=5?` ×${s.n}`:''), STREAK_COLOR[s.n] || '#c79bff');
+  if (name) announceBanner(owner, (owner===ENEMY?'ENEMY ':'')+name.toUpperCase()+(s.n>=5?` ×${s.n}`:''), STREAK_COLOR[s.n] || '#c79bff', 'streak', s.n);
 }
 function die(e, killer){
   if (!e.alive) return; e.alive = false;
   if (e.type==='tower' && e.garrison && e.garrison.length) cmdUngarrison(e);   // sheltered units escape
+  if (e._td && state.mode==='td'){                              // Tower Defense: a slain marcher pays gold + counts as a stat kill
+    state.res[PLAYER].gold += e._tdBounty || 8; state.stats.kills++;
+    if (PLAYER===state.myOwner){ FX.floatText(e.mesh.position.clone().setY(e.mesh.position.y+3), '+'+(e._tdBounty||8)+'g', '#f6c453'); }
+  }
 
   if (e.isHero){ e.deaths = (e.deaths||0) + 1;                  // KDA death (also drives the escalating respawn timer)
     const snap = { level:e.level, xp:e.xp, maxHp:e.maxHp, dmg:e.dmg, heroClass:e.heroClass, items:e.items?e.items.slice():[],
@@ -910,6 +915,23 @@ export const setBuyRelay = f => { _buyRelay = f; };
 // ---- SKILL POINTS: rank each ability independently (which spell to max is the core mid-game decision) ----
 export const abilityRank = (h, id) => (h && h.skillLvl && h.skillLvl[id]) || 0;
 const abilityMaxRank = isUlt => isUlt ? 3 : 4;
+// effective values for a given hero (mirrors the formulas used in castAbility) — for HUD tooltips
+export function abilityStats(hero, id){
+  const ab = ABILITIES[id] || ULTIMATES[id]; if (!ab) return null;
+  const isUlt = !!ULTIMATES[id] || ab.unlock >= 4;
+  const rank = abilityRank(hero, id);
+  const eff = Math.max(1, rank);                                  // preview the rank-1 effect even before it is learned
+  const lvl = (hero && hero.level) || 1;
+  const lvlBonus = lvl*3 + (eff-1)*Math.round((ab.dmg||0)*0.22);  // flat power added to damaging abilities
+  const cdMul = (hero && hero.cdMul) || 1;
+  return {
+    isUlt, rank, maxRank: abilityMaxRank(isUlt), learned: rank > 0,
+    baseDmg: ab.dmg || 0,
+    dmg: ab.dmg ? ab.dmg + lvlBonus : 0,
+    cd: +(ab.cd * cdMul * (1 - 0.07*(eff-1))).toFixed(1),
+    mana: abilityManaCost(ab),
+  };
+}
 const abilityRankGate = (isUlt, cur) => isUlt ? (6 + cur*4) : (cur+1);   // hero level needed for the NEXT rank
 export function canLevelSkill(hero, id){
   if (!hero || !hero.isHero || (hero.skillPts||0) <= 0) return false;
@@ -1446,8 +1468,9 @@ export function sellBuilding(b){
 export function placeBuilding(type, owner, x, z){
   if (!canAfford(owner, type)) return null;
   pay(owner, type);
-  const b = spawnBuilding(type, owner, x, z, false); linkPick(b);
-  recomputeFood(); if (owner===PLAYER) sfx('build'); return b;
+  const b = spawnBuilding(type, owner, x, z, state.mode==='td');   // Tower Defense: towers go up instantly (no worker/build wait)
+  linkPick(b);
+  recomputeFood(); if (owner===PLAYER) sfx(state.mode==='td'?'build':'build'); return b;
 }
 
 function exitPoint(b){
