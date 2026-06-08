@@ -435,8 +435,9 @@ export const ACTIVES = {
   glyph:        { name:'Glyph of Sundering', icon:'🌟', cost:600, cd:60, invuln:2.5,    desc:'Become INVULNERABLE for 2.5s & cleanse slows/burns (60s cd)' },
   forcestaff:   { name:'Force Staff',   icon:'🌬', cost:320, cd:16, radius:9, push:11, heal:60, desc:'Shove nearby enemies away & heal yourself (16s cd)' },
   soulbolt:     { name:'Soul Bolt',     icon:'⚡', cost:280, cd:10, range:26, dmg:240,           desc:'Hurl a bolt at the nearest enemy for 240 magic damage (10s cd)' },
+  warhorn:      { name:'War Horn',      icon:'📯', cost:300, cd:30, radius:13, haste:0.4, dmg:0.25, dur:7, desc:'Rally — nearby allies gain +25% damage & +40% attack/move speed for 7s (30s cd)' },
 };
-export const SHOP_ACTIVES = ['potion','scroll','blink','soulbolt','forcestaff','glyph','observerward','sentryward'];
+export const SHOP_ACTIVES = ['potion','scroll','blink','soulbolt','warhorn','forcestaff','glyph','observerward','sentryward'];
 
 // ---- GAME MODES (architecture hook for the upcoming DOTA-style maps) ----
 // 'skirmish' = the current full RTS. 'moba' = hero-only lane-push: every player drives ONE hero, no workers/

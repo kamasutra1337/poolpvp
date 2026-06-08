@@ -506,6 +506,14 @@ export function useActive(hero, key){
     FX.projectile(from, to, { kind:'bolt', color:'#b98bff', speed:95, onHit:()=>{ FX.burst(to,'#b98bff',14,2.5,4); } });
     dealDamage(tgt, a.dmg, hero);   // instant magic burst — the bolt is cosmetic
     sfx('zap'); }
+  else if (key==='warhorn'){ const R=a.radius||12;                                                // rally: timed dmg + haste aura on self & nearby allies
+    for (const o of units()){ if (o.owner!==hero.owner || !o.alive || o.kind!=='unit') continue;
+      if (dxz(o.mesh.position, hero.mesh.position.x, hero.mesh.position.z) > R) continue;
+      o.buffHaste = Math.max(o.buffHaste||0, a.haste||0); o.buffDmg = Math.max(o.buffDmg||0, a.dmg||0);
+      o.buffT = Math.max(o.buffT||0, a.dur||6);
+      FX.burst(o.mesh.position.clone().setY(o.mesh.position.y+1.3), '#ffd06a', 6, 2, 4); }
+    FX.pillar(hero.mesh.position.x, worldHeight(hero.mesh.position.x,hero.mesh.position.z), hero.mesh.position.z, '#ffd06a', 4, 0.8, 1);
+    if (hero.owner===state.myOwner) FX.floatText(hero.mesh.position.clone().setY(hero.barH), 'RALLY', '#ffd06a'); }
   else if (a.ward){ spawnWard(hero.owner, hero.mesh.position.x, hero.mesh.position.z, a.ward, a);   // plant a vision / sentry ward here
     if (hero.owner===state.myOwner) FX.floatText(hero.mesh.position.clone().setY(hero.barH), a.ward==='sentry'?'sentry placed':'ward placed', '#9fd0ff'); }
   if (a.charges){ slot.charges--; if (slot.charges<=0) hero.actives = hero.actives.filter(x => x!==slot); }

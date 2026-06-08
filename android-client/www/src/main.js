@@ -1254,7 +1254,10 @@ if (_test){
     const enHp0 = en.alive ? en.hp : 0;                                            // Soul Bolt: instant nuke on the nearest enemy
     gh.actives = [{key:'soulbolt',charges:0,cd:0}]; const boltCast = S.useActive(gh, 'soulbolt');
     const boltOk = boltCast && (!en.alive || en.hp < enHp0) && ((gh.actives.find(x=>x.key==='soulbolt')||{}).cd||0) > 0;
-    activeItemOk = invuln && immune && pushed && boltOk && (window.__errs||[]).length===_eA; }
+    const ally = S.spawnUnit('soldier', PLAYER, gh.mesh.position.x+2, gh.mesh.position.z);          // War Horn: timed dmg+haste aura on self & nearby allies
+    gh.actives = [{key:'warhorn',charges:0,cd:0}]; const hornCast = S.useActive(gh, 'warhorn');
+    const hornOk = hornCast && (ally.buffDmg||0) > 0 && (ally.buffT||0) > 0 && (gh.buffHaste||0) > 0;
+    activeItemOk = invuln && immune && pushed && boltOk && hornOk && (window.__errs||[]).length===_eA; }
   for (let i=0;i<N;i++){ S.updateSim(1/30); updateAI(1/30); updateFx(1/30); animateCharacters(S.units(), 1/30); if (i%4===0) updateFog(); }
   updateFog();
   const pkeep = S.buildings().find(b=>b.owner===PLAYER && b.type==='keep');   // raise the under-attack alert
