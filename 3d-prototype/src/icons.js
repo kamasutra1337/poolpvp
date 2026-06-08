@@ -403,3 +403,10 @@ export function itemIconURL(key, item){
   const color = (item && item.color) || SLOT_COLOR[item && item.slot] || '#cdb682';
   return skillIconURL('item:'+key, color, motif);
 }
+
+// a hero's crest = its signature (first) ability motif, tinted with the class accent colour
+export function heroIconURL(hc){
+  if (!hc) return '';
+  const sig = (hc.abilities && hc.abilities[0]) || 'warstrike';
+  return skillIconURL(sig, hc.accent || '#9fd0ff');
+}

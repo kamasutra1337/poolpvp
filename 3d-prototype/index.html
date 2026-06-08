@@ -149,7 +149,10 @@
   #hp-row{display:flex;gap:18px;flex-wrap:wrap;justify-content:center;max-width:840px}
   .hero-card{width:248px;padding:20px;border-radius:16px;background:var(--panel);border:1px solid var(--line);cursor:pointer;transition:transform .18s,border-color .18s;box-shadow:0 16px 50px rgba(0,0,0,.5)}
   .hero-card:hover{transform:translateY(-5px);border-color:var(--gold)}
-  .hero-card .hn{font-size:21px;font-weight:800} .hero-card .hd{color:var(--muted);font-size:11.5px;margin:3px 0 12px;line-height:1.5}
+  .hero-card .hhead{display:flex;align-items:center;gap:11px;margin-bottom:8px}
+  .hero-card .hcrest{width:48px;height:48px;flex:none;border-radius:12px;border:2px solid var(--line);background:#11161f center/contain no-repeat;box-shadow:0 4px 12px rgba(0,0,0,.45)}
+  .hero-card .hn{font-size:21px;font-weight:800;line-height:1.1} .hero-card .hrole{font:700 10px system-ui;text-transform:uppercase;letter-spacing:.08em;opacity:.92}
+  .hero-card .hd{color:var(--muted);font-size:11.5px;margin:3px 0 12px;line-height:1.5}
   .hero-card .sk{display:flex;align-items:flex-start;gap:9px;font-size:11px;margin:8px 0;line-height:1.45}
   .hero-card .sk .si{font-size:16px;width:20px;text-align:center;color:var(--gold);flex:none} .hero-card .sk small{color:var(--muted)}
   .hero-card .sk .si.art{width:30px;height:30px;background-size:contain;background-repeat:no-repeat;background-position:center;filter:drop-shadow(0 1px 2px rgba(0,0,0,.5))}

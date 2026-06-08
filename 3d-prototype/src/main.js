@@ -3,7 +3,7 @@ import { THREE, scene, camera, cam, updateCamera, renderer, renderFrame, buildDe
   fogClearVisible, fogReveal, fogIsVisible, fogIsExplored, fogCommit, tickCamShake } from './engine.js';
 import * as S from './sim.js';
 import { PLAYER, ENEMY, NEUTRAL, HERO_CLASSES, HERO_PICKS, HERO_ABILITIES, ABILITIES, ULTIMATES, ULTIMATE_PICKS, DIFFICULTY, DIFF_PICKS, TALENTS, RACES, RACE_PICKS, ITEMS, RECIPE_ITEMS, GAME_MODES, ECON } from './data.js';
-import { skillIconURL } from './icons.js';
+import { skillIconURL, heroIconURL } from './icons.js';
 import { initMobile, updateMobileDrive, setMobilePlaying, setPingHandler } from './mobile.js';
 import * as net from './net.js';
 import * as account from './account.js';
@@ -551,7 +551,7 @@ function renderRoom(room){
       o.innerHTML = (it.icon?`<span class="ri" style="background-image:url('${it.icon}')"></span>`:'') + it.name;
       o.onclick = () => onPick(it.key); el.appendChild(o); } };
   opts('rm-race', RACE_PICKS.map(k=>({key:k,name:(RACES[k]||{}).name||k})), me.race, 'race', k=>net.setMyPick({race:k}));
-  opts('rm-hero', HERO_PICKS.map(k=>({key:k,name:(HERO_CLASSES[k]||{}).name||k})), me.hero, 'hero', k=>net.setMyPick({hero:k}));
+  opts('rm-hero', HERO_PICKS.map(k=>({key:k,name:(HERO_CLASSES[k]||{}).name||k,icon:heroIconURL(HERO_CLASSES[k])})), me.hero, 'hero', k=>net.setMyPick({hero:k}));
   opts('rm-ult', ULTIMATE_PICKS.map(k=>({key:k,name:ULTIMATES[k].name,icon:skillIconURL(k,ULTIMATES[k].color,ULTIMATES[k].art)})), me.ult, 'ult', k=>net.setMyPick({ult:k}));
   // ready / start
   $id('rm-ready').textContent = me.ready ? '✓ Ready (tap to unready)' : "✓ I'm ready";
@@ -642,7 +642,9 @@ function renderHeroCards(){
     const skills = set.map(id => { const a = ABILITIES[id]; if (!a) return '';
       return `<div class="sk"><span class="si art" style="background-image:url('${skillIconURL(id, a.color, a.art)}')"></span><div><b>${t(a.name)}</b> <small>· ${uw}${a.unlock}</small><br><small>${t(a.desc)}</small></div></div>`; }).join('');
     const card = document.createElement('div'); card.className = 'hero-card';
-    card.innerHTML = `<div class="hn">${t(HC.name)}</div><div class="hd">${t(HC.desc)}</div>${skills}<div class="pick">${t('Choose')} ${t(HC.name)}</div>`;
+    const crest = `<span class="hcrest" style="background-image:url('${heroIconURL(HC)}');border-color:${HC.accent}"></span>`;
+    const role = HC.role ? `<span class="hrole" style="color:${HC.accent}">${t(HC.role)}</span>` : '';
+    card.innerHTML = `<div class="hhead">${crest}<div class="hhtxt"><div class="hn" style="color:${HC.accent}">${t(HC.name)}</div>${role}</div></div><div class="hd">${t(HC.desc)}</div>${skills}<div class="pick">${t('Choose')} ${t(HC.name)}</div>`;
     card.onclick = () => chooseHero(ck);
     row.appendChild(card);
   }
