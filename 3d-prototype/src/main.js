@@ -367,6 +367,7 @@ function renderTdHud(){
   const el = document.getElementById('tdhud'); if (!el) return;
   if (S.state.mode!=='td'){ if (el.style.display!=='none') el.style.display='none'; return; }
   el.style.display = 'flex';
+  S.state.tdWave = tdWave; S.state.tdLives = tdLives;   // expose for the end-match overlay
   const alive = S.units().filter(u=>u._td && u.alive).length;
   const left = tdQueue.length + alive;   // monsters still to deal with this wave
   const lull = tdQueue.length===0 && alive===0 && tdWave < TD_TOTAL;
