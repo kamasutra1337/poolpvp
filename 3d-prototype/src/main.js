@@ -338,12 +338,12 @@ function spawnTdEnemy(spec){
   const s = tdRoad[0];
   const u = S.spawnUnit(spec.type, ENEMY, s.x + (Math.random()*5-2.5), s.z + (Math.random()*5-2.5));
   if (!u) return;
-  u._td = true; u._tdBounty = spec.bounty; u.isCreep = true;
+  u._td = true; u._tdBounty = spec.bounty; u.isCreep = true; u._tdWp = 1;   // next road waypoint index (own simple follower → never freezes)
   if (spec.hpMul){ u.maxHp = Math.round(u.maxHp * spec.hpMul); u.hp = u.maxHp; }
   if (spec.boss){ const sc = spec.boss==='mega' ? 3.0 : spec.boss==='big' ? 2.2 : 1.6;
     u.mesh.scale.multiplyScalar(sc); u._baseScale = u.mesh.scale.x; u._tdBoss = spec.boss; }
-  // march the road with queued waypoints (plain move = ignores towers, just walks to the Core)
-  for (let i=1;i<tdRoad.length;i++) S.cmdMove([u], tdRoad[i].x, tdRoad[i].z, false, i>1);
+  const wp = tdRoad[1] || tdCore;             // start marching to the first bend; updateTd re-targets every tick
+  u.st = 'move'; u.attackMove = false; u.tx = wp.x; u.tz = wp.z;
 }
 function renderTdHud(){
   const el = document.getElementById('tdhud'); if (!el) return;
@@ -356,7 +356,9 @@ function updateTd(dt){
   if (S.state.mode!=='td' || !tdActive) return;
   renderTdHud();
   if (S.state.status!=='play') return;
-  // marchers that reach the Core cost a life and vanish
+  // drive every marcher along the road with its OWN waypoint follower (robust — no RTS order queue, so they never freeze),
+  // and retire any that reach the Core (−1 life)
+  let aliveTd = 0;
   for (const u of S.units()){
     if (!u._td || !u.alive) continue;
     if (Math.hypot(u.mesh.position.x-tdCore.x, u.mesh.position.z-tdCore.z) < 8){
@@ -364,26 +366,27 @@ function updateTd(dt){
       tdLives--; sfx('thock');
       S.state.announce = { text:`CORE HIT! ${Math.max(0,tdLives)} ❤ left`, color:'#ff6a6a', owner:PLAYER, age:0 };
       if (tdLives<=0 && S.state.status==='play') S.state.status='lost';
+      continue;
     }
+    aliveTd++;
+    let wp = tdRoad[u._tdWp] || tdCore;
+    if (Math.hypot(u.mesh.position.x-wp.x, u.mesh.position.z-wp.z) < 6 && u._tdWp < tdRoad.length-1){ u._tdWp++; wp = tdRoad[u._tdWp] || tdCore; }
+    u.target = null; u.attackMove = false; u.st = 'move'; u.tx = wp.x; u.tz = wp.z;   // re-assert the heading every tick → guaranteed forward progress
   }
   // emit the current wave's queue, staggered
-  if (tdQueue.length){ S.state.tdBetween=false; tdSpawnT -= dt; if (tdSpawnT<=0){ tdSpawnT = 0.55; spawnTdEnemy(tdQueue.shift()); } return; }
-  // queue empty → wait for the field to clear, then start the next wave (or win)
-  const aliveTd = S.units().some(u=>u._td && u.alive);
-  if (!aliveTd && tdWave < TD_TOTAL){
-    S.state.tdBetween = true;                                  // lull → the "Call Wave" button is offered
-    tdBetweenT -= dt; if (tdBetweenT<=0){ tdBetweenT = 7; S.state.tdBetween=false; startTdWave(); }
-  } else {
-    S.state.tdBetween = false;
-    if (!aliveTd && tdWave >= TD_TOTAL && S.state.status==='play') S.state.status='won';   // all 100 waves cleared
+  if (tdQueue.length){ tdSpawnT -= dt; if (tdSpawnT<=0){ tdSpawnT = 0.55; spawnTdEnemy(tdQueue.shift()); } }
+  // you can summon the next wave any time the current one has fully spawned (stack them for bonus gold)
+  S.state.tdCanCall = (tdQueue.length===0 && tdWave < TD_TOTAL && S.state.status==='play');
+  if (tdQueue.length===0 && aliveTd===0){
+    if (tdWave >= TD_TOTAL){ if (S.state.status==='play') S.state.status='won'; }   // all 100 waves cleared
+    else { tdBetweenT -= dt; if (tdBetweenT<=0){ tdBetweenT = 8; startTdWave(); } }   // auto-start next wave after the lull
   }
 }
-// call the next wave early during the lull → instant start + a bounty for the aggression
+// summon the next wave early (even while monsters are still on the road) → instant start + escalating bonus gold for the aggression
 function tdCallWave(){
-  if (S.state.mode!=='td' || !tdActive || S.state.status!=='play') return;
-  if (tdQueue.length || S.units().some(u=>u._td && u.alive) || tdWave>=TD_TOTAL) return;
-  S.state.res[PLAYER].gold += 30 + tdWave*5;                   // early-call reward
-  S.state.tdBetween = false; tdBetweenT = 7; startTdWave();
+  if (!S.state.tdCanCall) return;
+  S.state.res[PLAYER].gold += 25 + tdWave*6;                   // early-call reward grows each wave
+  tdBetweenT = 8; startTdWave();
 }
 window.tdCallWave = tdCallWave;
 
