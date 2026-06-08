@@ -96,6 +96,16 @@
   #obj{margin-left:auto;font-size:12px;color:var(--muted)} #obj b{color:var(--ink)}
   #langbtn,#mutebtn{margin-left:10px;padding:4px 11px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);font-weight:800;font-size:11px;letter-spacing:1px;cursor:pointer;user-select:none}
   #mutebtn{margin-left:6px;font-size:14px;padding:3px 9px}
+  #menubtn{margin-left:6px;font-size:15px;padding:3px 10px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);font-weight:800;cursor:pointer;user-select:none}
+  #menubtn:hover{border-color:var(--gold);color:var(--gold)}
+  #gamemenu{position:fixed;inset:0;z-index:40;display:none;align-items:center;justify-content:center;background:rgba(5,8,14,.8);backdrop-filter:blur(6px)}
+  #gamemenu.show{display:flex}
+  #gamemenu .gm-card{width:300px;max-width:88vw;text-align:center;padding:28px 26px;border-radius:18px;background:linear-gradient(180deg,#161d2a,#0e131c);border:1px solid #2a3344;box-shadow:0 30px 80px rgba(0,0,0,.6)}
+  #gamemenu h3{margin:0 0 18px;font:900 22px system-ui;letter-spacing:3px;color:#eaf2ff}
+  #gamemenu button{display:block;width:100%;margin:9px 0;padding:13px;border-radius:11px;border:1px solid var(--line);cursor:pointer;font:800 15px system-ui;
+    background:linear-gradient(180deg,#1d2940,#131c2e);color:var(--ink);transition:.14s}
+  #gamemenu button:hover{border-color:var(--gold);transform:translateY(-2px)}
+  #gamemenu #gm-resume{border-color:var(--gold);color:#0a0f18;background:linear-gradient(180deg,#ffd87a,#e6b43c)}
   #langbtn:hover{border-color:var(--gold);color:var(--gold)}
 
   #mini{position:fixed;top:58px;right:14px;width:200px;z-index:6;padding:8px;border-radius:14px;background:var(--panel);border:1px solid var(--line);box-shadow:0 12px 40px rgba(0,0,0,.5)}
@@ -443,7 +453,14 @@
   <div id="obj">Objective: <b>raze the Hollow Court keep</b></div>
   <div id="langbtn" title="Язык / Language">RU</div>
   <div id="mutebtn" title="Sound on/off">🔊</div>
+  <div id="menubtn" title="Menu (pause)">☰</div>
 </div>
+<div id="gamemenu"><div class="gm-card">
+  <h3>ПАУЗА</h3>
+  <button id="gm-resume">▶ Продолжить</button>
+  <button id="gm-restart">↻ Заново</button>
+  <button id="gm-quit">⌂ В меню</button>
+</div></div>
 
 <div id="mini"><div class="cap">Aethel shard · click to jump</div><canvas id="minicv" width="200" height="128"></canvas></div>
 

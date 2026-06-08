@@ -516,18 +516,20 @@ let last = performance.now(), hudT = 0, fogT = 0;
 function frame(now){
   const dt = Math.min(0.05, (now - last)/1000); last = now;
   try {                                  // never let one bad frame kill the loop (a thrown error would freeze the game)
-    updateCameraControls(dt);
-    updateMobileDrive(dt);
-    updateAssist(dt);
-    S.updateSim(dt);
-    updateAI(dt);
-    updateMoba(dt);
-    updateTd(dt);                // Tower Defense: spawn waves, track lives & win/lose
-    netsync.updateNetSync(dt);   // online: overlay remote heroes' network positions (no-op offline)
-    updateTargetLock();          // spinning lock ring on the hero's current attack target
-    tickCamShake(dt);            // decay + apply camera shake from big hits/ultimates
-    updateFx(dt);
-    animateCharacters(S.units(), dt);
+    updateCameraControls(dt);    // camera always responsive (even while paused)
+    if (!S.state.paused){        // freeze all gameplay while the pause menu is open
+      updateMobileDrive(dt);
+      updateAssist(dt);
+      S.updateSim(dt);
+      updateAI(dt);
+      updateMoba(dt);
+      updateTd(dt);                // Tower Defense: spawn waves, track lives & win/lose
+      netsync.updateNetSync(dt);   // online: overlay remote heroes' network positions (no-op offline)
+      updateTargetLock();          // spinning lock ring on the hero's current attack target
+      tickCamShake(dt);            // decay + apply camera shake from big hits/ultimates
+      updateFx(dt);
+      animateCharacters(S.units(), dt);
+    }
     updateHealthBars(S.entities);
     fogT += dt;
     if (fogT > 0.12){ fogT = 0; updateFog(); }
@@ -548,6 +550,23 @@ function frame(now){
 // restart
 const ovBtn = document.getElementById('ov-btn');
 if (ovBtn) ovBtn.onclick = () => location.reload();
+
+// ---------------- in-game pause menu (Resume / Restart / Quit to menu) ----------------
+const _gm = document.getElementById('gamemenu');
+function openGameMenu(){ if (_gm){ S.state.paused = true; _gm.classList.add('show'); } }
+function closeGameMenu(){ if (_gm){ S.state.paused = false; _gm.classList.remove('show'); } }
+{
+  const mb = document.getElementById('menubtn');
+  if (mb) mb.onclick = () => (_gm && _gm.classList.contains('show')) ? closeGameMenu() : openGameMenu();
+  const r = document.getElementById('gm-resume'); if (r) r.onclick = closeGameMenu;
+  const re = document.getElementById('gm-restart'); if (re) re.onclick = () => { closeGameMenu(); chooseHero(chosenMode==='td' ? (selectedHero||'warden') : selectedHero); };   // rebuild the current mode/map
+  const q = document.getElementById('gm-quit'); if (q) q.onclick = () => {   // back to the mode/hero select
+    closeGameMenu(); setMobilePlaying(false); document.body.classList.remove('mode-skirmish','mode-moba','mode-td');
+    clearTdRoad(); tdActive = false; showHeroPick();
+  };
+  addEventListener('keydown', e => { if (e.key==='Escape' && document.getElementById('heropick').style.display==='none')
+    (_gm && _gm.classList.contains('show')) ? closeGameMenu() : openGameMenu(); });   // Esc toggles (only during a match)
+}
 
 // Space jumps the camera to the last "under attack" location
 window.addEventListener('keydown', e => { if (e.code==='Space'){ e.preventDefault(); jumpToAlert(); } });
