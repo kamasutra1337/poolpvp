@@ -911,6 +911,23 @@ export const setBuyRelay = f => { _buyRelay = f; };
 // ---- SKILL POINTS: rank each ability independently (which spell to max is the core mid-game decision) ----
 export const abilityRank = (h, id) => (h && h.skillLvl && h.skillLvl[id]) || 0;
 const abilityMaxRank = isUlt => isUlt ? 3 : 4;
+// effective values for a given hero (mirrors the formulas used in castAbility) — for HUD tooltips
+export function abilityStats(hero, id){
+  const ab = ABILITIES[id] || ULTIMATES[id]; if (!ab) return null;
+  const isUlt = !!ULTIMATES[id] || ab.unlock >= 4;
+  const rank = abilityRank(hero, id);
+  const eff = Math.max(1, rank);                                  // preview the rank-1 effect even before it is learned
+  const lvl = (hero && hero.level) || 1;
+  const lvlBonus = lvl*3 + (eff-1)*Math.round((ab.dmg||0)*0.22);  // flat power added to damaging abilities
+  const cdMul = (hero && hero.cdMul) || 1;
+  return {
+    isUlt, rank, maxRank: abilityMaxRank(isUlt), learned: rank > 0,
+    baseDmg: ab.dmg || 0,
+    dmg: ab.dmg ? ab.dmg + lvlBonus : 0,
+    cd: +(ab.cd * cdMul * (1 - 0.07*(eff-1))).toFixed(1),
+    mana: abilityManaCost(ab),
+  };
+}
 const abilityRankGate = (isUlt, cur) => isUlt ? (6 + cur*4) : (cur+1);   // hero level needed for the NEXT rank
 export function canLevelSkill(hero, id){
   if (!hero || !hero.isHero || (hero.skillPts||0) <= 0) return false;

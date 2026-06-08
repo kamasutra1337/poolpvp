@@ -53,10 +53,12 @@ function statBits(it){
   return b;
 }
 // full stat breakdown for a hero ability / super-ability (shown on hover)
-function abilityTip(id){
+function abilityTip(id, hero){
   const ab = ABILITIES[id] || ULTIMATES[id]; if (!ab) return '';
+  const st = hero && S.abilityStats ? S.abilityStats(hero, id) : null;   // effective values for THIS hero (level + skill rank)
   const b=[];
-  if (ab.dmg) b.push(`• ${ab.dmg} ${t('AoE damage')}`);
+  if (ab.dmg){ const eff = st ? st.dmg : ab.dmg;
+    b.push(`• ${eff} ${t('AoE damage')}` + (st && eff!==ab.dmg ? ` <span class='tc'>(${t('base')} ${ab.dmg})</span>` : '')); }
   if (ab.heal) b.push(`• +${ab.heal} ${t('heal')}`);
   if (ab.shield) b.push(`• ${ab.shield} ${t('shield')}`);
   if (ab.burn) b.push(`• ${ab.burn}/s ${t('burn')}`);
@@ -67,9 +69,10 @@ function abilityTip(id){
   if (ab.lifesteal) b.push(`• +${Math.round(ab.lifesteal*100)}% ${t('lifesteal')}`);
   if (ab.summon) b.push(`• ${t('summons')} ${ab.count||1}`);
   if (ab.radius) b.push(`• ${t('radius')} ${ab.radius}`);
-  b.push(`• ${t('cooldown')} ${ab.cd}s`);
+  b.push(`• ${t('cooldown')} ${st ? st.cd : ab.cd}s` + (st && st.mana ? ` · ${st.mana} ${t('mana')}` : ''));
+  const rankLine = st ? `<br><span class='tc'>${t('Rank')} ${st.rank}/${st.maxRank}${st.learned?'':` · ${t('not learned')}`}</span>` : '';
   const ult = ULTIMATES[id] ? `<br><span class='tc'>★ ${t('SUPER ABILITY')}</span>` : (ab.unlock>=4?`<br><span class='tc'>★ ULTIMATE</span>`:'');
-  return `<b>${t(ab.name)}</b><br><small>${t(ab.desc)}</small><br>${b.join('<br>')}${ult}`;
+  return `<b>${t(ab.name)}</b><br><small>${t(ab.desc)}</small><br>${b.join('<br>')}${rankLine}${ult}`;
 }
 function itemTip(key){
   const it = ITEMS[key]; if (!it) return '';
@@ -236,12 +239,12 @@ export function updateCard(){
     for (const id of (sel.abilities||HERO.abilities)){
       const ab = ABILITIES[id], cd = sel.cds[id]||0, locked = sel.level < ab.unlock;
       const label = locked ? `Lv${ab.unlock}` : (cd>0 ? Math.ceil(cd)+'s' : ab.name.split(' ')[0]);
-      add('ab:'+id, label, ab.icon, !locked && cd<=0, locked?'locked':'', ()=> armAbility(sel, id), abilityTip(id), skillIconURL(id, ab.color, ab.art));
+      add('ab:'+id, label, ab.icon, !locked && cd<=0, locked?'locked':'', ()=> armAbility(sel, id), abilityTip(id, sel), skillIconURL(id, ab.color, ab.art));
     }
     if (sel.ult && ULTIMATES[sel.ult.key]){                                   // chosen SUPER ABILITY (active ultimate)
       const uk=sel.ult.key, ua=ULTIMATES[uk], ucd=sel.cds[uk]||0;
       const ulabel = ucd>0 ? Math.ceil(ucd)+'s' : ua.name.split(' ')[0];
-      add('ult:'+uk, ulabel, '★', ucd<=0, ucd>0?'':'ULT', ()=> armAbility(sel, uk), abilityTip(uk), skillIconURL(uk, ua.color, ua.art));
+      add('ult:'+uk, ulabel, '★', ucd<=0, ucd>0?'':'ULT', ()=> armAbility(sel, uk), abilityTip(uk, sel), skillIconURL(uk, ua.color, ua.art));
     }
     for (const act of (sel.actives||[])){ const a = ACTIVES[act.key];      // USE owned active items
       const label = act.cd>0 ? Math.ceil(act.cd)+'s' : a.name.split(' ')[0];
