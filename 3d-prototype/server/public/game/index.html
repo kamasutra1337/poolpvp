@@ -412,7 +412,7 @@
 </style>
 <script type="importmap">{ "imports": { "three": "./lib/three.module.js" } }</script>
 <script>
-  window.SO_SERVER = 'wss://strategy-online-server-production.up.railway.app';   // online multiplayer backend (server/server.js on Railway)
+  window.SO_SERVER = 'wss://strategy-online-production.up.railway.app';   // online multiplayer backend (server/server.js on Railway)
   window.__errs = [];
   addEventListener('error', e => { window.__errs.push((e.message||e.error||'err') + (e.filename?(' @ '+e.filename.split('/').pop()+':'+e.lineno):'')); document.title = 'ERR: ' + window.__errs.join(' | '); });
   addEventListener('unhandledrejection', e => { window.__errs.push('promise: '+(e.reason&&e.reason.message||e.reason)); document.title = 'ERR: ' + window.__errs.join(' | '); });
