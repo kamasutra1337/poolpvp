@@ -310,38 +310,56 @@ function buildTdMap(def){
   S.state.tdBetween = false;
   focusOn(tdCore.x*0.35, tdCore.z*0.2);
 }
-// every wave is bigger & tougher than the last; mini-boss /5, big boss /10, a final Titan at wave 100
+// enemy archetypes — each demands different towers (fast runners, armoured brutes, swarms, fliers cannon can't hit)
+const TD_ENEMIES = {
+  grunt:  { type:'soldier',  hp:1.0,  speed:1.0,  scale:1.0,  bounty:1.0,  glow:null,     label:null },
+  runner: { type:'archer',   hp:0.6,  speed:1.85, scale:0.85, bounty:1.15, glow:0x6affb0, label:'RUNNERS — fast & fragile' },
+  brute:  { type:'knight',   hp:2.9,  speed:0.78, scale:1.35, bounty:1.7,  glow:0xff7a3a, label:'BRUTES — heavy armour' },
+  swarm:  { type:'soldier',  hp:0.38, speed:1.3,  scale:0.66, bounty:0.55, glow:0xffe06a, label:'SWARM — overwhelm!' },
+  wraith: { type:'galewing', hp:0.95, speed:1.4,  scale:1.0,  bounty:1.5,  glow:0xc79bff, flying:true, label:'WRAITHS — flying (cannons miss!)' },
+};
+function tintEnemy(u, color){ try { u.mesh.traverse(o=>{ if (o.isMesh && o.material && !o._tdTint){
+  o.material = o.material.clone(); if (o.material.emissive){ o.material.emissive.setHex(color); o.material.emissiveIntensity = 0.7; } o._tdTint = true; } }); } catch(e){} }
+// every wave is bigger & tougher than the last; runners from w3, brutes w6, swarm /7, fliers from w8; mini/big/Titan bosses
 function startTdWave(){
   tdWave++;
   const w = tdWave;
-  const n = Math.min(42, 6 + Math.floor(w*0.7));                              // wave size grows, capped for perf
   const hpMul = (1 + (w-1)*0.14) * (1 + Math.max(0, w-40)*0.035);             // steady growth, accelerates late
   const bounty = 5 + Math.floor(w*0.8);
-  for (let i=0;i<n;i++){
-    let type = 'soldier';
-    if (i%3===0) type='archer';
-    if (w>=5  && i%4===0) type='knight';
-    if (w>=20 && i%6===0) type='catapult';                                    // armoured marchers later on
-    tdQueue.push({ type, hpMul, bounty });
+  const n = Math.min(42, 6 + Math.floor(w*0.7));                              // wave size grows, capped for perf
+  const push = (arch,count)=>{ for (let i=0;i<count;i++) tdQueue.push({ arch, hpMul, bounty }); };
+  let waveLabel = null;
+  if (w>=7 && w%7===0){ push('swarm', Math.min(64, n*2)); waveLabel = TD_ENEMIES.swarm.label; }   // swarm wave
+  else {
+    let grunts = n;
+    if (w>=3){ const r=Math.floor(n*0.30); push('runner', r); grunts-=r; }
+    if (w>=6){ const b=Math.floor(n*0.20); push('brute', b);  grunts-=b; if (!waveLabel) waveLabel=TD_ENEMIES.brute.label; }
+    push('grunt', Math.max(1, grunts));
   }
+  if (w>=8 && w%4===0){ push('wraith', Math.min(10, 3+Math.floor(w/8))); waveLabel = TD_ENEMIES.wraith.label; }   // air component
   let boss = null;
-  if (w===TD_TOTAL)      boss = { type:'knight', hpMul: hpMul*42, bounty: 2000, boss:'mega', name:'THE RIFT TITAN' };
-  else if (w%10===0)     boss = { type:'knight', hpMul: hpMul*16, bounty: 200+w*3, boss:'big',  name:'WARLORD' };
-  else if (w%5===0)      boss = { type:'knight', hpMul: hpMul*6,  bounty: 60+w*2,  boss:'mini' };
+  if (w===TD_TOTAL)  boss = { arch:'brute', hpMul: hpMul*42, bounty: 2000, boss:'mega', name:'THE RIFT TITAN' };
+  else if (w%10===0) boss = { arch:'brute', hpMul: hpMul*16, bounty: 200+w*3, boss:'big',  name:'WARLORD' };
+  else if (w%5===0)  boss = { arch:'brute', hpMul: hpMul*6,  bounty: 60+w*2,  boss:'mini' };
   if (boss) tdQueue.push(boss);
   const big = boss && boss.boss!=='mini';
-  S.state.announce = { text: big ? `☠ ${boss.name} — WAVE ${w}/${TD_TOTAL}` : `WAVE ${w} / ${TD_TOTAL}`,
-                       color: boss ? '#ff5a5a' : '#ffd24a', owner:PLAYER, age:0 };
+  S.state.announce = { text: big ? `☠ ${boss.name} — WAVE ${w}/${TD_TOTAL}` : (waveLabel ? `WAVE ${w}/${TD_TOTAL} · ${waveLabel}` : `WAVE ${w} / ${TD_TOTAL}`),
+                       color: boss ? '#ff5a5a' : (waveLabel ? '#9fe8ff' : '#ffd24a'), owner:PLAYER, age:0 };
   sfx(boss ? 'firstblood' : 'done');
 }
 function spawnTdEnemy(spec){
+  const A = TD_ENEMIES[spec.arch] || TD_ENEMIES.grunt;
   const s = tdRoad[0];
-  const u = S.spawnUnit(spec.type, ENEMY, s.x + (Math.random()*5-2.5), s.z + (Math.random()*5-2.5));
+  const u = S.spawnUnit(A.type, ENEMY, s.x + (Math.random()*5-2.5), s.z + (Math.random()*5-2.5));
   if (!u) return;
-  u._td = true; u._tdBounty = spec.bounty; u.isCreep = true; u._tdWp = 1;   // next road waypoint index (own simple follower → never freezes)
-  if (spec.hpMul){ u.maxHp = Math.round(u.maxHp * spec.hpMul); u.hp = u.maxHp; }
-  if (spec.boss){ const sc = spec.boss==='mega' ? 3.0 : spec.boss==='big' ? 2.2 : 1.6;
-    u.mesh.scale.multiplyScalar(sc); u._baseScale = u.mesh.scale.x; u._tdBoss = spec.boss; }
+  u._td = true; u._tdBounty = spec.bounty; u.isCreep = true; u._tdWp = 1;   // own waypoint follower → never freezes
+  u.maxHp = Math.round(u.maxHp * (spec.hpMul||1) * A.hp); u.hp = u.maxHp;
+  u.speed = (u.speed || 9) * A.speed;
+  let sc = A.scale;
+  if (spec.boss){ sc *= (spec.boss==='mega' ? 3.0 : spec.boss==='big' ? 2.2 : 1.6); u._tdBoss = spec.boss; }
+  u.mesh.scale.multiplyScalar(sc); u._baseScale = u.mesh.scale.x;
+  if (A.flying){ u.flying = true; u.flyH = u.flyH || 9; }     // fliers: only ranged/non-siege towers can hit them
+  if (A.glow) tintEnemy(u, A.glow);
   const wp = tdRoad[1] || tdCore;             // start marching to the first bend; updateTd re-targets every tick
   u.st = 'move'; u.attackMove = false; u.tx = wp.x; u.tz = wp.z;
 }
@@ -1221,9 +1239,16 @@ if (_test){
     let lvl10Ok=false; if (tw){ let ok=true; for (let L=2;L<=10;L++) if (!S.upgradeTower(tw,'cannon',L)) ok=false; lvl10Ok = ok && tw.tlvl===10 && tw.dmg>=600; }
     tdOk = coreOk && queued && marchers>0 && lifeLost && goldUp && lvl10Ok && (window.__errs||[]).length===_eTd;
     tdActive=false; S.state.mode='skirmish'; }
+  // TD enemy archetypes: runner is faster, brute is tankier, wraith flies — each spawns cleanly
+  let enemiesOk=false; { const _eE=(window.__errs||[]).length;
+    S.state.mode='td'; S.resetWorld(); resetAI(); buildTdMap();
+    const spawn=(arch)=>{ const pre=new Set(S.units()); spawnTdEnemy({arch, hpMul:1, bounty:1}); return S.units().find(u=>!pre.has(u)); };
+    const g=spawn('grunt'), r=spawn('runner'), b=spawn('brute'), wr=spawn('wraith');
+    enemiesOk = !!(g&&r&&b&&wr) && r.speed>g.speed && b.maxHp>g.maxHp && wr.flying===true && (window.__errs||[]).length===_eE;
+    tdActive=false; S.state.mode='skirmish'; }
   // AUTO-UPDATE: the version-compare drives the ОБНОВИТЬ prompt (newer server build → update available)
   const updateOk = updateAvailable(100,{build:101})===true && updateAvailable(100,{build:100})===false && updateAvailable(100,{build:99})===false && updateAvailable(100,null)===false;
-  document.title = `TEST gold=${Math.floor(S.state.res[0].gold)} pUnits=${pU} status=${S.state.status} heroes=${heroes} fly=${fly} creeps=${creeps} boss=${boss} skmapOk=${skmapOk} tdOk=${tdOk} updateOk=${updateOk} abilOk=${abilOk} castOk=${castOk} flyH=${gwFlyH} itemOk=${itemOk} shopOk=${shopOk} obeliskOk=${obeliskOk} spireOk=${spireOk} alertOk=${alertOk} garrisonOk=${garrisonOk} xpDmgOk=${xpDmgOk} vetDmgOk=${vetDmgOk} xpBldOk=${xpBldOk} superOk=${superOk} campOk=${campOk} autoCastOk=${autoCastOk} leadXpOk=${leadXpOk} repairBtnOk=${repairBtnOk} bUpOk=${bUpOk} diffOk=${diffOk} tower5Ok=${tower5Ok} talentOk=${talentOk} activeOk=${activeOk} wardOk=${wardOk} raceOk=${raceOk} championOk=${championOk} patrolOk=${patrolOk} queueOk=${queueOk} stanceOk=${stanceOk} mercCampOk=${mercCampOk} formationOk=${formationOk} qolOk=${qolOk} announceOk=${announceOk} itemsOk=${itemsOk} sellOk=${sellOk} heroSkillsOk=${heroSkillsOk} ultRevivalOk=${ultRevivalOk} autoReviveOk=${autoReviveOk} skillsAllOk=${skillsAllOk}(${castWins}/${castTries}) newHeroOk=${newHeroOk} aspdOk=${aspdOk} runeOk=${runeOk} botShopOk=${botShopOk} activeItemOk=${activeItemOk} mobaOk=${mobaOk} AI[towers=${eTowers},fighters=${eFighters},moving=${eMoving},heroes=${eHeroes}]${errs}`;
+  document.title = `TEST gold=${Math.floor(S.state.res[0].gold)} pUnits=${pU} status=${S.state.status} heroes=${heroes} fly=${fly} creeps=${creeps} boss=${boss} skmapOk=${skmapOk} tdOk=${tdOk} enemiesOk=${enemiesOk} updateOk=${updateOk} abilOk=${abilOk} castOk=${castOk} flyH=${gwFlyH} itemOk=${itemOk} shopOk=${shopOk} obeliskOk=${obeliskOk} spireOk=${spireOk} alertOk=${alertOk} garrisonOk=${garrisonOk} xpDmgOk=${xpDmgOk} vetDmgOk=${vetDmgOk} xpBldOk=${xpBldOk} superOk=${superOk} campOk=${campOk} autoCastOk=${autoCastOk} leadXpOk=${leadXpOk} repairBtnOk=${repairBtnOk} bUpOk=${bUpOk} diffOk=${diffOk} tower5Ok=${tower5Ok} talentOk=${talentOk} activeOk=${activeOk} wardOk=${wardOk} raceOk=${raceOk} championOk=${championOk} patrolOk=${patrolOk} queueOk=${queueOk} stanceOk=${stanceOk} mercCampOk=${mercCampOk} formationOk=${formationOk} qolOk=${qolOk} announceOk=${announceOk} itemsOk=${itemsOk} sellOk=${sellOk} heroSkillsOk=${heroSkillsOk} ultRevivalOk=${ultRevivalOk} autoReviveOk=${autoReviveOk} skillsAllOk=${skillsAllOk}(${castWins}/${castTries}) newHeroOk=${newHeroOk} aspdOk=${aspdOk} runeOk=${runeOk} botShopOk=${botShopOk} activeItemOk=${activeItemOk} mobaOk=${mobaOk} AI[towers=${eTowers},fighters=${eFighters},moving=${eMoving},heroes=${eHeroes}]${errs}`;
 }
 // re-apply camera focus last so ?foc wins over the hero-pick's auto-focus (debug screenshots)
 if (_foc){ const [fx,fz] = _foc.split(',').map(Number); if (!isNaN(fx)&&!isNaN(fz)) focusOn(fx, fz); }
