@@ -389,11 +389,12 @@ export function checkOverlay(){
   if (S.state.status==='play'){ $('overlay').style.display='none'; return; }
   // Tower Defense has its own end screen (no hero scoreboard)
   if (S.state.mode==='td'){
-    const won = S.state.status==='won', ru = (typeof getLang==='function' && getLang()==='ru');
+    const won = S.state.status==='won', ru = (typeof getLang==='function' && getLang()==='ru'), endless = !!S.state.tdEndless, best = S.state.tdBest||0;
     $('ov-title').textContent = won ? (ru?'ОБОРОНА УСТОЯЛА!':'DEFENSE HELD!') : (ru?'ЯДРО ПАЛО':'CORE FALLEN');
     $('ov-title').style.color = won ? '#7fe0a0' : '#ff7a6a';
-    $('ov-sub').textContent = `${ru?'Волн':'Waves'} ${S.state.tdWave||0}/100 · ${ru?'убито':'kills'} ${S.state.stats.kills} · ${Math.floor(S.state.time)}s`;
-    $('ov-rank').innerHTML = won ? '🏆 ' + (ru?'Все 100 волн отражены!':'All 100 waves repelled!') : `❤ 0 · ${ru?'дошёл до волны':'reached wave'} ${S.state.tdWave||0}`;
+    const waveStr = endless ? `${S.state.tdWave||0} ♾` : `${S.state.tdWave||0}/100`;
+    $('ov-sub').textContent = `${ru?'Волн':'Waves'} ${waveStr} · ${ru?'убито':'kills'} ${S.state.stats.kills} · ${Math.floor(S.state.time)}s${best>0?` · ${ru?'рекорд':'best'} ${best}`:''}`;
+    $('ov-rank').innerHTML = won ? '🏆 ' + (ru?'Все 100 волн отражены!':'All 100 waves repelled!') : `❤ 0 · ${ru?'дошёл до волны':'reached wave'} ${S.state.tdWave||0}${endless?' ♾':''}`;
     $('ov-board').innerHTML = '';
     $('overlay').style.display='flex'; stopAmbient(); sfx(won?'victory':'defeat'); return;
   }

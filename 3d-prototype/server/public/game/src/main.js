@@ -290,6 +290,9 @@ let chosenTdMap = 'serpent';
 const TD_TOTAL = 100;                          // number of waves to survive
 let tdCore = TD_MAPS.serpent.core, tdRoad = TD_MAPS.serpent.road;
 let tdLives = 0, tdLivesMax = 20, tdWave = 0, tdQueue = [], tdSpawnT = 0, tdBetweenT = 0, tdActive = false;
+let tdEndless = false;   // Endless mode: waves never stop (scaling forever) — player toggles it before a TD match
+const tdBest = () => { try { return parseInt(localStorage.getItem('so_td_best'))||0; } catch(e){ return 0; } };
+const tdRecordWave = w => { try { if (w > tdBest()) localStorage.setItem('so_td_best', String(w)); } catch(e){} };
 // player active powers (free, on cooldown) — active agency beyond building towers
 const TD_ABILITIES = {
   meteor:{ name:'Meteor', radius:20, cdMax:22 },
@@ -392,6 +395,7 @@ function tdWaveComposition(w){
 // every wave is bigger & tougher than the last; mini/big/Titan bosses
 function startTdWave(){
   tdWave++;
+  tdRecordWave(tdWave);   // persist how far the player has reached (personal best)
   const w = tdWave;
   const hpMul = (1 + (w-1)*0.14) * (1 + Math.max(0, w-40)*0.035);             // steady growth, accelerates late
   const bounty = 5 + Math.floor(w*0.8);
@@ -441,16 +445,19 @@ function renderTdHud(){
   if (S.state.mode!=='td'){ if (el.style.display!=='none') el.style.display='none'; return; }
   el.style.display = 'flex';
   S.state.tdWave = tdWave; S.state.tdLives = tdLives; S.state.tdLivesMax = tdLivesMax;   // expose for the end-match overlay + HUD
+  S.state.tdEndless = tdEndless; S.state.tdBest = tdBest();
   const alive = S.units().filter(u=>u._td && u.alive).length;
   const left = tdQueue.length + alive;   // monsters still to deal with this wave
-  const lull = tdQueue.length===0 && alive===0 && tdWave < TD_TOTAL;
+  const lull = tdQueue.length===0 && alive===0 && (tdEndless || tdWave < TD_TOTAL);
   let tail;
   if (lull){
     const comp = tdWaveComposition(tdWave+1);   // preview what's coming so the player can prep towers
     const prev = comp.counts.map(c=>`${TD_ENEMIES[c.arch].icon}${c.count}`).join(' ') + (comp.boss?' ☠':'');
     tail = `<span class="nx">▶ next ${Math.max(0,Math.ceil(tdBetweenT))}s</span><span class="pv">${prev}</span>`;
   } else tail = `<span class="lf">${left} left</span>`;
-  el.innerHTML = `<span class="li">❤ ${Math.max(0,tdLives)}</span><span class="wv">WAVE ${tdWave}/${TD_TOTAL}</span>${tail}`;
+  const waveStr = tdEndless ? `WAVE ${tdWave} ♾` : `WAVE ${tdWave}/${TD_TOTAL}`;
+  const best = tdBest(); const bestStr = best>0 ? `<span class="pv">best ${best}</span>` : '';
+  el.innerHTML = `<span class="li">❤ ${Math.max(0,tdLives)}</span><span class="wv">${waveStr}</span>${bestStr}${tail}`;
 }
 function updateTd(dt){
   if (S.state.mode!=='td' || !tdActive) return;
@@ -481,7 +488,7 @@ function updateTd(dt){
   // you can summon the next wave any time the current one has fully spawned (stack them for bonus gold)
   S.state.tdCanCall = (tdQueue.length===0 && tdWave < TD_TOTAL && S.state.status==='play');
   if (tdQueue.length===0 && aliveTd===0){
-    if (tdWave >= TD_TOTAL){ if (S.state.status==='play') S.state.status='won'; }   // all 100 waves cleared
+    if (!tdEndless && tdWave >= TD_TOTAL){ if (S.state.status==='play') S.state.status='won'; }   // all 100 waves cleared (Endless never ends)
     else { tdBetweenT -= dt; if (tdBetweenT<=0){ tdBetweenT = 8; startTdWave(); } }   // auto-start next wave after the lull
   }
 }
@@ -936,7 +943,9 @@ function showHeroPick(){
   const tdRow = $sec('hp-tdmap');
   if (tdRow){ tdRow.innerHTML = '';
     for (const mk of ['serpent','switchback','longmarch','spiral','crossroads','maw']){ const M = TD_MAPS[mk];
-      optBtn(tdRow, mk===chosenTdMap, `${M.name} · ${M.size}`, M.desc, () => { chosenTdMap = mk; }); } }
+      optBtn(tdRow, mk===chosenTdMap, `${M.name} · ${M.size}`, M.desc, () => { chosenTdMap = mk; }); }
+    const bw = tdBest(); const endlessDesc = (bw>0 ? `Личный рекорд: волна ${bw}. ` : '') + 'Волны не заканчиваются — выживай как можно дольше';
+    optBtn(tdRow, tdEndless, '♾ Endless', endlessDesc, () => { tdEndless = !tdEndless; showHeroPick(); }); }   // toggle re-renders the picker to show the active state
   const rr = $sec('hp-race');
   if (rr){ rr.innerHTML = '';
     for (const rk of RACE_PICKS){ const R = RACES[rk];
@@ -1480,6 +1489,15 @@ if (_test){
       if (!core || !TD_MAPS[mk].road || TD_MAPS[mk].road.length<2) ok=false; }
     tdMapsOk = ok && (window.__errs||[]).length===_eM;
     tdActive=false; S.state.mode='skirmish'; }
+  // ENDLESS TD: at wave 100 with no marchers, Endless advances to wave 101 instead of winning + records a personal best
+  let tdEndlessOk=false; { const _eE=(window.__errs||[]).length;
+    S.state.mode='td'; S.resetWorld(); resetAI(); tdEndless=true; buildTdMap(); S.state.status='play';
+    tdWave=TD_TOTAL; tdQueue.length=0; tdBetweenT=0.001;
+    updateTd(0.05);                                              // lull → Endless starts the next wave (no win)
+    const advanced = tdWave===TD_TOTAL+1 && S.state.status==='play';
+    const bestOk = tdBest() >= TD_TOTAL+1;                       // startTdWave persisted the new best
+    tdEndlessOk = advanced && bestOk && (window.__errs||[]).length===_eE;
+    tdEndless=false; tdActive=false; S.state.mode='skirmish'; }
   // TOWER TARGET PRIORITY: a tower picks its victim by mode (Closest/First/Last/Strongest)
   let towerTargetOk=false; { const _eT=(window.__errs||[]).length;
     S.state.mode='td'; S.resetWorld(); resetAI(); buildTdMap();
@@ -1502,7 +1520,7 @@ if (_test){
     setLang('ru'); const langRu = getLang()==='ru'; setLang('en'); const langEn = getLang()==='en';
     setVolume(_v0); setLang(_l0);                                         // restore so the live UI is unaffected
     settingsOk = volSet && volHi && volLo && langRu && langEn; }
-  document.title = `TEST gold=${Math.floor(S.state.res[0].gold)} pUnits=${pU} status=${S.state.status} heroes=${heroes} fly=${fly} creeps=${creeps} boss=${boss} skmapOk=${skmapOk} tdOk=${tdOk} enemiesOk=${enemiesOk} tdPowersOk=${tdPowersOk} tdSplitOk=${tdSplitOk} tdMapsOk=${tdMapsOk} towerTargetOk=${towerTargetOk} updateOk=${updateOk} settingsOk=${settingsOk} abilOk=${abilOk} castOk=${castOk} flyH=${gwFlyH} itemOk=${itemOk} shopOk=${shopOk} obeliskOk=${obeliskOk} spireOk=${spireOk} alertOk=${alertOk} garrisonOk=${garrisonOk} xpDmgOk=${xpDmgOk} vetDmgOk=${vetDmgOk} xpBldOk=${xpBldOk} superOk=${superOk} campOk=${campOk} autoCastOk=${autoCastOk} leadXpOk=${leadXpOk} repairBtnOk=${repairBtnOk} bUpOk=${bUpOk} diffOk=${diffOk} tower5Ok=${tower5Ok} frostTowerOk=${frostTowerOk} talentOk=${talentOk} activeOk=${activeOk} wardOk=${wardOk} raceOk=${raceOk} championOk=${championOk} patrolOk=${patrolOk} queueOk=${queueOk} stanceOk=${stanceOk} mercCampOk=${mercCampOk} formationOk=${formationOk} qolOk=${qolOk} announceOk=${announceOk} itemsOk=${itemsOk} sellOk=${sellOk} heroSkillsOk=${heroSkillsOk} ultRevivalOk=${ultRevivalOk} autoReviveOk=${autoReviveOk} skillsAllOk=${skillsAllOk}(${castWins}/${castTries}) newHeroOk=${newHeroOk} vortexOk=${vortexOk} drainOk=${drainOk} rampageOk=${rampageOk} singularityOk=${singularityOk} aspdOk=${aspdOk} runeOk=${runeOk} botShopOk=${botShopOk} activeItemOk=${activeItemOk} mobaOk=${mobaOk} AI[towers=${eTowers},fighters=${eFighters},moving=${eMoving},heroes=${eHeroes}]${errs}`;
+  document.title = `TEST gold=${Math.floor(S.state.res[0].gold)} pUnits=${pU} status=${S.state.status} heroes=${heroes} fly=${fly} creeps=${creeps} boss=${boss} skmapOk=${skmapOk} tdOk=${tdOk} enemiesOk=${enemiesOk} tdPowersOk=${tdPowersOk} tdSplitOk=${tdSplitOk} tdMapsOk=${tdMapsOk} tdEndlessOk=${tdEndlessOk} towerTargetOk=${towerTargetOk} updateOk=${updateOk} settingsOk=${settingsOk} abilOk=${abilOk} castOk=${castOk} flyH=${gwFlyH} itemOk=${itemOk} shopOk=${shopOk} obeliskOk=${obeliskOk} spireOk=${spireOk} alertOk=${alertOk} garrisonOk=${garrisonOk} xpDmgOk=${xpDmgOk} vetDmgOk=${vetDmgOk} xpBldOk=${xpBldOk} superOk=${superOk} campOk=${campOk} autoCastOk=${autoCastOk} leadXpOk=${leadXpOk} repairBtnOk=${repairBtnOk} bUpOk=${bUpOk} diffOk=${diffOk} tower5Ok=${tower5Ok} frostTowerOk=${frostTowerOk} talentOk=${talentOk} activeOk=${activeOk} wardOk=${wardOk} raceOk=${raceOk} championOk=${championOk} patrolOk=${patrolOk} queueOk=${queueOk} stanceOk=${stanceOk} mercCampOk=${mercCampOk} formationOk=${formationOk} qolOk=${qolOk} announceOk=${announceOk} itemsOk=${itemsOk} sellOk=${sellOk} heroSkillsOk=${heroSkillsOk} ultRevivalOk=${ultRevivalOk} autoReviveOk=${autoReviveOk} skillsAllOk=${skillsAllOk}(${castWins}/${castTries}) newHeroOk=${newHeroOk} vortexOk=${vortexOk} drainOk=${drainOk} rampageOk=${rampageOk} singularityOk=${singularityOk} aspdOk=${aspdOk} runeOk=${runeOk} botShopOk=${botShopOk} activeItemOk=${activeItemOk} mobaOk=${mobaOk} AI[towers=${eTowers},fighters=${eFighters},moving=${eMoving},heroes=${eHeroes}]${errs}`;
 }
 // re-apply camera focus last so ?foc wins over the hero-pick's auto-focus (debug screenshots)
 if (_foc){ const [fx,fz] = _foc.split(',').map(Number); if (!isNaN(fx)&&!isNaN(fz)) focusOn(fx, fz); }
