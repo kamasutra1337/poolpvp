@@ -104,6 +104,8 @@ export function makeTower(owner, branch='dart'){
   if (branch==='cannon'){ const bl = meshAt(new THREE.CylinderGeometry(0.45,0.5,3,10), M.stoneDk, 0,13.4,1.3); bl.rotation.x=1.0; g.add(bl); g.add(meshAt(new THREE.SphereGeometry(0.4,10,8), M.gold, 0,13.9,2.2)); }
   else if (branch==='tesla'){ const o = meshAt(new THREE.SphereGeometry(0.7,12,10), M.crystal, 0,13.6,0); g.add(o); g.userData.glow=new THREE.PointLight('#9fe8ff',4,12); g.userData.glow.position.y=13.6; g.add(g.userData.glow); }
   else if (branch==='flame'){ const e = meshAt(new THREE.ConeGeometry(0.6,1.6,10), M.ember, 0,13.7,0); g.add(e); }
+  else if (branch==='frost'){ const ic = meshAt(new THREE.OctahedronGeometry(0.8,0), M.crystal, 0,13.7,0); ic.scale.y=1.5; g.add(ic);
+    g.userData.glow=new THREE.PointLight('#bfeeff',3,11); g.userData.glow.position.y=13.7; g.add(g.userData.glow); }
   g.userData.branch = branch;
   return shadowAll(g);
   function ringLine(r,y){ const m = new THREE.Mesh(new THREE.TorusGeometry(r,0.05,4,16), M.stoneDk); m.rotation.x=Math.PI/2; m.position.y=y; return m; }

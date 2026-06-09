@@ -307,11 +307,11 @@ export function spawnBuilding(type, owner, x, z, instant=false){
   scene.add(mesh); entities.push(e); return e;
 }
 function applyTowerStats(b){ const st = (TOWER[b.branch]||TOWER.dart)[b.tlvl] || TOWER.dart[1];
-  b.dmg=st.dmg; b.range=st.range; b.atkCd=st.atkCd; b.proj=st.proj; b.splash=st.splash||0; b.chain=st.chain||0; b.burn=st.burn||0; b.tcolor=st.color; b.atkType=TOWER_ATK[b.branch]||'pierce'; }
+  b.dmg=st.dmg; b.range=st.range; b.atkCd=st.atkCd; b.proj=st.proj; b.splash=st.splash||0; b.chain=st.chain||0; b.burn=st.burn||0; b.slow=st.slow||0; b.slowT=st.slowT||0; b.tcolor=st.color; b.atkType=TOWER_ATK[b.branch]||'pierce'; }
 export function towerUpgrades(b){
   // returns the list of available upgrades {branch, lvl, cost, label}
   if (b.type!=='tower' || b.state!=='done') return [];
-  if (b.branch==='dart') return ['cannon','tesla','flame'].map(br => ({ branch:br, lvl:2, cost:TOWER[br][2].cost, label:br[0].toUpperCase()+br.slice(1) }));
+  if (b.branch==='dart') return ['cannon','tesla','flame','frost'].map(br => ({ branch:br, lvl:2, cost:TOWER[br][2].cost, label:br[0].toUpperCase()+br.slice(1) }));
   const next = TOWER[b.branch][b.tlvl+1];
   return next ? [{ branch:b.branch, lvl:b.tlvl+1, cost:next.cost, label:'Upgrade Lv'+(b.tlvl+1) }] : [];
 }
@@ -1814,6 +1814,10 @@ function updateBuilding(b, dt){
         sfx('zap');
       } else if (b.proj==='flame'){
         FX.projectile(from, to, { kind:'bolt', color:col, speed:30, onHit:()=>{ if (t.alive){ dealDamage(t, fdmg, b); applyBurn(t, b.burn, b); } FX.burst(to,col,8,2.5,2); } });
+      } else if (b.proj==='frost'){      // chilling shard: light damage + a slow that gets stronger with tower level
+        FX.projectile(from, to, { kind:'bolt', color:col, speed:55, onHit:()=>{ if (t.alive){ dealDamage(t, fdmg, b);
+          if (t.kind==='unit'){ const m=b.slow||0.6; if (!t.slow || t.slow.mul>m) t.slow = { mul:m, t:b.slowT||2 }; else t.slow.t = Math.max(t.slow.t, b.slowT||2); } }
+          FX.burst(to,col,9,2,3); } });
       } else {
         FX.projectile(from, to, { kind:'arrow', color:col, speed:65, onHit:()=>{ if (t.alive) dealDamage(t, fdmg, b); } });
       }

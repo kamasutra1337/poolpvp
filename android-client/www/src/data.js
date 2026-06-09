@@ -259,8 +259,19 @@ export const TOWER = {
            8:{ dmg:92, range:23, atkCd:0.22,proj:'flame', burn:39, color:'#ff2600', cost:{gold:840,wood:480} },
            9:{ dmg:120,range:24, atkCd:0.21,proj:'flame', burn:50, color:'#ff2000', cost:{gold:1100,wood:620} },
           10:{ dmg:155,range:26, atkCd:0.2, proj:'flame', burn:64, color:'#ff1500', cost:{gold:1420,wood:800} } },
+  // FROST — control tower: low damage, but every hit CHILLS the target (slow = speed multiplier; lower = slower).
+  // Higher levels slow harder & longer — pairs with cannon/tesla to hold a clump while they finish it.
+  frost:  { 2:{ dmg:12, range:22, atkCd:1.1, proj:'frost', slow:0.62, slowT:1.6, color:'#9fe8ff', cost:{gold:130,wood:70} },
+           3:{ dmg:18, range:23, atkCd:1.05,proj:'frost', slow:0.58, slowT:1.8, color:'#bfeeff', cost:{gold:180,wood:100} },
+           4:{ dmg:26, range:24, atkCd:1.0, proj:'frost', slow:0.54, slowT:2.0, color:'#cff4ff', cost:{gold:250,wood:140} },
+           5:{ dmg:36, range:25, atkCd:0.95,proj:'frost', slow:0.50, slowT:2.2, color:'#dffaff', cost:{gold:340,wood:200} },
+           6:{ dmg:50, range:26, atkCd:0.9, proj:'frost', slow:0.46, slowT:2.4, color:'#e6fbff', cost:{gold:470,wood:270} },
+           7:{ dmg:68, range:27, atkCd:0.85,proj:'frost', slow:0.42, slowT:2.6, color:'#ecffff', cost:{gold:630,wood:360} },
+           8:{ dmg:90, range:28, atkCd:0.8, proj:'frost', slow:0.38, slowT:2.8, color:'#f2ffff', cost:{gold:840,wood:480} },
+           9:{ dmg:118,range:29, atkCd:0.75,proj:'frost', slow:0.34, slowT:3.0, color:'#f8ffff', cost:{gold:1100,wood:620} },
+          10:{ dmg:150,range:30, atkCd:0.7, proj:'frost', slow:0.30, slowT:3.2, color:'#ffffff', cost:{gold:1420,wood:800} } },
 };
-export const TOWER_BRANCHES = ['cannon','tesla','flame'];
+export const TOWER_BRANCHES = ['cannon','tesla','flame','frost'];
 // garrison: shelter combat units inside a tower — each adds damage to the tower's shots
 export const TOWER_GARRISON = 3;     // max units inside a tower
 export const GARRISON_DMG = 9;       // +damage per garrisoned unit
@@ -320,7 +331,7 @@ export const ARMOR_MUL = {
   magic:  { light:1.25, medium:1.0,  heavy:1.4,  fortified:0.5 },
   siege:  { light:0.7,  medium:0.85, heavy:0.8,  fortified:1.6 },
 };
-export const TOWER_ATK = { dart:'pierce', cannon:'siege', tesla:'magic', flame:'magic' };
+export const TOWER_ATK = { dart:'pierce', cannon:'siege', tesla:'magic', flame:'magic', frost:'magic' };
 
 // ---- tech tiers: keep → Fortress → Castle (gates higher units) ----
 export const TIER_REQ = { worker:1, soldier:1, archer:1, hero:1, knight:2, mage:2, cleric:2, galewing:2, catapult:3, champion:3 };
