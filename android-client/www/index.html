@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<script>/* baked client version — bump BOTH this and version.json on every release */ window.APP_VERSION='1.4.3'; window.APP_BUILD=20260711; window.SO_VERSION_URL='https://strategy-online-production.up.railway.app/version.json'; window.SO_APK_URL='https://strategy-online-production.up.railway.app/game/STRATEGY-ONLINE.apk';</script>
+<script>/* baked client version — bump BOTH this and version.json on every release */ window.APP_VERSION='1.4.4'; window.APP_BUILD=20260712; window.SO_VERSION_URL='https://strategy-online-production.up.railway.app/version.json'; window.SO_APK_URL='https://strategy-online-production.up.railway.app/game/STRATEGY-ONLINE.apk';</script>
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -194,6 +194,8 @@
     background:radial-gradient(1200px 700px at 50% -10%, rgba(58,120,200,.16), transparent 60%), rgba(6,9,16,.92);backdrop-filter:blur(7px)}
   #heropick h2{font-size:30px;font-weight:900;letter-spacing:4px;margin:0;text-shadow:0 4px 24px rgba(58,159,224,.4)} #heropick h2 b{color:var(--gold)}
   #heropick .sub{color:var(--muted);font-size:12.5px}
+  #hp-tip{max-width:560px;margin:2px 16px 0;padding:8px 16px;border-radius:10px;background:rgba(231,198,106,.08);border:1px solid rgba(231,198,106,.28);
+    color:#e7d9a8;font-size:12.5px;line-height:1.45;text-align:center;transition:opacity .4s}
   .hp-scroll{flex:1;min-height:0;overflow-y:auto;width:min(940px,94vw);padding:6px 14px;display:flex;flex-direction:column;gap:14px}
   .hp-sec{display:flex;flex-direction:column;gap:8px}
   .hp-lab{font:800 11px system-ui;letter-spacing:2px;text-transform:uppercase;color:#7f8ba0} .hp-lab small{font-weight:600;text-transform:none;letter-spacing:0;opacity:.8}
@@ -607,6 +609,7 @@
     <div class="hp-sec" id="hp-ult-sec"><div class="hp-lab">Супер-способность</div><div id="hp-ult"></div></div>
     <div class="hp-sec" id="hp-hero-sec"><div class="hp-lab">Герой <small>— нажми, чтобы увидеть его умения</small></div><div id="hp-heroes"></div><div id="hp-herodetail"></div></div>
   </div>
+  <div id="hp-tip">💡 …</div>
   <button id="hp-launch">В БОЙ ⚔</button>
 </div>
 

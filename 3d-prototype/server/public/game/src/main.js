@@ -783,7 +783,7 @@ function showModeHint(mode){
 }
 // ============ ACCOUNT → MENU → LOBBY → ROOM → MATCH ============
 const $id = id => document.getElementById(id);
-const hideScreens = () => ['auth','menu','lobby','room','heropick'].forEach(s => { const e=$id(s); if (e){ e.style.display='none'; e.classList.remove('show'); } });
+const hideScreens = () => { stopTips(); ['auth','menu','lobby','room','heropick'].forEach(s => { const e=$id(s); if (e){ e.style.display='none'; e.classList.remove('show'); } }); };
 let online = false;
 
 // ---- AUTH ----
@@ -944,6 +944,30 @@ function optBtn(group, on, title, desc, onClick){
   b.onclick = () => { for (const c of group.children) c.classList.remove('on'); b.classList.add('on'); onClick(); };
   group.appendChild(b); return b;
 }
+// rotating gameplay tips on the hero-pick screen — surface deep mechanics players might miss
+const TIPS = [
+  { en:'RAMPAGE: a kill streak without dying grants escalating damage & attack speed. Snowball it — but one death resets it.', ru:'RAMPAGE: серия убийств без смерти даёт растущий бонус к урону и скорости атаки. Катись комом — но одна смерть обнуляет.' },
+  { en:'Click a tower, then 🎯 to set its target: Closest, First, Last or Strongest.', ru:'Нажми на башню и 🎯, чтобы выбрать цель: Ближайший, Первый, Последний или Сильнейший.' },
+  { en:'Sniper towers + the "Strongest" target mode snipe bosses from across the map.', ru:'Снайперские башни + режим цели «Сильнейший» снимают боссов через всю карту.' },
+  { en:'Frost towers chill the horde so your other towers finish it — pair them up.', ru:'Морозные башни замедляют толпу, чтобы другие башни её добили — комбинируй.' },
+  { en:'Splitter enemies burst into fast shards when killed — freeze them at a chokepoint.', ru:'Расщепители при смерти распадаются на быстрые осколки — морозь их в узком месте.' },
+  { en:'Menders heal the whole wave — focus them down first (Soul Bolt or "Strongest" mode).', ru:'Лекари лечат всю волну — выбивай их первыми (Soul Bolt или режим «Сильнейший»).' },
+  { en:'Toggle ♾ Endless in Tower Defense to push past wave 100 for a personal best.', ru:'Включи ♾ Endless в Tower Defense, чтобы пройти за 100-ю волну на рекорд.' },
+  { en:'Overcharge makes all your towers fire ~2.5× faster for 6s — save it for a boss wave.', ru:'Overcharge ускоряет все твои башни в ~2.5× на 6с — береги его на босс-волну.' },
+  { en:'Buyback: spend gold to respawn your hero instantly and defend your base.', ru:'Выкуп: потрать золото, чтобы мгновенно возродить героя и отбить базу.' },
+  { en:'Combine two components at the Merchant into a recipe item — cheaper and frees a slot.', ru:'Скомбинируй два компонента у торговца в рецептовый предмет — дешевле и освобождает слот.' },
+  { en:'Harbinger drags foes into a frozen rift; Singularity ult gathers them — then nuke the clump.', ru:'Harbinger стягивает врагов в ледяной разлом; ульта Singularity собирает их — потом бей по куче.' },
+  { en:'Revenant\'s Soul Siphon heals him from the damage he deals — sustain in the thick of it.', ru:'Soul Siphon у Revenant лечит его от нанесённого урона — живучесть в гуще боя.' },
+  { en:'Build Ballistas for anti-air: they shoot down flyers and batter buildings.', ru:'Строй Баллисты против авиации: сбивают летающих и крушат постройки.' },
+  { en:'Control groups: Ctrl+1..9 to assign a selection, press the number to reselect it.', ru:'Группы: Ctrl+1..9 — назначить выделение, нажми цифру — снова выбрать его.' },
+  { en:'War Horn buffs nearby allies; Soul Bolt nukes a single target — buy them at the Merchant.', ru:'War Horn усиливает союзников рядом; Soul Bolt бьёт одну цель — покупай у торговца.' },
+];
+function tipText(i){ const tp = TIPS[((i % TIPS.length) + TIPS.length) % TIPS.length]; return getLang()==='ru' ? tp.ru : tp.en; }
+let _tipI = 0, _tipTimer = null;
+function showTip(){ const el = document.getElementById('hp-tip'); if (!el) return;
+  el.style.opacity = '0'; setTimeout(() => { el.textContent = '💡 ' + tipText(_tipI++); el.style.opacity = '1'; }, 180); }
+function startTips(){ _tipI = (Date.now()/1000|0) % TIPS.length; showTip(); if (_tipTimer) clearInterval(_tipTimer); _tipTimer = setInterval(showTip, 7000); }
+function stopTips(){ if (_tipTimer){ clearInterval(_tipTimer); _tipTimer = null; } }
 function showHeroPick(){
   const $sec = id => document.getElementById(id);
   const syncSections = () => {   // show only the sections that matter for the chosen mode
@@ -1000,6 +1024,7 @@ function showHeroPick(){
   const launch = $sec('hp-launch');
   if (launch) launch.onclick = () => chooseHero(chosenMode==='td' ? (selectedHero||'warden') : selectedHero);
   $sec('heropick').style.display = 'flex';
+  startTips();
 }
 // hero picker: a compact grid of avatar tiles → clicking one opens a details "drawer" with its kit
 function renderHeroes(){
@@ -1604,7 +1629,9 @@ if (_test){
   // ACHIEVEMENTS: a win unlocks 'First Victory'; the badge persists + the catalog is populated
   let achvOk=false; { recordMatch({ won:true, kills:1 });
     achvOk = ACHIEVEMENTS.length>=6 && getAchievements().has('firstwin'); }
-  document.title = `TEST gold=${Math.floor(S.state.res[0].gold)} pUnits=${pU} status=${S.state.status} heroes=${heroes} fly=${fly} creeps=${creeps} boss=${boss} skmapOk=${skmapOk} tdOk=${tdOk} enemiesOk=${enemiesOk} tdPowersOk=${tdPowersOk} tdSplitOk=${tdSplitOk} tdMenderOk=${tdMenderOk} tdMapsOk=${tdMapsOk} tdEndlessOk=${tdEndlessOk} towerTargetOk=${towerTargetOk} updateOk=${updateOk} settingsOk=${settingsOk} profileOk=${profileOk} achvOk=${achvOk} abilOk=${abilOk} castOk=${castOk} flyH=${gwFlyH} itemOk=${itemOk} shopOk=${shopOk} obeliskOk=${obeliskOk} spireOk=${spireOk} alertOk=${alertOk} garrisonOk=${garrisonOk} xpDmgOk=${xpDmgOk} vetDmgOk=${vetDmgOk} xpBldOk=${xpBldOk} superOk=${superOk} campOk=${campOk} autoCastOk=${autoCastOk} leadXpOk=${leadXpOk} repairBtnOk=${repairBtnOk} bUpOk=${bUpOk} diffOk=${diffOk} tower5Ok=${tower5Ok} frostTowerOk=${frostTowerOk} sniperTowerOk=${sniperTowerOk} ballistaOk=${ballistaOk} recipeOk=${recipeOk} talentOk=${talentOk} activeOk=${activeOk} wardOk=${wardOk} raceOk=${raceOk} championOk=${championOk} patrolOk=${patrolOk} queueOk=${queueOk} stanceOk=${stanceOk} mercCampOk=${mercCampOk} formationOk=${formationOk} qolOk=${qolOk} announceOk=${announceOk} itemsOk=${itemsOk} sellOk=${sellOk} heroSkillsOk=${heroSkillsOk} ultRevivalOk=${ultRevivalOk} autoReviveOk=${autoReviveOk} skillsAllOk=${skillsAllOk}(${castWins}/${castTries}) newHeroOk=${newHeroOk} vortexOk=${vortexOk} drainOk=${drainOk} rampageOk=${rampageOk} singularityOk=${singularityOk} ultSummonOk=${ultSummonOk} aspdOk=${aspdOk} runeOk=${runeOk} botShopOk=${botShopOk} activeItemOk=${activeItemOk} mobaOk=${mobaOk} AI[towers=${eTowers},fighters=${eFighters},moving=${eMoving},heroes=${eHeroes}]${errs}`;
+  // TIPS: rotating hero-pick hints — catalog populated & localized lookup returns a real string
+  let tipsOk=false; { tipsOk = TIPS.length>=10 && typeof tipText(0)==='string' && tipText(0).length>8 && tipText(TIPS.length)===tipText(0); }   // index wraps
+  document.title = `TEST gold=${Math.floor(S.state.res[0].gold)} pUnits=${pU} status=${S.state.status} heroes=${heroes} fly=${fly} creeps=${creeps} boss=${boss} skmapOk=${skmapOk} tdOk=${tdOk} enemiesOk=${enemiesOk} tdPowersOk=${tdPowersOk} tdSplitOk=${tdSplitOk} tdMenderOk=${tdMenderOk} tdMapsOk=${tdMapsOk} tdEndlessOk=${tdEndlessOk} towerTargetOk=${towerTargetOk} updateOk=${updateOk} settingsOk=${settingsOk} profileOk=${profileOk} achvOk=${achvOk} tipsOk=${tipsOk} abilOk=${abilOk} castOk=${castOk} flyH=${gwFlyH} itemOk=${itemOk} shopOk=${shopOk} obeliskOk=${obeliskOk} spireOk=${spireOk} alertOk=${alertOk} garrisonOk=${garrisonOk} xpDmgOk=${xpDmgOk} vetDmgOk=${vetDmgOk} xpBldOk=${xpBldOk} superOk=${superOk} campOk=${campOk} autoCastOk=${autoCastOk} leadXpOk=${leadXpOk} repairBtnOk=${repairBtnOk} bUpOk=${bUpOk} diffOk=${diffOk} tower5Ok=${tower5Ok} frostTowerOk=${frostTowerOk} sniperTowerOk=${sniperTowerOk} ballistaOk=${ballistaOk} recipeOk=${recipeOk} talentOk=${talentOk} activeOk=${activeOk} wardOk=${wardOk} raceOk=${raceOk} championOk=${championOk} patrolOk=${patrolOk} queueOk=${queueOk} stanceOk=${stanceOk} mercCampOk=${mercCampOk} formationOk=${formationOk} qolOk=${qolOk} announceOk=${announceOk} itemsOk=${itemsOk} sellOk=${sellOk} heroSkillsOk=${heroSkillsOk} ultRevivalOk=${ultRevivalOk} autoReviveOk=${autoReviveOk} skillsAllOk=${skillsAllOk}(${castWins}/${castTries}) newHeroOk=${newHeroOk} vortexOk=${vortexOk} drainOk=${drainOk} rampageOk=${rampageOk} singularityOk=${singularityOk} ultSummonOk=${ultSummonOk} aspdOk=${aspdOk} runeOk=${runeOk} botShopOk=${botShopOk} activeItemOk=${activeItemOk} mobaOk=${mobaOk} AI[towers=${eTowers},fighters=${eFighters},moving=${eMoving},heroes=${eHeroes}]${errs}`;
 }
 // re-apply camera focus last so ?foc wins over the hero-pick's auto-focus (debug screenshots)
 if (_foc){ const [fx,fz] = _foc.split(',').map(Number); if (!isNaN(fx)&&!isNaN(fz)) focusOn(fx, fz); }
