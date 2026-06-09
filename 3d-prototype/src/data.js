@@ -277,8 +277,19 @@ export const TOWER = {
            8:{ dmg:90, range:28, atkCd:0.8, proj:'frost', slow:0.38, slowT:2.8, color:'#f2ffff', cost:{gold:840,wood:480} },
            9:{ dmg:118,range:29, atkCd:0.75,proj:'frost', slow:0.34, slowT:3.0, color:'#f8ffff', cost:{gold:1100,wood:620} },
           10:{ dmg:150,range:30, atkCd:0.7, proj:'frost', slow:0.30, slowT:3.2, color:'#ffffff', cost:{gold:1420,wood:800} } },
+  // SNIPER — extreme range, heavy single-target hits, slow reload. The anti-boss / anti-brute pick;
+  // pair with the 'Strongest' target mode to snipe the biggest threat from across the map.
+  sniper: { 2:{ dmg:70,  range:32, atkCd:1.8, proj:'arrow', color:'#b6ff7a', cost:{gold:150,wood:80} },
+           3:{ dmg:115, range:33, atkCd:1.75,proj:'arrow', color:'#c2ff8a', cost:{gold:200,wood:110} },
+           4:{ dmg:175, range:34, atkCd:1.7, proj:'arrow', color:'#ccff96', cost:{gold:280,wood:150} },
+           5:{ dmg:255, range:35, atkCd:1.65,proj:'arrow', color:'#d6ffa6', cost:{gold:380,wood:210} },
+           6:{ dmg:355, range:36, atkCd:1.6, proj:'arrow', color:'#deffb4', cost:{gold:520,wood:290} },
+           7:{ dmg:480, range:37, atkCd:1.55,proj:'arrow', color:'#e6ffc2', cost:{gold:700,wood:390} },
+           8:{ dmg:640, range:38, atkCd:1.5, proj:'arrow', color:'#eeffd0', cost:{gold:920,wood:510} },
+           9:{ dmg:840, range:39, atkCd:1.45,proj:'arrow', color:'#f6ffe0', cost:{gold:1200,wood:660} },
+          10:{ dmg:1100,range:41, atkCd:1.4, proj:'arrow', color:'#ffffff', cost:{gold:1550,wood:860} } },
 };
-export const TOWER_BRANCHES = ['cannon','tesla','flame','frost'];
+export const TOWER_BRANCHES = ['cannon','tesla','flame','frost','sniper'];
 // garrison: shelter combat units inside a tower — each adds damage to the tower's shots
 export const TOWER_GARRISON = 3;     // max units inside a tower
 export const GARRISON_DMG = 9;       // +damage per garrisoned unit
@@ -338,7 +349,7 @@ export const ARMOR_MUL = {
   magic:  { light:1.25, medium:1.0,  heavy:1.4,  fortified:0.5 },
   siege:  { light:0.7,  medium:0.85, heavy:0.8,  fortified:1.6 },
 };
-export const TOWER_ATK = { dart:'pierce', cannon:'siege', tesla:'magic', flame:'magic', frost:'magic' };
+export const TOWER_ATK = { dart:'pierce', cannon:'siege', tesla:'magic', flame:'magic', frost:'magic', sniper:'pierce' };
 
 // ---- tech tiers: keep → Fortress → Castle (gates higher units) ----
 export const TIER_REQ = { worker:1, soldier:1, archer:1, hero:1, knight:2, mage:2, cleric:2, galewing:2, catapult:3, ballista:3, champion:3 };

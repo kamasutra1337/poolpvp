@@ -106,6 +106,8 @@ export function makeTower(owner, branch='dart'){
   else if (branch==='flame'){ const e = meshAt(new THREE.ConeGeometry(0.6,1.6,10), M.ember, 0,13.7,0); g.add(e); }
   else if (branch==='frost'){ const ic = meshAt(new THREE.OctahedronGeometry(0.8,0), M.crystal, 0,13.7,0); ic.scale.y=1.5; g.add(ic);
     g.userData.glow=new THREE.PointLight('#bfeeff',3,11); g.userData.glow.position.y=13.7; g.add(g.userData.glow); }
+  else if (branch==='sniper'){ const bar = meshAt(new THREE.CylinderGeometry(0.18,0.22,4.2,8), M.stoneDk, 0,13.6,1.8); bar.rotation.x=1.15; g.add(bar);
+    g.add(meshAt(new THREE.BoxGeometry(0.5,0.5,0.5), M.steel, 0,13.6,0)); }   // long barrel + scope housing
   g.userData.branch = branch;
   return shadowAll(g);
   function ringLine(r,y){ const m = new THREE.Mesh(new THREE.TorusGeometry(r,0.05,4,16), M.stoneDk); m.rotation.x=Math.PI/2; m.position.y=y; return m; }

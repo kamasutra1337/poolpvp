@@ -311,7 +311,7 @@ function applyTowerStats(b){ const st = (TOWER[b.branch]||TOWER.dart)[b.tlvl] ||
 export function towerUpgrades(b){
   // returns the list of available upgrades {branch, lvl, cost, label}
   if (b.type!=='tower' || b.state!=='done') return [];
-  if (b.branch==='dart') return ['cannon','tesla','flame','frost'].map(br => ({ branch:br, lvl:2, cost:TOWER[br][2].cost, label:br[0].toUpperCase()+br.slice(1) }));
+  if (b.branch==='dart') return ['cannon','tesla','flame','frost','sniper'].map(br => ({ branch:br, lvl:2, cost:TOWER[br][2].cost, label:br[0].toUpperCase()+br.slice(1) }));
   const next = TOWER[b.branch][b.tlvl+1];
   return next ? [{ branch:b.branch, lvl:b.tlvl+1, cost:next.cost, label:'Upgrade Lv'+(b.tlvl+1) }] : [];
 }
