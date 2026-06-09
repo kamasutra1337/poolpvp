@@ -7,6 +7,8 @@ import { t, getLang } from './i18n.js';
 import { sfx, stopAmbient } from './audio.js';
 import { HERO, HERO_CLASSES, HERO_PICKS, ABILITIES, ULTIMATES, TIER_REQ, ITEMS, SHOP_ITEMS, SHOP_MERCS, ITEM_MAX, TOWER_GARRISON, ACTIVES, SHOP_ACTIVES } from './data.js';
 import { skillIconURL, itemIconURL } from './icons.js';
+import { recordMatch, getProfile } from './profile.js';
+const profileLine = (ru) => { const p = getProfile(); return `${ru?'Игр':'Games'} ${p.games} · ${ru?'побед':'wins'} ${p.wins} · ${ru?'фрагов всего':'total kills'} ${p.kills}`; };
 
 const ICON = { worker:'⛏', soldier:'⚔', knight:'⛨', champion:'⚜', archer:'➶', mage:'✨', catapult:'◎', cleric:'✚', galewing:'🦅', hero:'★',
   keep:'⌂', barracks:'⚔', farm:'≋', forge:'⚒', tower:'♜', spire:'✦', wall:'▮', gate:'╫' };
@@ -390,19 +392,21 @@ export function checkOverlay(){
   // Tower Defense has its own end screen (no hero scoreboard)
   if (S.state.mode==='td'){
     const won = S.state.status==='won', ru = (typeof getLang==='function' && getLang()==='ru'), endless = !!S.state.tdEndless, best = S.state.tdBest||0;
+    recordMatch({ won, kills: S.state.stats.kills });   // lifetime profile
     $('ov-title').textContent = won ? (ru?'ОБОРОНА УСТОЯЛА!':'DEFENSE HELD!') : (ru?'ЯДРО ПАЛО':'CORE FALLEN');
     $('ov-title').style.color = won ? '#7fe0a0' : '#ff7a6a';
     const waveStr = endless ? `${S.state.tdWave||0} ♾` : `${S.state.tdWave||0}/100`;
     $('ov-sub').textContent = `${ru?'Волн':'Waves'} ${waveStr} · ${ru?'убито':'kills'} ${S.state.stats.kills} · ${Math.floor(S.state.time)}s${best>0?` · ${ru?'рекорд':'best'} ${best}`:''}`;
-    $('ov-rank').innerHTML = won ? '🏆 ' + (ru?'Все 100 волн отражены!':'All 100 waves repelled!') : `❤ 0 · ${ru?'дошёл до волны':'reached wave'} ${S.state.tdWave||0}${endless?' ♾':''}`;
+    $('ov-rank').innerHTML = (won ? '🏆 ' + (ru?'Все 100 волн отражены!':'All 100 waves repelled!') : `❤ 0 · ${ru?'дошёл до волны':'reached wave'} ${S.state.tdWave||0}${endless?' ♾':''}`) + `<br><span style="opacity:.7;font-size:12px">${profileLine(ru)}</span>`;
     $('ov-board').innerHTML = '';
     $('overlay').style.display='flex'; stopAmbient(); sfx(won?'victory':'defeat'); return;
   }
   // status is set from team A's view ('won' = team A razed B). A team-B (PvP) local player sees it flipped.
   const win = S.state.status === (S.state.myOwner===ENEMY ? 'lost' : 'won');
+  recordMatch({ won: win, kills: S.state.stats.kills });   // lifetime profile
   $('ov-title').textContent = t(win ? 'VICTORY' : 'DEFEAT');
   $('ov-title').style.color = win ? '#7fe0a0' : '#ff7a6a';
-  $('ov-sub').textContent = `${t('Kills')} ${S.state.stats.kills} · ${t('Losses')} ${S.state.stats.lost} · ${Math.floor(S.state.time)}s`;
+  $('ov-sub').textContent = `${t('Kills')} ${S.state.stats.kills} · ${t('Losses')} ${S.state.stats.lost} · ${Math.floor(S.state.time)}s · ${profileLine(getLang()==='ru')}`;
   renderPostMatch(win);
   $('overlay').style.display='flex';
   stopAmbient(); sfx(win ? 'victory' : 'defeat');   // cut the drone, play the win/lose sting
