@@ -60,6 +60,13 @@ const SKIRMISH_MAPS = {
     camps:[['creep',-52,52,3],['creep',52,-52,3],['creep',-95,5,3],['creep',95,-5,3],['creep',0,-22,2],['boss',-24,24,1],['boss',24,-24,1]],
     merchants:[[66,66],[-66,-66],[0,0]], obelisks:[['war',0,-58],['gold',58,26],['sight',-58,-26],['gold',-26,58],['war',26,-58]],
     mercCamps:[[72,-72],[-72,72],[104,40],[-104,-40]], superMines:[[58,-84],[-58,84]] },
+  goldrush: { key:'goldrush', name:'Goldrush Basin', size:'Medium',
+    desc:'Economy map — extra gold expansions reward map control & macro; lighter on combat objectives',
+    pb:{x:-105,z:105}, eb:{x:105,z:-105},
+    nodes:[['gold',0,0],['wood',11,-9],['wood',-11,9],['gold',-40,40],['gold',40,-40],['gold',-80,24],['gold',80,-24],['gold',24,80],['gold',-24,-80]],
+    camps:[['creep',-40,40,3],['creep',40,-40,3],['creep',0,-20,2],['boss',0,16,1]],
+    merchants:[[56,56],[-56,-56]], obelisks:[['war',0,-44],['gold',44,18],['sight',-44,-18]],
+    mercCamps:[[50,-50],[-50,50]], superMines:[[64,-64],[-64,64]] },
 };
 let chosenSkirmishMap = 'valley', _builtSkirmishMap = null;
 function buildSkirmishBase(o, B, mirror){
@@ -924,7 +931,7 @@ function showHeroPick(){
   }
   const skRow = $sec('hp-skmap');
   if (skRow){ skRow.innerHTML = '';
-    for (const mk of ['duel','valley','frontier']){ const M = SKIRMISH_MAPS[mk];
+    for (const mk of ['duel','valley','frontier','goldrush']){ const M = SKIRMISH_MAPS[mk];
       optBtn(skRow, mk===chosenSkirmishMap, `${M.name} · ${M.size}`, M.desc, () => { chosenSkirmishMap = mk; }); } }
   const tdRow = $sec('hp-tdmap');
   if (tdRow){ tdRow.innerHTML = '';
@@ -1061,7 +1068,7 @@ if (_params.get('leapdiag')){                     // ?leapdiag → force a Warde
 } else if (!_test){
   if (_params.get('moba')) chosenMode = 'moba';   // ?moba=1 → start the lane map
   if (_params.get('td')) chosenMode = 'td';       // ?td=1 → start Tower Defense
-  if (_params.get('skmap') && SKIRMISH_MAPS[_params.get('skmap')]) chosenSkirmishMap = _params.get('skmap');   // ?skmap=duel|valley|frontier
+  if (_params.get('skmap') && SKIRMISH_MAPS[_params.get('skmap')]) chosenSkirmishMap = _params.get('skmap');   // ?skmap=duel|valley|frontier|goldrush
   if (_params.get('tdmap') && TD_MAPS[_params.get('tdmap')]) chosenTdMap = _params.get('tdmap');   // ?tdmap=serpent|switchback|longmarch|spiral|crossroads|maw
   const _h = _params.get('hero');                 // ?hero=warden auto-picks (for screenshots / debug — skips auth)
   const _mp = _params.get('mp');                   // ?mp=auth|menu|lobby|room → jump to a multiplayer screen (debug/screenshots)
@@ -1399,7 +1406,7 @@ if (_test){
   const mobaOk = _mTowers===26 && _mL5===26 && _mKeeps===2 && !!MOBA_LANES && MOBA_LANES.length===3 && S.state.obstacles.length>0 && S.units().length > _mu0+10;   // 3 lanes×3 + 4 keep-guard towers, per side
   // SKIRMISH MAPS: every map def builds cleanly with both keeps + its features, no errors
   let skmapOk=false; { const _eSk=(window.__errs||[]).length; let ok=true;
-    for (const mk of ['duel','valley','frontier']){ const def=SKIRMISH_MAPS[mk]; S.state.mode='skirmish'; S.resetWorld(); resetAI();
+    for (const mk of ['duel','valley','frontier','goldrush']){ const def=SKIRMISH_MAPS[mk]; S.state.mode='skirmish'; S.resetWorld(); resetAI();
       try { buildSkirmishMap(def); } catch(e){ ok=false; }
       const pk=S.buildings().some(b=>b.owner===PLAYER&&b.type==='keep'), ek=S.buildings().some(b=>b.owner===ENEMY&&b.type==='keep');
       const camps=(def.camps||[]).length, mines=S.nodes.filter(n=>n.rich).length;
