@@ -275,6 +275,9 @@ const TD_MAPS = {
   crossroads: { key:'crossroads', name:'Crossroads',      size:'Hard',
     desc:'A short, fast straight-shot — high pressure, build wide', core:{x:0,z:120},
     road:[{x:0,z:-130},{x:-54,z:-60},{x:54,z:-10},{x:-32,z:52},{x:0,z:120}] },
+  maw:        { key:'maw',        name:'The Maw',         size:'Hard',
+    desc:'Wide zigzag funnels into a tight final corridor — stack the kill-zone before the Core', core:{x:0,z:132},
+    road:[{x:-130,z:-130},{x:130,z:-118},{x:-110,z:-72},{x:118,z:-40},{x:-86,z:-4},{x:0,z:24},{x:0,z:64},{x:0,z:100},{x:0,z:132}] },
 };
 let chosenTdMap = 'serpent';
 const TD_TOTAL = 100;                          // number of waves to survive
@@ -925,7 +928,7 @@ function showHeroPick(){
       optBtn(skRow, mk===chosenSkirmishMap, `${M.name} · ${M.size}`, M.desc, () => { chosenSkirmishMap = mk; }); } }
   const tdRow = $sec('hp-tdmap');
   if (tdRow){ tdRow.innerHTML = '';
-    for (const mk of ['serpent','switchback','longmarch','spiral','crossroads']){ const M = TD_MAPS[mk];
+    for (const mk of ['serpent','switchback','longmarch','spiral','crossroads','maw']){ const M = TD_MAPS[mk];
       optBtn(tdRow, mk===chosenTdMap, `${M.name} · ${M.size}`, M.desc, () => { chosenTdMap = mk; }); } }
   const rr = $sec('hp-race');
   if (rr){ rr.innerHTML = '';
@@ -1059,7 +1062,7 @@ if (_params.get('leapdiag')){                     // ?leapdiag → force a Warde
   if (_params.get('moba')) chosenMode = 'moba';   // ?moba=1 → start the lane map
   if (_params.get('td')) chosenMode = 'td';       // ?td=1 → start Tower Defense
   if (_params.get('skmap') && SKIRMISH_MAPS[_params.get('skmap')]) chosenSkirmishMap = _params.get('skmap');   // ?skmap=duel|valley|frontier
-  if (_params.get('tdmap') && TD_MAPS[_params.get('tdmap')]) chosenTdMap = _params.get('tdmap');   // ?tdmap=serpent|switchback|longmarch|spiral|crossroads
+  if (_params.get('tdmap') && TD_MAPS[_params.get('tdmap')]) chosenTdMap = _params.get('tdmap');   // ?tdmap=serpent|switchback|longmarch|spiral|crossroads|maw
   const _h = _params.get('hero');                 // ?hero=warden auto-picks (for screenshots / debug — skips auth)
   const _mp = _params.get('mp');                   // ?mp=auth|menu|lobby|room → jump to a multiplayer screen (debug/screenshots)
   if (_h && HERO_CLASSES[_h]){ chooseHero(_h);
@@ -1453,6 +1456,15 @@ if (_test){
     const shards = S.units().filter(u=>u._td && u.alive && !u._tdSplit).length;
     tdSplitOk = hadSplit && sp && sp.alive===false && queuedOne && drained && shards>=2 && (window.__errs||[]).length===_eSp;
     tdActive=false; S.state.mode='skirmish'; }
+  // TD MAPS: every map (incl. the new "Maw") builds a Core + a valid road with no errors
+  let tdMapsOk=false; { const _eM=(window.__errs||[]).length; let ok=true;
+    for (const mk of ['serpent','switchback','longmarch','spiral','crossroads','maw']){
+      S.state.mode='td'; S.resetWorld(); resetAI();
+      try { buildTdMap(TD_MAPS[mk]); } catch(e){ ok=false; }
+      const core = S.buildings().some(b=>b.owner===PLAYER && b.type==='keep');
+      if (!core || !TD_MAPS[mk].road || TD_MAPS[mk].road.length<2) ok=false; }
+    tdMapsOk = ok && (window.__errs||[]).length===_eM;
+    tdActive=false; S.state.mode='skirmish'; }
   // TOWER TARGET PRIORITY: a tower picks its victim by mode (Closest/First/Last/Strongest)
   let towerTargetOk=false; { const _eT=(window.__errs||[]).length;
     S.state.mode='td'; S.resetWorld(); resetAI(); buildTdMap();
@@ -1475,7 +1487,7 @@ if (_test){
     setLang('ru'); const langRu = getLang()==='ru'; setLang('en'); const langEn = getLang()==='en';
     setVolume(_v0); setLang(_l0);                                         // restore so the live UI is unaffected
     settingsOk = volSet && volHi && volLo && langRu && langEn; }
-  document.title = `TEST gold=${Math.floor(S.state.res[0].gold)} pUnits=${pU} status=${S.state.status} heroes=${heroes} fly=${fly} creeps=${creeps} boss=${boss} skmapOk=${skmapOk} tdOk=${tdOk} enemiesOk=${enemiesOk} tdPowersOk=${tdPowersOk} tdSplitOk=${tdSplitOk} towerTargetOk=${towerTargetOk} updateOk=${updateOk} settingsOk=${settingsOk} abilOk=${abilOk} castOk=${castOk} flyH=${gwFlyH} itemOk=${itemOk} shopOk=${shopOk} obeliskOk=${obeliskOk} spireOk=${spireOk} alertOk=${alertOk} garrisonOk=${garrisonOk} xpDmgOk=${xpDmgOk} vetDmgOk=${vetDmgOk} xpBldOk=${xpBldOk} superOk=${superOk} campOk=${campOk} autoCastOk=${autoCastOk} leadXpOk=${leadXpOk} repairBtnOk=${repairBtnOk} bUpOk=${bUpOk} diffOk=${diffOk} tower5Ok=${tower5Ok} frostTowerOk=${frostTowerOk} talentOk=${talentOk} activeOk=${activeOk} wardOk=${wardOk} raceOk=${raceOk} championOk=${championOk} patrolOk=${patrolOk} queueOk=${queueOk} stanceOk=${stanceOk} mercCampOk=${mercCampOk} formationOk=${formationOk} qolOk=${qolOk} announceOk=${announceOk} itemsOk=${itemsOk} sellOk=${sellOk} heroSkillsOk=${heroSkillsOk} ultRevivalOk=${ultRevivalOk} autoReviveOk=${autoReviveOk} skillsAllOk=${skillsAllOk}(${castWins}/${castTries}) newHeroOk=${newHeroOk} vortexOk=${vortexOk} rampageOk=${rampageOk} singularityOk=${singularityOk} aspdOk=${aspdOk} runeOk=${runeOk} botShopOk=${botShopOk} activeItemOk=${activeItemOk} mobaOk=${mobaOk} AI[towers=${eTowers},fighters=${eFighters},moving=${eMoving},heroes=${eHeroes}]${errs}`;
+  document.title = `TEST gold=${Math.floor(S.state.res[0].gold)} pUnits=${pU} status=${S.state.status} heroes=${heroes} fly=${fly} creeps=${creeps} boss=${boss} skmapOk=${skmapOk} tdOk=${tdOk} enemiesOk=${enemiesOk} tdPowersOk=${tdPowersOk} tdSplitOk=${tdSplitOk} tdMapsOk=${tdMapsOk} towerTargetOk=${towerTargetOk} updateOk=${updateOk} settingsOk=${settingsOk} abilOk=${abilOk} castOk=${castOk} flyH=${gwFlyH} itemOk=${itemOk} shopOk=${shopOk} obeliskOk=${obeliskOk} spireOk=${spireOk} alertOk=${alertOk} garrisonOk=${garrisonOk} xpDmgOk=${xpDmgOk} vetDmgOk=${vetDmgOk} xpBldOk=${xpBldOk} superOk=${superOk} campOk=${campOk} autoCastOk=${autoCastOk} leadXpOk=${leadXpOk} repairBtnOk=${repairBtnOk} bUpOk=${bUpOk} diffOk=${diffOk} tower5Ok=${tower5Ok} frostTowerOk=${frostTowerOk} talentOk=${talentOk} activeOk=${activeOk} wardOk=${wardOk} raceOk=${raceOk} championOk=${championOk} patrolOk=${patrolOk} queueOk=${queueOk} stanceOk=${stanceOk} mercCampOk=${mercCampOk} formationOk=${formationOk} qolOk=${qolOk} announceOk=${announceOk} itemsOk=${itemsOk} sellOk=${sellOk} heroSkillsOk=${heroSkillsOk} ultRevivalOk=${ultRevivalOk} autoReviveOk=${autoReviveOk} skillsAllOk=${skillsAllOk}(${castWins}/${castTries}) newHeroOk=${newHeroOk} vortexOk=${vortexOk} rampageOk=${rampageOk} singularityOk=${singularityOk} aspdOk=${aspdOk} runeOk=${runeOk} botShopOk=${botShopOk} activeItemOk=${activeItemOk} mobaOk=${mobaOk} AI[towers=${eTowers},fighters=${eFighters},moving=${eMoving},heroes=${eHeroes}]${errs}`;
 }
 // re-apply camera focus last so ?foc wins over the hero-pick's auto-focus (debug screenshots)
 if (_foc){ const [fx,fz] = _foc.split(',').map(Number); if (!isNaN(fx)&&!isNaN(fz)) focusOn(fx, fz); }
