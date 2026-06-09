@@ -373,6 +373,7 @@ const TD_ENEMIES = {
   wraith: { type:'galewing', hp:0.95, speed:1.4,  scale:1.0,  bounty:1.5,  glow:0xc79bff, flying:true, icon:'👻', label:'WRAITHS — flying (cannons miss!)' },
   splitter:{ type:'knight',  hp:1.6,  speed:0.95, scale:1.1,  bounty:1.3,  glow:0x7fffd0, icon:'🔱', label:'SPLITTERS — split when slain!', split:{ arch:'shard', count:2 } },
   shard:   { type:'soldier', hp:0.3,  speed:1.7,  scale:0.6,  bounty:0.4,  glow:0x7fffd0, icon:'🔹', label:null },
+  mender:  { type:'cleric',  hp:1.5,  speed:0.95, scale:1.0,  bounty:1.6,  glow:0x7fe0a0, icon:'✚', label:'MENDERS — heal the horde, kill them first!', heal:30, healR:16 },
 };
 function tintEnemy(u, color){ try { u.mesh.traverse(o=>{ if (o.isMesh && o.material && !o._tdTint){
   o.material = o.material.clone(); if (o.material.emissive){ o.material.emissive.setHex(color); o.material.emissiveIntensity = 0.7; } o._tdTint = true; } }); } catch(e){} }
@@ -386,6 +387,7 @@ function tdWaveComposition(w){
     if (w>=3){ const r=Math.floor(n*0.30); counts.push({ arch:'runner', count:r }); grunts-=r; }
     if (w>=6){ const b=Math.floor(n*0.20); counts.push({ arch:'brute',  count:b }); grunts-=b; }
     if (w>=5){ const sp=Math.max(1, Math.floor(n*0.15)); counts.push({ arch:'splitter', count:sp }); grunts-=sp; }   // splitters from w5
+    if (w>=8){ counts.push({ arch:'mender', count:Math.min(3, 1+Math.floor(w/22)) }); }                              // menders from w8 (extra support)
     counts.push({ arch:'grunt', count:Math.max(1, grunts) });
   }
   if (w>=8 && w%4===0) counts.push({ arch:'wraith', count:Math.min(10, 3+Math.floor(w/8)) });
@@ -422,6 +424,7 @@ function spawnTdEnemy(spec, at){
   if (!u) return;
   u._td = true; u._tdBounty = spec.bounty; u.isCreep = true; u._tdWp = (at && at.wp) || 1;   // own waypoint follower → never freezes
   u._tdHpMul = spec.hpMul||1; if (A.split) u._tdSplit = A.split;                              // splitter: spawns shards when slain
+  if (A.heal){ u._tdHeal = A.heal; u._tdHealR = A.healR||14; }                                 // mender: heals nearby marchers each tick
   u.maxHp = Math.round(u.maxHp * (spec.hpMul||1) * A.hp); u.hp = u.maxHp;
   u.speed = (u.speed || 9) * A.speed;
   let sc = A.scale;
@@ -482,6 +485,17 @@ function updateTd(dt){
     let wp = tdRoad[u._tdWp] || tdCore;
     if (Math.hypot(u.mesh.position.x-wp.x, u.mesh.position.z-wp.z) < 6 && u._tdWp < tdRoad.length-1){ u._tdWp++; wp = tdRoad[u._tdWp] || tdCore; }
     u.target = null; u.attackMove = false; u.st = 'move'; u.tx = wp.x; u.tz = wp.z;   // re-assert the heading every tick → guaranteed forward progress
+  }
+  // Mender enemies: heal nearby wounded marchers each tick (kill them first or the horde sustains)
+  for (const m of S.units()){
+    if (!m._td || !m.alive || !m._tdHeal) continue;
+    const r = m._tdHealR||14;
+    for (const o of S.units()){
+      if (o===m || !o._td || !o.alive || o.hp>=o.maxHp) continue;
+      if (Math.hypot(o.mesh.position.x-m.mesh.position.x, o.mesh.position.z-m.mesh.position.z) > r) continue;
+      o.hp = Math.min(o.maxHp, o.hp + m._tdHeal*dt);
+    }
+    if (Math.random() < dt*3) fxBurst(new THREE.Vector3(m.mesh.position.x, m.mesh.position.y+1.6, m.mesh.position.z), '#7fe0a0', 4, 2, 3);
   }
   // emit the current wave's queue, staggered
   if (tdQueue.length){ tdSpawnT -= dt; if (tdSpawnT<=0){ tdSpawnT = 0.55; spawnTdEnemy(tdQueue.shift()); } }
@@ -1480,6 +1494,16 @@ if (_test){
     const shards = S.units().filter(u=>u._td && u.alive && !u._tdSplit).length;
     tdSplitOk = hadSplit && sp && sp.alive===false && queuedOne && drained && shards>=2 && (window.__errs||[]).length===_eSp;
     tdActive=false; S.state.mode='skirmish'; }
+  // MENDER enemy: heals a wounded marcher standing nearby each updateTd tick
+  let tdMenderOk=false; { const _eMn=(window.__errs||[]).length;
+    S.state.mode='td'; S.resetWorld(); resetAI(); buildTdMap(); S.state.status='play';
+    const men = spawnTdEnemy({arch:'mender', hpMul:1, bounty:5});
+    const ally = spawnTdEnemy({arch:'grunt', hpMul:1, bounty:5});
+    ally.mesh.position.set(men.mesh.position.x+3, men.mesh.position.y, men.mesh.position.z);   // within heal radius
+    ally.hp = Math.max(1, Math.floor(ally.maxHp*0.4)); const hp0 = ally.hp;
+    updateTd(0.5);                                              // mender heals the wounded ally
+    tdMenderOk = !!(men && men._tdHeal) && ally.alive && ally.hp > hp0 && (window.__errs||[]).length===_eMn;
+    tdActive=false; S.state.mode='skirmish'; }
   // TD MAPS: every map (incl. the new "Maw") builds a Core + a valid road with no errors
   let tdMapsOk=false; { const _eM=(window.__errs||[]).length; let ok=true;
     for (const mk of ['serpent','switchback','longmarch','spiral','crossroads','maw']){
@@ -1520,7 +1544,7 @@ if (_test){
     setLang('ru'); const langRu = getLang()==='ru'; setLang('en'); const langEn = getLang()==='en';
     setVolume(_v0); setLang(_l0);                                         // restore so the live UI is unaffected
     settingsOk = volSet && volHi && volLo && langRu && langEn; }
-  document.title = `TEST gold=${Math.floor(S.state.res[0].gold)} pUnits=${pU} status=${S.state.status} heroes=${heroes} fly=${fly} creeps=${creeps} boss=${boss} skmapOk=${skmapOk} tdOk=${tdOk} enemiesOk=${enemiesOk} tdPowersOk=${tdPowersOk} tdSplitOk=${tdSplitOk} tdMapsOk=${tdMapsOk} tdEndlessOk=${tdEndlessOk} towerTargetOk=${towerTargetOk} updateOk=${updateOk} settingsOk=${settingsOk} abilOk=${abilOk} castOk=${castOk} flyH=${gwFlyH} itemOk=${itemOk} shopOk=${shopOk} obeliskOk=${obeliskOk} spireOk=${spireOk} alertOk=${alertOk} garrisonOk=${garrisonOk} xpDmgOk=${xpDmgOk} vetDmgOk=${vetDmgOk} xpBldOk=${xpBldOk} superOk=${superOk} campOk=${campOk} autoCastOk=${autoCastOk} leadXpOk=${leadXpOk} repairBtnOk=${repairBtnOk} bUpOk=${bUpOk} diffOk=${diffOk} tower5Ok=${tower5Ok} frostTowerOk=${frostTowerOk} talentOk=${talentOk} activeOk=${activeOk} wardOk=${wardOk} raceOk=${raceOk} championOk=${championOk} patrolOk=${patrolOk} queueOk=${queueOk} stanceOk=${stanceOk} mercCampOk=${mercCampOk} formationOk=${formationOk} qolOk=${qolOk} announceOk=${announceOk} itemsOk=${itemsOk} sellOk=${sellOk} heroSkillsOk=${heroSkillsOk} ultRevivalOk=${ultRevivalOk} autoReviveOk=${autoReviveOk} skillsAllOk=${skillsAllOk}(${castWins}/${castTries}) newHeroOk=${newHeroOk} vortexOk=${vortexOk} drainOk=${drainOk} rampageOk=${rampageOk} singularityOk=${singularityOk} aspdOk=${aspdOk} runeOk=${runeOk} botShopOk=${botShopOk} activeItemOk=${activeItemOk} mobaOk=${mobaOk} AI[towers=${eTowers},fighters=${eFighters},moving=${eMoving},heroes=${eHeroes}]${errs}`;
+  document.title = `TEST gold=${Math.floor(S.state.res[0].gold)} pUnits=${pU} status=${S.state.status} heroes=${heroes} fly=${fly} creeps=${creeps} boss=${boss} skmapOk=${skmapOk} tdOk=${tdOk} enemiesOk=${enemiesOk} tdPowersOk=${tdPowersOk} tdSplitOk=${tdSplitOk} tdMenderOk=${tdMenderOk} tdMapsOk=${tdMapsOk} tdEndlessOk=${tdEndlessOk} towerTargetOk=${towerTargetOk} updateOk=${updateOk} settingsOk=${settingsOk} abilOk=${abilOk} castOk=${castOk} flyH=${gwFlyH} itemOk=${itemOk} shopOk=${shopOk} obeliskOk=${obeliskOk} spireOk=${spireOk} alertOk=${alertOk} garrisonOk=${garrisonOk} xpDmgOk=${xpDmgOk} vetDmgOk=${vetDmgOk} xpBldOk=${xpBldOk} superOk=${superOk} campOk=${campOk} autoCastOk=${autoCastOk} leadXpOk=${leadXpOk} repairBtnOk=${repairBtnOk} bUpOk=${bUpOk} diffOk=${diffOk} tower5Ok=${tower5Ok} frostTowerOk=${frostTowerOk} talentOk=${talentOk} activeOk=${activeOk} wardOk=${wardOk} raceOk=${raceOk} championOk=${championOk} patrolOk=${patrolOk} queueOk=${queueOk} stanceOk=${stanceOk} mercCampOk=${mercCampOk} formationOk=${formationOk} qolOk=${qolOk} announceOk=${announceOk} itemsOk=${itemsOk} sellOk=${sellOk} heroSkillsOk=${heroSkillsOk} ultRevivalOk=${ultRevivalOk} autoReviveOk=${autoReviveOk} skillsAllOk=${skillsAllOk}(${castWins}/${castTries}) newHeroOk=${newHeroOk} vortexOk=${vortexOk} drainOk=${drainOk} rampageOk=${rampageOk} singularityOk=${singularityOk} aspdOk=${aspdOk} runeOk=${runeOk} botShopOk=${botShopOk} activeItemOk=${activeItemOk} mobaOk=${mobaOk} AI[towers=${eTowers},fighters=${eFighters},moving=${eMoving},heroes=${eHeroes}]${errs}`;
 }
 // re-apply camera focus last so ?foc wins over the hero-pick's auto-focus (debug screenshots)
 if (_foc){ const [fx,fz] = _foc.split(',').map(Number); if (!isNaN(fx)&&!isNaN(fz)) focusOn(fx, fz); }
