@@ -1,1 +1,1 @@
-{ "version": "1.2.7", "build": 20260625, "notes": "Settings panel (volume slider / mute / language) from the pause menu + master-volume audio; test determinism fixes" }
+{ "version": "1.2.8", "build": 20260626, "notes": "RAMPAGE — personal kill streaks grant an escalating dmg+attack-speed buff (Killing Spree to Godlike); resets on death" }

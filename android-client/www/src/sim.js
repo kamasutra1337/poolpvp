@@ -703,6 +703,26 @@ export function dealDamage(t, dmg, attacker){
 const STREAK_TIERS = { 3:'Killing Spree', 4:'Dominating', 5:'Rampage', 7:'Unstoppable', 9:'Legendary', 12:'GODLIKE' };
 const STREAK_COLOR = { 3:'#ffd24a', 4:'#ffb03a', 5:'#ff8a3a', 7:'#ff5a3a', 9:'#ff3a6a', 12:'#c79bff' };
 function announceBanner(owner, text, color, sound, v){ state.announce = { text, color, owner, age:0 }; if (owner===PLAYER) sfx(sound||'done', v); }
+// personal kill-streak "RAMPAGE": consecutive kills since the hero last died grant an escalating, refreshing
+// combat buff (bonus damage + attack speed) via the shared buff fields + a banner — the killing-spree power fantasy.
+const RAMPAGE_TIERS = [
+  { n:2, name:'KILLING SPREE', dmg:0.10, haste:0.16, color:'#ffd24a' },
+  { n:4, name:'DOMINATING',    dmg:0.16, haste:0.24, color:'#ffb03a' },
+  { n:6, name:'UNSTOPPABLE',   dmg:0.24, haste:0.34, color:'#ff7a3a' },
+  { n:9, name:'GODLIKE',       dmg:0.34, haste:0.46, color:'#ff4a6a' },
+];
+const RAMPAGE_DUR = 12;   // buff window, refreshed on each kill — fades if you stop fighting (streak itself lasts until death)
+function rampageTier(ks){ let t=null; for (const r of RAMPAGE_TIERS) if (ks>=r.n) t=r; return t; }
+function applyRampage(h){
+  const tier = rampageTier(h._ks||0); if (!tier) return;
+  h.buffDmg = Math.max(h.buffDmg||0, tier.dmg);
+  h.buffHaste = Math.max(h.buffHaste||0, tier.haste);
+  h.buffT = Math.max(h.buffT||0, RAMPAGE_DUR);
+  if ((h._ks) === tier.n){                                       // announce only on the kill that first reaches a tier
+    announceBanner(h.owner, (h.owner===ENEMY?'ENEMY ':'')+tier.name+(h._ks>=4?` ×${h._ks}`:''), tier.color, 'multikill', Math.min(4, h._ks-1));
+    if (h.mesh) FX.pillar(h.mesh.position.x, worldHeight(h.mesh.position.x, h.mesh.position.z), h.mesh.position.z, tier.color, 4, 0.9, 1);
+  }
+}
 function creditKill(owner){
   if (!state.firstBlood){ state.firstBlood = true; announceBanner(owner, (owner===PLAYER?'':'ENEMY ')+'FIRST BLOOD!', owner===PLAYER?'#ff6a6a':'#ff9a6a', 'firstblood'); }
   const s = state.streak[owner];
@@ -761,6 +781,10 @@ function die(e, killer){
   if (e.owner===PLAYER && e.kind==='unit') state.stats.lost++;
   // kill streaks / First Blood — only opposing-faction unit & hero kills count (not neutral creeps)
   if (killer && killer.kind==='unit' && killer.owner!==NEUTRAL && e.kind==='unit' && e.owner!==NEUTRAL && e.owner!==killer.owner) creditKill(killer.owner);
+  // personal RAMPAGE streak: a hero slaying an enemy hero builds an escalating buff; dying ends it
+  if (killer && killer.isHero && e.isHero && e.owner!==killer.owner && killer.owner!==undefined && killer.owner!==NEUTRAL){
+    killer._ks = (killer._ks||0) + 1; applyRampage(killer); }
+  if (e.isHero) e._ks = 0;
   // gold bounty for slaying neutral monsters (XP/veterancy come from damage dealt, in dealDamage)
   if (killer && killer.alive && killer.kind==='unit' && e.kind==='unit'){
     if (e.bounty && e.owner===NEUTRAL && state.res[killer.owner]){
