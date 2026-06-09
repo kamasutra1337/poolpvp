@@ -300,8 +300,9 @@ const TD_ABILITIES = {
   freeze:{ name:'Freeze', slow:0.32, dur:4.5, cdMax:34 },
   goldrush:{ name:'Gold Rush', cdMax:30 },      // instant bounty so you can afford a clutch tower/upgrade
   repair:{ name:'Repair Core', heal:4, cdMax:50 },  // claw back lives — long cooldown so it's a save, not a crutch
+  overcharge:{ name:'Overcharge', dur:6, mul:0.4, cdMax:46 },   // all your towers fire ~2.5× faster for 6s — panic button for a big wave/boss
 };
-const TD_CD0 = () => ({ meteor:0, freeze:0, goldrush:0, repair:0 });
+const TD_CD0 = () => ({ meteor:0, freeze:0, goldrush:0, repair:0, overcharge:0 });
 let tdCd = TD_CD0();
 function tdCast(id){
   if (S.state.mode!=='td' || !tdActive || S.state.status!=='play' || tdCd[id]>0) return;
@@ -329,6 +330,11 @@ function tdCast(id){
     const c = tdCore, gy = worldHeight(c.x, c.z);
     fxShock(c.x, gy, c.z, '#7fe0a0', 12, 0.6); fxBurst(new THREE.Vector3(c.x, gy+2, c.z), '#7fe0a0', 20, 8, 5);
     S.state.announce = { text:`❤ CORE REPAIRED · ${tdLives} left`, color:'#7fe0a0', owner:PLAYER, age:0 }; sfx('level');
+  } else if (id==='overcharge'){
+    S.state.tdOvercharge = A.dur; S.state.tdOverMul = A.mul;     // every player tower reloads faster for A.dur (sim reads these)
+    const c = tdCore, gy = worldHeight(c.x, c.z);
+    fxShock(c.x, gy, c.z, '#ffe04a', 16, 0.5); fxBurst(new THREE.Vector3(c.x, gy+2, c.z), '#ffe04a', 26, 12, 6);
+    S.state.announce = { text:'⚡ OVERCHARGE!', color:'#ffe04a', owner:PLAYER, age:0 }; sfx('zap');
   }
   tdCd[id] = A.cdMax;
 }
@@ -360,7 +366,7 @@ function buildTdMap(def){
   S.state.res[PLAYER].gold = 500; S.state.res[PLAYER].wood = 360;   // starting build fund
   S.recomputeFood();
   tdLivesMax = 20; tdLives = tdLivesMax; tdWave = 0; tdQueue = []; tdSpawnT = 0; tdBetweenT = 3; tdActive = true;   // first wave after 3s
-  S.state.tdSplits = [];   // clear any pending splitter shards from a prior match
+  S.state.tdSplits = []; S.state.tdOvercharge = 0;   // clear pending splitter shards + any Overcharge from a prior match
   tdCd = TD_CD0();
   S.state.tdBetween = false;
   focusOn(tdCore.x*0.35, tdCore.z*0.2);
@@ -467,6 +473,7 @@ function updateTd(dt){
   if (S.state.mode!=='td' || !tdActive) return;
   renderTdHud();
   for (const k in tdCd) tdCd[k] = Math.max(0, tdCd[k] - dt);   // tick power cooldowns
+  if (S.state.tdOvercharge>0) S.state.tdOvercharge = Math.max(0, S.state.tdOvercharge - dt);   // Overcharge window
   S.state.tdCd = tdCd;                                          // expose for the HUD buttons
   if (S.state.status!=='play') return;
   drainTdSplits();   // slain Splitters → spawn their shards before this frame's marcher pass
@@ -1522,7 +1529,8 @@ if (_test){
     const g0 = S.state.res[PLAYER].gold; tdCast('goldrush'); const goldRushOk = S.state.res[PLAYER].gold > g0 && tdCd.goldrush>0;
     tdLives = 5; tdCast('repair'); const repairOk = tdLives === 9 && tdCd.repair>0;        // +4 heal, capped at tdLivesMax(20)
     tdLives = tdLivesMax; const before = tdLives; tdCd.repair = 0; tdCast('repair'); const repairCapOk = tdLives === before && tdCd.repair===0;   // full → no-op, cooldown not wasted
-    tdPowersOk = meteorHit && froze && goldRushOk && repairOk && repairCapOk && (window.__errs||[]).length===_eP;
+    S.state.tdOvercharge = 0; tdCast('overcharge'); const overOk = S.state.tdOvercharge > 0 && (S.state.tdOverMul||1) < 1 && tdCd.overcharge>0;   // boosts tower fire rate for a window
+    tdPowersOk = meteorHit && froze && goldRushOk && repairOk && repairCapOk && overOk && (window.__errs||[]).length===_eP;
     tdActive=false; S.state.mode='skirmish'; }
   // SPLITTER enemy: slaying one records a split (sim) that updateTd drains into 2 shards mid-road
   let tdSplitOk=false; { const _eSp=(window.__errs||[]).length;

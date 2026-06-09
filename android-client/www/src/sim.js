@@ -1805,7 +1805,8 @@ function updateBuilding(b, dt){
   if (b.dmg>0 && b.state==='done' && b.cool<=0){
     const t = towerTarget(b);
     if (t){
-      b.cool=b.atkCd;
+      b.cool = b.atkCd * ((state.tdOvercharge>0 && b.owner===PLAYER) ? (state.tdOverMul||0.4) : 1);   // Overcharge power: faster reload
+
       const fdmg = b.dmg + (b.garrison ? b.garrison.length : 0) * GARRISON_DMG;   // garrisoned units boost the tower
       const from=b.mesh.position.clone().setY(b.mesh.position.y+11);
       const to=t.mesh.position.clone().setY(t.mesh.position.y+1.2);

@@ -136,6 +136,7 @@ export function updateCard(){
       add('td:goldrush', 'Gold Rush', '💰', (cd.goldrush||0)<=0, cd.goldrush>0?Math.ceil(cd.goldrush)+'s':'ready', ()=> window.tdCast && window.tdCast('goldrush'), t('Instant gold injection — afford a clutch tower or upgrade (scales with wave)'));
       const coreFull = (S.state.tdLives||0) >= (S.state.tdLivesMax||20);
       add('td:repair', 'Repair Core', '🔧', (cd.repair||0)<=0 && !coreFull, coreFull?'full':(cd.repair>0?Math.ceil(cd.repair)+'s':'ready'), ()=> window.tdCast && window.tdCast('repair'), t('Restore Core lives — long cooldown, use it as a save'));
+      add('td:overcharge', 'Overcharge', '⚡', (cd.overcharge||0)<=0, cd.overcharge>0?Math.ceil(cd.overcharge)+'s':'ready', ()=> window.tdCast && window.tdCast('overcharge'), t('All your towers fire much faster for a few seconds — burst down a big wave or boss'));
       if (S.state.tdCanCall) add('tdwave', 'Call Wave', '⚑', true, '+gold', ()=> window.tdCallWave && window.tdCallWave(), t('Start the next wave now — stack waves for bonus gold'));
       return renderCmds(specs);
     }
