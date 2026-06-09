@@ -1168,6 +1168,12 @@ export function castAbility(h, id, x, z){
         if (o.kind==='unit') o.slow = { mul: ab.slow, t: ab.slowT };
         FX.burst(o.mesh.position.clone().setY(o.mesh.position.y+1.2), ab.color, 6, 2, 3); }
       sfx('zap');
+    } else if (ab.kind==='bleed'){                           // REND: damage + a DoT scaled to the target's MAX HP (anti-tank; reuses the burn tick)
+      for (const o of enemiesInRadius()){ if (o.kind!=='unit') continue;
+        dealDamage(o, ab.dmg + lvlBonus*0.3, h);
+        if (o.alive) applyBurn(o, Math.max(4, Math.round((o.maxHp||100) * (ab.bleedPct||0.04))), h);   // bleed dps = % of max HP
+        FX.burst(o.mesh.position.clone().setY(o.mesh.position.y+1.2), ab.color, 6, 2, 3); }
+      sfx('hit');
     } else if (ab.kind==='drain'){                           // SOUL SIPHON: damage enemies in radius, heal the caster for a fraction of damage dealt
       let dealt = 0;
       for (const o of enemiesInRadius()){ const before=o.hp; dealDamage(o, ab.dmg + lvlBonus*0.5, h); dealt += Math.max(0, before - o.hp);

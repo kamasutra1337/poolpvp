@@ -76,6 +76,9 @@ export const HERO_CLASSES = {
   revenant:   { key:'revenant',   name:'Revenant',   model:'Mage',   accent:'#9a5cff', visualAs:'archon', role:'Lifedrain',
     hp:520, dmg:30, range:17, atk:'ranged', atkType:'magic', armor:'light', speed:8.6, mana:460, manaRegen:11,
     abilities:['soulsiphon','frostnova','shadowstorm'], desc:'Lifedrain caster — siphons life from foes to sustain, chills them, then unleashes a shadow storm' },
+  ravager:    { key:'ravager',    name:'Ravager',    model:'Knight', accent:'#b5392b', visualAs:'warden', role:'Anti-tank',
+    hp:660, dmg:34, range:2.8, atk:'melee', atkType:'normal', armor:'medium', speed:9.0, mana:280, manaRegen:8,
+    abilities:['rend','bloodthirst','quakeslam'], desc:'Anti-tank bruiser — Rend bleeds out the beefiest foes, then sustains & shatters the ground' },
 };
 // MOBA economy — gold from kills (last-hit/farm), hero bounties (+streak), structures, and recall
 export const ECON = {
@@ -96,7 +99,7 @@ export const ECON = {
   megaMax: 4,            // cap on mega-creep buff stacks
   multiKillWindow: 4.5,  // seconds between kills to chain a multi-kill
 };
-export const HERO_PICKS = ['warden','archon','nightshade','guardian','seraph','reaper','gunner','bruiser','sorceress','beastmaster','juggernaut','oracle','pyromancer','harbinger','revenant'];
+export const HERO_PICKS = ['warden','archon','nightshade','guardian','seraph','reaper','gunner','bruiser','sorceress','beastmaster','juggernaut','oracle','pyromancer','harbinger','revenant','ravager'];
 // per-(class × race) ability sets — every hero of every race plays differently (human Warden stays the classic set)
 export const HERO_ABILITIES = {
   warden:     { human:['warstrike','rally','bulwark'], orc:['harpoon','bloodthirst','quakeslam'], elf:['bladedash','moonward','bladestorm'] },
@@ -143,6 +146,7 @@ export const ABILITIES = {
   frostnova: { name:'Frost Nova', icon:'❄', cd:11, radius:8,  dmg:30, kind:'slow', slow:0.45, slowT:4, unlock:2, color:'#bfe9ff', desc:'AoE frost: damages & slows enemies' },
   glacialrift:{ name:'Glacial Rift', icon:'❄', cd:13, radius:9, dmg:34, kind:'vortex', pull:11, slow:0.5, slowT:3.5, unlock:2, color:'#7fe0ff', desc:'DRAG nearby enemies toward the rift — damage & chill (Harbinger gather)' },
   soulsiphon: { name:'Soul Siphon', icon:'💜', cd:9, radius:8, dmg:40, kind:'drain', drain:0.6, unlock:1, color:'#9a5cff', desc:'SIPHON life from all nearby enemies — damage them & heal yourself for 60% dealt' },
+  rend:       { name:'Rend', icon:'🩸', cd:8, radius:6, dmg:30, kind:'bleed', bleedPct:0.05, unlock:1, color:'#c0392b', desc:'Tear nearby foes — damage + a heavy BLEED scaled to their max HP (shreds tanks)' },
   tempest:   { name:'Tempest',    icon:'✺', cd:32, radius:12, dmg:74, kind:'storm', stun:1.2, unlock:4, color:'#cfe8ff', desc:'ULTIMATE: a storm devastates a wide area' },
   // Nightshade
   volley:    { name:'Arrow Volley',icon:'➶', cd:8,  radius:7,  dmg:38, kind:'damage',          unlock:1, color:'#ffe0a0', desc:'Rain of arrows over an area' },

@@ -7,7 +7,7 @@ const MOTIF = {
   warstrike:'sword', rally:'heal', bulwark:'shield',
   chainbolt:'lightning', frostnova:'frost', glacialrift:'frost', soulsiphon:'shadowblades', tempest:'storm',
   volley:'arrows', ensnare:'vines', shadowstorm:'shadowblades',
-  harpoon:'hook', bloodthirst:'fang', quakeslam:'quake',
+  harpoon:'hook', bloodthirst:'fang', quakeslam:'quake', rend:'fang',
   bladedash:'daggers', moonward:'moonshield', bladestorm:'whirlblades',
   waterbolt:'drop', tidalsurge:'wave', tsunami:'wave',
   fireball:'fire', cinderchain:'firechain', inferno:'firestorm',
