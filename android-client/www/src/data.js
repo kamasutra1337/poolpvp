@@ -226,8 +226,9 @@ export const ULTIMATES = {
   berserk:    { name:'Berserk',       art:'berserk', kind:'buff', self:true, cd:20, radius:2, haste:0.6, lifesteal:0.35, dur:6, unlock:1, color:'#ff4530', desc:'Frenzy — +attack speed & 35% lifesteal for 6s' },
   meteor:     { name:'Meteor',        art:'meteor',  kind:'storm',     cd:19, radius:11, dmg:92, burn:12, stun:0.5,    unlock:1, color:'#ff5a1a', desc:'Call a meteor — massive AoE damage, burn & stun' },
   frostfield: { name:'Frost Field',   art:'frost',   kind:'storm',     cd:16, radius:11, dmg:40, slow:0.4, slowT:5,    unlock:1, color:'#bfe9ff', desc:'Freeze a wide area — damage & heavy slow for 5s' },
+  singularity:{ name:'Singularity',   art:'storm',   kind:'vortex',    cd:20, radius:12, dmg:78, pull:14, slow:0.45, slowT:3, unlock:1, color:'#b07ad0', desc:'Collapse a rift — DRAG every enemy to the centre, damaging & chilling them' },
 };
-export const ULTIMATE_PICKS = ['valorleap','secondwind','sprint','warstomp','aegis','phaseshift','berserk','meteor','frostfield'];
+export const ULTIMATE_PICKS = ['valorleap','secondwind','sprint','warstomp','aegis','phaseshift','berserk','meteor','frostfield','singularity'];
 
 // tower upgrade tree: base 'dart' → pick a branch → level up. towerStats(branch,lvl)
 export const TOWER = {

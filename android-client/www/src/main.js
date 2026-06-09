@@ -1238,7 +1238,7 @@ if (_test){
     }
   }
   S.state.race[PLAYER]='human';
-  const skillsAllOk = castTries===(27+9*9) && castWins===castTries && (window.__errs||[]).length===_errBefore;
+  const skillsAllOk = castTries===(27 + 9*ULTIMATE_PICKS.length) && castWins===castTries && (window.__errs||[]).length===_errBefore;
   // NEW ROLE HEROES: each new class's 3 abilities must cast cleanly
   let newTries=0, newWins=0; const _eN=(window.__errs||[]).length;
   for (const cls of ['guardian','seraph','reaper','gunner','bruiser','sorceress','beastmaster','juggernaut','oracle','pyromancer','harbinger']){
@@ -1269,6 +1269,15 @@ if (_test){
     const reset = (rh._ks||0)===0;
     rampageOk = ks1 && ks2 && escalates && reset && (window.__errs||[]).length===_eR;
     rh.alive=false; ef.alive=false; }   // despawn the test trio so they don't pollute the later N-frame sim
+  // SINGULARITY ult: a vortex super-ability that drags enemies to the cast point + chills them
+  let singularityOk=false; { const _eS=(window.__errs||[]).length;
+    const sh = S.spawnUnit('hero', PLAYER, PB.x-58, PB.z-58, 'warden'); sh.level=6; sh.maxMana=sh.mana=9e6;
+    S.setHeroUltimate(sh, 'singularity'); sh.cds.singularity=0; sh.skillLvl.singularity=3;   // rank it so it's castable
+    const sv = S.spawnUnit('soldier', ENEMY, PB.x-52, PB.z-58); sv.maxHp=sv.hp=9e6;   // 6 east of the cast centre
+    const cast = S.castAbility(sh, 'singularity', PB.x-58, PB.z-58);
+    const k = sv._knock; const pulled = !!k && k.vx < 0;
+    singularityOk = cast && pulled && !!sv.slow && (window.__errs||[]).length===_eS;
+    sh.alive=false; sv.alive=false; }
   // ATTACK-SPEED item stat: equip an aspd item → hero.aspd rises, unequip → reverts (no drift)
   let aspdOk=false; { const ah = S.spawnUnit('hero', PLAYER, PB.x-36, PB.z-36, 'gunner');
     const a0 = ah.aspd||0; S.equipItem(ah,'fervorblade'); const a1 = ah.aspd||0;
@@ -1439,7 +1448,7 @@ if (_test){
     setLang('ru'); const langRu = getLang()==='ru'; setLang('en'); const langEn = getLang()==='en';
     setVolume(_v0); setLang(_l0);                                         // restore so the live UI is unaffected
     settingsOk = volSet && volHi && volLo && langRu && langEn; }
-  document.title = `TEST gold=${Math.floor(S.state.res[0].gold)} pUnits=${pU} status=${S.state.status} heroes=${heroes} fly=${fly} creeps=${creeps} boss=${boss} skmapOk=${skmapOk} tdOk=${tdOk} enemiesOk=${enemiesOk} tdPowersOk=${tdPowersOk} towerTargetOk=${towerTargetOk} updateOk=${updateOk} settingsOk=${settingsOk} abilOk=${abilOk} castOk=${castOk} flyH=${gwFlyH} itemOk=${itemOk} shopOk=${shopOk} obeliskOk=${obeliskOk} spireOk=${spireOk} alertOk=${alertOk} garrisonOk=${garrisonOk} xpDmgOk=${xpDmgOk} vetDmgOk=${vetDmgOk} xpBldOk=${xpBldOk} superOk=${superOk} campOk=${campOk} autoCastOk=${autoCastOk} leadXpOk=${leadXpOk} repairBtnOk=${repairBtnOk} bUpOk=${bUpOk} diffOk=${diffOk} tower5Ok=${tower5Ok} frostTowerOk=${frostTowerOk} talentOk=${talentOk} activeOk=${activeOk} wardOk=${wardOk} raceOk=${raceOk} championOk=${championOk} patrolOk=${patrolOk} queueOk=${queueOk} stanceOk=${stanceOk} mercCampOk=${mercCampOk} formationOk=${formationOk} qolOk=${qolOk} announceOk=${announceOk} itemsOk=${itemsOk} sellOk=${sellOk} heroSkillsOk=${heroSkillsOk} ultRevivalOk=${ultRevivalOk} autoReviveOk=${autoReviveOk} skillsAllOk=${skillsAllOk}(${castWins}/${castTries}) newHeroOk=${newHeroOk} vortexOk=${vortexOk} rampageOk=${rampageOk} aspdOk=${aspdOk} runeOk=${runeOk} botShopOk=${botShopOk} activeItemOk=${activeItemOk} mobaOk=${mobaOk} AI[towers=${eTowers},fighters=${eFighters},moving=${eMoving},heroes=${eHeroes}]${errs}`;
+  document.title = `TEST gold=${Math.floor(S.state.res[0].gold)} pUnits=${pU} status=${S.state.status} heroes=${heroes} fly=${fly} creeps=${creeps} boss=${boss} skmapOk=${skmapOk} tdOk=${tdOk} enemiesOk=${enemiesOk} tdPowersOk=${tdPowersOk} towerTargetOk=${towerTargetOk} updateOk=${updateOk} settingsOk=${settingsOk} abilOk=${abilOk} castOk=${castOk} flyH=${gwFlyH} itemOk=${itemOk} shopOk=${shopOk} obeliskOk=${obeliskOk} spireOk=${spireOk} alertOk=${alertOk} garrisonOk=${garrisonOk} xpDmgOk=${xpDmgOk} vetDmgOk=${vetDmgOk} xpBldOk=${xpBldOk} superOk=${superOk} campOk=${campOk} autoCastOk=${autoCastOk} leadXpOk=${leadXpOk} repairBtnOk=${repairBtnOk} bUpOk=${bUpOk} diffOk=${diffOk} tower5Ok=${tower5Ok} frostTowerOk=${frostTowerOk} talentOk=${talentOk} activeOk=${activeOk} wardOk=${wardOk} raceOk=${raceOk} championOk=${championOk} patrolOk=${patrolOk} queueOk=${queueOk} stanceOk=${stanceOk} mercCampOk=${mercCampOk} formationOk=${formationOk} qolOk=${qolOk} announceOk=${announceOk} itemsOk=${itemsOk} sellOk=${sellOk} heroSkillsOk=${heroSkillsOk} ultRevivalOk=${ultRevivalOk} autoReviveOk=${autoReviveOk} skillsAllOk=${skillsAllOk}(${castWins}/${castTries}) newHeroOk=${newHeroOk} vortexOk=${vortexOk} rampageOk=${rampageOk} singularityOk=${singularityOk} aspdOk=${aspdOk} runeOk=${runeOk} botShopOk=${botShopOk} activeItemOk=${activeItemOk} mobaOk=${mobaOk} AI[towers=${eTowers},fighters=${eFighters},moving=${eMoving},heroes=${eHeroes}]${errs}`;
 }
 // re-apply camera focus last so ?foc wins over the hero-pick's auto-focus (debug screenshots)
 if (_foc){ const [fx,fz] = _foc.split(',').map(Number); if (!isNaN(fx)&&!isNaN(fz)) focusOn(fx, fz); }
