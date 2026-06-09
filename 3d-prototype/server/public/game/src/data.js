@@ -231,8 +231,9 @@ export const ULTIMATES = {
   meteor:     { name:'Meteor',        art:'meteor',  kind:'storm',     cd:19, radius:11, dmg:92, burn:12, stun:0.5,    unlock:1, color:'#ff5a1a', desc:'Call a meteor — massive AoE damage, burn & stun' },
   frostfield: { name:'Frost Field',   art:'frost',   kind:'storm',     cd:16, radius:11, dmg:40, slow:0.4, slowT:5,    unlock:1, color:'#bfe9ff', desc:'Freeze a wide area — damage & heavy slow for 5s' },
   singularity:{ name:'Singularity',   art:'storm',   kind:'vortex',    cd:20, radius:12, dmg:78, pull:14, slow:0.45, slowT:3, unlock:1, color:'#b07ad0', desc:'Collapse a rift — DRAG every enemy to the centre, damaging & chilling them' },
+  phantomhost:{ name:'Phantom Host',   art:'wolf',    kind:'summon',    cd:42, summon:'soldier', count:4, dmg:34, dur:16,   unlock:1, color:'#9fd0ff', desc:'Summon 4 phantom warriors that fight for you for 16s — push a lane or swing a teamfight' },
 };
-export const ULTIMATE_PICKS = ['valorleap','secondwind','sprint','warstomp','aegis','phaseshift','berserk','meteor','frostfield','singularity'];
+export const ULTIMATE_PICKS = ['valorleap','secondwind','sprint','warstomp','aegis','phaseshift','berserk','meteor','frostfield','singularity','phantomhost'];
 
 // tower upgrade tree: base 'dart' → pick a branch → level up. towerStats(branch,lvl)
 export const TOWER = {
