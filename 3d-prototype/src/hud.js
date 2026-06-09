@@ -7,8 +7,12 @@ import { t, getLang } from './i18n.js';
 import { sfx, stopAmbient } from './audio.js';
 import { HERO, HERO_CLASSES, HERO_PICKS, ABILITIES, ULTIMATES, TIER_REQ, ITEMS, SHOP_ITEMS, SHOP_MERCS, ITEM_MAX, TOWER_GARRISON, ACTIVES, SHOP_ACTIVES } from './data.js';
 import { skillIconURL, itemIconURL } from './icons.js';
-import { recordMatch, getProfile } from './profile.js';
+import { recordMatch, getProfile, lastUnlock, ACHIEVEMENTS } from './profile.js';
 const profileLine = (ru) => { const p = getProfile(); return `${ru?'Игр':'Games'} ${p.games} · ${ru?'побед':'wins'} ${p.wins} · ${ru?'фрагов всего':'total kills'} ${p.kills}`; };
+// names of achievements just unlocked by the most recent recordMatch (for the end-screen toast)
+const unlockedBanner = (ru) => { if (!lastUnlock || !lastUnlock.length) return '';
+  const names = lastUnlock.map(id => { const a = ACHIEVEMENTS.find(x=>x.id===id); return a ? `${a.icon} ${a.name}` : id; }).join(' · ');
+  return `<br><span style="color:#ffd24a;font-size:13px">🏆 ${ru?'Получено':'Unlocked'}: ${names}</span>`; };
 
 const ICON = { worker:'⛏', soldier:'⚔', knight:'⛨', champion:'⚜', archer:'➶', mage:'✨', catapult:'◎', cleric:'✚', galewing:'🦅', hero:'★',
   keep:'⌂', barracks:'⚔', farm:'≋', forge:'⚒', tower:'♜', spire:'✦', wall:'▮', gate:'╫' };
@@ -397,7 +401,7 @@ export function checkOverlay(){
     $('ov-title').style.color = won ? '#7fe0a0' : '#ff7a6a';
     const waveStr = endless ? `${S.state.tdWave||0} ♾` : `${S.state.tdWave||0}/100`;
     $('ov-sub').textContent = `${ru?'Волн':'Waves'} ${waveStr} · ${ru?'убито':'kills'} ${S.state.stats.kills} · ${Math.floor(S.state.time)}s${best>0?` · ${ru?'рекорд':'best'} ${best}`:''}`;
-    $('ov-rank').innerHTML = (won ? '🏆 ' + (ru?'Все 100 волн отражены!':'All 100 waves repelled!') : `❤ 0 · ${ru?'дошёл до волны':'reached wave'} ${S.state.tdWave||0}${endless?' ♾':''}`) + `<br><span style="opacity:.7;font-size:12px">${profileLine(ru)}</span>`;
+    $('ov-rank').innerHTML = (won ? '🏆 ' + (ru?'Все 100 волн отражены!':'All 100 waves repelled!') : `❤ 0 · ${ru?'дошёл до волны':'reached wave'} ${S.state.tdWave||0}${endless?' ♾':''}`) + `<br><span style="opacity:.7;font-size:12px">${profileLine(ru)}</span>` + unlockedBanner(ru);
     $('ov-board').innerHTML = '';
     $('overlay').style.display='flex'; stopAmbient(); sfx(won?'victory':'defeat'); return;
   }
@@ -406,7 +410,7 @@ export function checkOverlay(){
   recordMatch({ won: win, kills: S.state.stats.kills });   // lifetime profile
   $('ov-title').textContent = t(win ? 'VICTORY' : 'DEFEAT');
   $('ov-title').style.color = win ? '#7fe0a0' : '#ff7a6a';
-  $('ov-sub').textContent = `${t('Kills')} ${S.state.stats.kills} · ${t('Losses')} ${S.state.stats.lost} · ${Math.floor(S.state.time)}s · ${profileLine(getLang()==='ru')}`;
+  $('ov-sub').innerHTML = `${t('Kills')} ${S.state.stats.kills} · ${t('Losses')} ${S.state.stats.lost} · ${Math.floor(S.state.time)}s · ${profileLine(getLang()==='ru')}` + unlockedBanner(getLang()==='ru');
   renderPostMatch(win);
   $('overlay').style.display='flex';
   stopAmbient(); sfx(win ? 'victory' : 'defeat');   // cut the drone, play the win/lose sting
