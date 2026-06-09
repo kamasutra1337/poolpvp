@@ -1,1 +1,1 @@
-{ "version": "1.2.6", "build": 20260624, "notes": "Harbinger signature ability Glacial Rift — NEW vortex mechanic: drags enemies toward the rift & chills them (hook-in then gather then shatter)" }
+{ "version": "1.2.7", "build": 20260625, "notes": "Settings panel (volume slider / mute / language) from the pause menu + master-volume audio; test determinism fixes" }

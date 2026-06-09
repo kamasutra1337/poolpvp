@@ -1,10 +1,18 @@
 // audio.js — tiny procedural Web Audio SFX. No assets; started on first user gesture.
-let AC = null;
+let AC = null, master = null;
 let muted = false; try { muted = localStorage.getItem('so_muted')==='1'; } catch(e){}
+let vol = 0.8;   // master volume 0..1 (persisted) — every sound routes through a master GainNode
+try { const v = parseFloat(localStorage.getItem('so_vol')); if (!isNaN(v)) vol = Math.max(0, Math.min(1, v)); } catch(e){}
 export const isMuted = () => muted;
+export const getVolume = () => vol;
+export function setVolume(v){ vol = Math.max(0, Math.min(1, v)); try { localStorage.setItem('so_vol', String(vol)); } catch(e){}
+  if (master) master.gain.value = vol; return vol; }
 export function toggleMute(){ muted = !muted; try { localStorage.setItem('so_muted', muted?'1':'0'); } catch(e){}
   if (muted) stopAmbient(); else startAmbient(); return muted; }
-export function startAudio(){ if (!AC){ try { AC = new (window.AudioContext||window.webkitAudioContext)(); } catch(e){} } if (AC && AC.state==='suspended') AC.resume(); }
+const dest = () => master || (AC && AC.destination);   // route through master gain when available
+export function startAudio(){ if (!AC){ try { AC = new (window.AudioContext||window.webkitAudioContext)(); } catch(e){} }
+  if (AC && !master){ master = AC.createGain(); master.gain.value = vol; master.connect(AC.destination); }
+  if (AC && AC.state==='suspended') AC.resume(); }
 
 function tone(freq, dur, type='sine', gain=0.12, slideTo=null, at=0){
   if (!AC) return;
@@ -13,7 +21,7 @@ function tone(freq, dur, type='sine', gain=0.12, slideTo=null, at=0){
   o.type = type; o.frequency.setValueAtTime(freq, t);
   if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, t+dur);
   g.gain.setValueAtTime(gain, t); g.gain.exponentialRampToValueAtTime(0.0001, t+dur);
-  o.connect(g).connect(AC.destination); o.start(t); o.stop(t+dur);
+  o.connect(g).connect(dest()); o.start(t); o.stop(t+dur);
 }
 function noise(dur, gain=0.18){
   if (!AC) return;
@@ -21,7 +29,7 @@ function noise(dur, gain=0.18){
   for (let i=0;i<n;i++) d[i] = (Math.random()*2-1)*Math.pow(1-i/n, 2);
   const src = AC.createBufferSource(); src.buffer = buf;
   const g = AC.createGain(); g.gain.value = gain;
-  src.connect(g).connect(AC.destination); src.start();
+  src.connect(g).connect(dest()); src.start();
 }
 
 const last = {};
@@ -59,7 +67,7 @@ export function startAmbient(){
   if (muted) return;
   startAudio(); if (!AC || amb) return;
   const t = AC.currentTime;
-  const out = AC.createGain(); out.gain.setValueAtTime(0.0001, t); out.gain.linearRampToValueAtTime(0.05, t+3); out.connect(AC.destination);
+  const out = AC.createGain(); out.gain.setValueAtTime(0.0001, t); out.gain.linearRampToValueAtTime(0.05, t+3); out.connect(dest());
   const lp = AC.createBiquadFilter(); lp.type='lowpass'; lp.frequency.value=440; lp.Q.value=3.5; lp.connect(out);
   const freqs = [55, 82.4, 110, 164.8];   // A1 / E2 / A2 / E3 drone
   const oscs = freqs.map((f,i)=>{ const o=AC.createOscillator(); o.type = i%2 ? 'sine' : 'triangle'; o.frequency.value = f*(1+(i-1.5)*0.004);

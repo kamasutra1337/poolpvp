@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<script>/* baked client version — bump BOTH this and version.json on every release */ window.APP_VERSION='1.2.6'; window.APP_BUILD=20260624;</script>
+<script>/* baked client version — bump BOTH this and version.json on every release */ window.APP_VERSION='1.2.7'; window.APP_BUILD=20260625;</script>
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -107,6 +107,21 @@
   #gamemenu button:hover{border-color:var(--gold);transform:translateY(-2px)}
   #gamemenu #gm-resume{border-color:var(--gold);color:#0a0f18;background:linear-gradient(180deg,#ffd87a,#e6b43c)}
   #langbtn:hover{border-color:var(--gold);color:var(--gold)}
+  /* settings panel (opened from the pause menu) */
+  #settings{position:fixed;inset:0;z-index:50;display:none;align-items:center;justify-content:center;background:rgba(5,8,14,.82);backdrop-filter:blur(6px)}
+  #settings.show{display:flex}
+  #settings .set-card{width:320px;max-width:88vw;padding:26px 24px;border-radius:18px;background:linear-gradient(180deg,#161d2a,#0e131c);border:1px solid #2a3344;box-shadow:0 30px 80px rgba(0,0,0,.6)}
+  #settings h3{margin:0 0 18px;font:900 22px system-ui;letter-spacing:3px;color:#eaf2ff;text-align:center}
+  #settings .set-row{display:flex;align-items:center;justify-content:space-between;gap:14px;margin:14px 0;color:#cdd8ec;font:700 14px system-ui}
+  #settings input[type=range]{flex:1;accent-color:var(--gold);cursor:pointer}
+  #settings input[type=checkbox]{width:20px;height:20px;accent-color:var(--gold);cursor:pointer}
+  #settings .set-langs{display:flex;gap:8px}
+  #settings .set-lang{padding:6px 14px;border-radius:9px;border:1px solid var(--line);background:#1a2231;color:#cdd8ec;cursor:pointer;font:800 13px system-ui}
+  #settings .set-lang:hover{border-color:var(--gold)}
+  #settings .set-lang.on{border-color:var(--gold);color:#0a0f18;background:linear-gradient(180deg,#ffd87a,#e6b43c)}
+  #settings .set-done{display:block;width:100%;margin-top:20px;padding:13px;border-radius:11px;border:1px solid var(--gold);cursor:pointer;
+    font:800 15px system-ui;color:#0a0f18;background:linear-gradient(180deg,#ffd87a,#e6b43c)}
+  #settings .set-done:hover{filter:brightness(1.06)}
 
   #mini{position:fixed;top:58px;right:14px;width:200px;z-index:6;padding:8px;border-radius:14px;background:var(--panel);border:1px solid var(--line);box-shadow:0 12px 40px rgba(0,0,0,.5)}
   #mini .cap{font-size:9.5px;letter-spacing:2px;color:var(--muted);text-transform:uppercase;margin:0 0 5px 3px}
@@ -459,7 +474,16 @@
   <h3>ПАУЗА</h3>
   <button id="gm-resume">▶ Продолжить</button>
   <button id="gm-restart">↻ Заново</button>
+  <button id="gm-settings">⚙ Настройки</button>
   <button id="gm-quit">⌂ В меню</button>
+</div></div>
+
+<div id="settings"><div class="set-card">
+  <h3>НАСТРОЙКИ</h3>
+  <label class="set-row"><span>🔊 Громкость</span><input id="set-vol" type="range" min="0" max="100" step="1" value="80"></label>
+  <label class="set-row"><span>🔇 Без звука</span><input id="set-mute" type="checkbox"></label>
+  <div class="set-row"><span>🌐 Язык</span><span class="set-langs"><button id="set-lang-ru" class="set-lang">RU</button><button id="set-lang-en" class="set-lang">EN</button></span></div>
+  <button id="set-close" class="set-done">Готово</button>
 </div></div>
 
 <div id="mini"><div class="cap">Aethel shard · click to jump</div><canvas id="minicv" width="200" height="128"></canvas></div>

@@ -13,9 +13,9 @@ import { updateAI, resetAI } from './ai.js';
 import { updateCameraControls, controls, clearSel, selection, selectEntity, selectAllArmy, updateTargetLock } from './controls.js';
 import { updateTop, updateCard, drawMini, checkOverlay, checkAlert, jumpToAlert, renderAnnounce, applyServerMMR } from './hud.js';
 import { makeRallyFlag } from './models.js';
-import { t, getLang, toggleLang } from './i18n.js';
+import { t, getLang, toggleLang, setLang } from './i18n.js';
 import { updateFx, updateHealthBars, burst as fxBurst, shockwave as fxShock, floatText as fxFloat } from './fx.js';
-import { startAudio, startAmbient, toggleMute, isMuted, sfx } from './audio.js';
+import { startAudio, startAmbient, toggleMute, isMuted, sfx, getVolume, setVolume } from './audio.js';
 import { loadAssets, animateCharacters, randTree, randRock } from './assets.js';
 
 controls.onSelect = updateCard;
@@ -584,6 +584,24 @@ function closeGameMenu(){ if (_gm){ S.state.paused = false; _gm.classList.remove
   };
   addEventListener('keydown', e => { if (e.key==='Escape' && document.getElementById('heropick').style.display==='none')
     (_gm && _gm.classList.contains('show')) ? closeGameMenu() : openGameMenu(); });   // Esc toggles (only during a match)
+}
+// ---------------- settings panel (volume / mute / language) — opened from the pause menu ----------------
+const _set = document.getElementById('settings');
+function syncSettingsUI(){
+  const vol = document.getElementById('set-vol'); if (vol) vol.value = String(Math.round(getVolume()*100));
+  const mute = document.getElementById('set-mute'); if (mute) mute.checked = isMuted();
+  const ru = document.getElementById('set-lang-ru'), en = document.getElementById('set-lang-en'), isRu = getLang()==='ru';
+  if (ru) ru.classList.toggle('on', isRu); if (en) en.classList.toggle('on', !isRu);
+}
+function openSettings(){ if (_set){ syncSettingsUI(); _set.classList.add('show'); } }
+function closeSettings(){ if (_set) _set.classList.remove('show'); }
+{
+  const gs = document.getElementById('gm-settings'); if (gs) gs.onclick = openSettings;
+  const vol = document.getElementById('set-vol'); if (vol) vol.oninput = () => { startAudio(); setVolume((+vol.value)/100); sfx('click'); };
+  const mute = document.getElementById('set-mute'); if (mute) mute.onchange = () => { toggleMute(); syncSettingsUI(); };
+  const ru = document.getElementById('set-lang-ru'); if (ru) ru.onclick = () => { setLang('ru'); applyLang(); syncSettingsUI(); };
+  const en = document.getElementById('set-lang-en'); if (en) en.onclick = () => { setLang('en'); applyLang(); syncSettingsUI(); };
+  const cl = document.getElementById('set-close'); if (cl) cl.onclick = closeSettings;
 }
 
 // Space jumps the camera to the last "under attack" location
@@ -1236,7 +1254,8 @@ if (_test){
     const foe = S.spawnUnit('soldier', ENEMY, PB.x-44, PB.z-50); foe.maxHp=foe.hp=9e6;   // 6 east of the rift centre
     const cx=PB.x-50, cz=PB.z-50; const cast = S.castAbility(hh, 'glacialrift', cx, cz);
     const k = foe._knock; const pulledInward = !!k && k.vx < 0;   // foe east of centre → inward pull is −x
-    vortexOk = cast && pulledInward && !!foe.slow && (window.__errs||[]).length===_eV; }
+    vortexOk = cast && pulledInward && !!foe.slow && (window.__errs||[]).length===_eV;
+    foe.alive=false; hh.alive=false; }   // despawn so this immortal pair doesn't pollute the later N-frame sim (kept ph[0] in combat → broke activeOk/wardOk)
   // ATTACK-SPEED item stat: equip an aspd item → hero.aspd rises, unequip → reverts (no drift)
   let aspdOk=false; { const ah = S.spawnUnit('hero', PLAYER, PB.x-36, PB.z-36, 'gunner');
     const a0 = ah.aspd||0; S.equipItem(ah,'fervorblade'); const a1 = ah.aspd||0;
@@ -1298,6 +1317,10 @@ if (_test){
   // active items: hero buys a potion at the merchant and uses it to heal
   let activeOk = false;
   S.state.res[PLAYER].gold = 9999;
+  // pin ph[0] onto the merchant + revive it: the preceding N-frame sim is RNG-driven, so the hero may have
+  // wandered out of shop range or died — make the buy deterministic instead of flaky.
+  const _merch = S.buildings().find(b=>b.isShop);
+  if (_merch){ ph[0].alive=true; ph[0].hp=Math.max(ph[0].hp,200); ph[0].mesh.position.set(_merch.mesh.position.x, ph[0].mesh.position.y, _merch.mesh.position.z); }
   if (S.buyActive(ph[0], 'potion')){ ph[0].hp = 10; activeOk = S.useActive(ph[0], 'potion') && ph[0].hp > 10; }
   // wards: buy + place an observer ward → a vision source appears on the map
   const _wb=S.state.wards.length; let wardOk=false;
@@ -1389,7 +1412,14 @@ if (_test){
     tdActive=false; S.state.mode='skirmish'; }
   // AUTO-UPDATE: the version-compare drives the ОБНОВИТЬ prompt (newer server build → update available)
   const updateOk = updateAvailable(100,{build:101})===true && updateAvailable(100,{build:100})===false && updateAvailable(100,{build:99})===false && updateAvailable(100,null)===false;
-  document.title = `TEST gold=${Math.floor(S.state.res[0].gold)} pUnits=${pU} status=${S.state.status} heroes=${heroes} fly=${fly} creeps=${creeps} boss=${boss} skmapOk=${skmapOk} tdOk=${tdOk} enemiesOk=${enemiesOk} tdPowersOk=${tdPowersOk} towerTargetOk=${towerTargetOk} updateOk=${updateOk} abilOk=${abilOk} castOk=${castOk} flyH=${gwFlyH} itemOk=${itemOk} shopOk=${shopOk} obeliskOk=${obeliskOk} spireOk=${spireOk} alertOk=${alertOk} garrisonOk=${garrisonOk} xpDmgOk=${xpDmgOk} vetDmgOk=${vetDmgOk} xpBldOk=${xpBldOk} superOk=${superOk} campOk=${campOk} autoCastOk=${autoCastOk} leadXpOk=${leadXpOk} repairBtnOk=${repairBtnOk} bUpOk=${bUpOk} diffOk=${diffOk} tower5Ok=${tower5Ok} talentOk=${talentOk} activeOk=${activeOk} wardOk=${wardOk} raceOk=${raceOk} championOk=${championOk} patrolOk=${patrolOk} queueOk=${queueOk} stanceOk=${stanceOk} mercCampOk=${mercCampOk} formationOk=${formationOk} qolOk=${qolOk} announceOk=${announceOk} itemsOk=${itemsOk} sellOk=${sellOk} heroSkillsOk=${heroSkillsOk} ultRevivalOk=${ultRevivalOk} autoReviveOk=${autoReviveOk} skillsAllOk=${skillsAllOk}(${castWins}/${castTries}) newHeroOk=${newHeroOk} vortexOk=${vortexOk} aspdOk=${aspdOk} runeOk=${runeOk} botShopOk=${botShopOk} activeItemOk=${activeItemOk} mobaOk=${mobaOk} AI[towers=${eTowers},fighters=${eFighters},moving=${eMoving},heroes=${eHeroes}]${errs}`;
+  // SETTINGS: master volume clamps to [0,1] & persists; language round-trips
+  let settingsOk=false; { const _v0=getVolume(), _l0=getLang();
+    setVolume(0.5); const volSet = Math.abs(getVolume()-0.5)<1e-6;
+    setVolume(2);   const volHi  = getVolume()===1; setVolume(-1); const volLo = getVolume()===0;
+    setLang('ru'); const langRu = getLang()==='ru'; setLang('en'); const langEn = getLang()==='en';
+    setVolume(_v0); setLang(_l0);                                         // restore so the live UI is unaffected
+    settingsOk = volSet && volHi && volLo && langRu && langEn; }
+  document.title = `TEST gold=${Math.floor(S.state.res[0].gold)} pUnits=${pU} status=${S.state.status} heroes=${heroes} fly=${fly} creeps=${creeps} boss=${boss} skmapOk=${skmapOk} tdOk=${tdOk} enemiesOk=${enemiesOk} tdPowersOk=${tdPowersOk} towerTargetOk=${towerTargetOk} updateOk=${updateOk} settingsOk=${settingsOk} abilOk=${abilOk} castOk=${castOk} flyH=${gwFlyH} itemOk=${itemOk} shopOk=${shopOk} obeliskOk=${obeliskOk} spireOk=${spireOk} alertOk=${alertOk} garrisonOk=${garrisonOk} xpDmgOk=${xpDmgOk} vetDmgOk=${vetDmgOk} xpBldOk=${xpBldOk} superOk=${superOk} campOk=${campOk} autoCastOk=${autoCastOk} leadXpOk=${leadXpOk} repairBtnOk=${repairBtnOk} bUpOk=${bUpOk} diffOk=${diffOk} tower5Ok=${tower5Ok} talentOk=${talentOk} activeOk=${activeOk} wardOk=${wardOk} raceOk=${raceOk} championOk=${championOk} patrolOk=${patrolOk} queueOk=${queueOk} stanceOk=${stanceOk} mercCampOk=${mercCampOk} formationOk=${formationOk} qolOk=${qolOk} announceOk=${announceOk} itemsOk=${itemsOk} sellOk=${sellOk} heroSkillsOk=${heroSkillsOk} ultRevivalOk=${ultRevivalOk} autoReviveOk=${autoReviveOk} skillsAllOk=${skillsAllOk}(${castWins}/${castTries}) newHeroOk=${newHeroOk} vortexOk=${vortexOk} aspdOk=${aspdOk} runeOk=${runeOk} botShopOk=${botShopOk} activeItemOk=${activeItemOk} mobaOk=${mobaOk} AI[towers=${eTowers},fighters=${eFighters},moving=${eMoving},heroes=${eHeroes}]${errs}`;
 }
 // re-apply camera focus last so ?foc wins over the hero-pick's auto-focus (debug screenshots)
 if (_foc){ const [fx,fz] = _foc.split(',').map(Number); if (!isNaN(fx)&&!isNaN(fz)) focusOn(fx, fz); }
