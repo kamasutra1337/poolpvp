@@ -428,9 +428,10 @@ export const ITEMS = {
   juggerheart:  { name:'Juggernaut Heart',icon:'💗',slot:'armor',  dmg:22, hp:360, lifesteal:0.14,    cost:1020, recipe:{ from:['frostplate','berserkaxe'],combine:160 }, desc:'RECIPE Frost Plate + Berserker Axe · +22 dmg · +360 HP · 14% lifesteal' },
   tempestblade: { name:'Tempest Blade', icon:'🌪', slot:'weapon',  dmg:18, aspd:0.5, crit:0.08,       cost:850,  recipe:{ from:['fervorblade','katar'], combine:170 }, desc:'RECIPE Fervor Blade + Katar · +18 dmg · +50% atk speed · +8% crit' },
   soulharvest:  { name:'Soul Harvest',  icon:'💜', slot:'trinket', dmg:24, mana:140, lifesteal:0.12,   cost:950,  recipe:{ from:['runestaff','bloodgem'],combine:150 }, desc:'RECIPE Rune Staff + Blood Gem · +24 power · +140 mana · 12% lifesteal' },
+  voidreaver:   { name:'Voidreaver',    icon:'🌑', slot:'weapon',  dmg:32, crit:0.18, lifesteal:0.18, speed:1, cost:1080, recipe:{ from:['berserkaxe','powercrystal'], combine:190 }, desc:'RECIPE Berserker Axe + Power Crystal · +32 dmg · +18% crit · 18% lifesteal · +1 spd' },
 };
 // shop recipe tab (build paths) — order shown in the merchant UI
-export const RECIPE_ITEMS = ['bloodreaver','juggernaut','stormcaller','sentinelplate','phantomstep','warlordheart','archmagestaff','juggerheart','tempestblade','soulharvest'];
+export const RECIPE_ITEMS = ['bloodreaver','juggernaut','stormcaller','sentinelplate','phantomstep','warlordheart','archmagestaff','juggerheart','tempestblade','soulharvest','voidreaver'];
 // drop pool from neutral monsters + slain enemy heroes (excludes the boss-only Riftcrown)
 export const ITEM_DROPS = ['dagger','warblade','longbow','broadaxe','warhammer','katar','trident','riftglaive',
   'helm','aegis','towershield','bulwark','platemail','swiftboots','windcloak','bloodgem','ring','amulet','manaorb','vampfang','powercrystal','phoenix','warcrown',
