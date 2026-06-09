@@ -657,7 +657,7 @@ export function makeUnit(type, owner, heroClass, race){
   if (assetsReady() && HUMANOID.includes(type)) return makeCharacter(type, owner, heroClass, race);
   const g = new THREE.Group();
   const col = fac(owner);
-  if (type==='catapult') return shadowAll(catapult(g, owner, col));
+  if (type==='catapult' || type==='ballista') return shadowAll(catapult(g, owner, col));   // ballista reuses the siege-engine mesh
   if (type==='hero') return shadowAll(hero(g, owner, col));
   // humanoid
   g.add(meshAt(new THREE.CapsuleGeometry(0.55,1.0,4,10), col, 0,1.15,0));
