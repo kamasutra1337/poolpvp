@@ -5,7 +5,7 @@
 // --- which motif each ability id draws (ultimates carry their own `art` field in data.js) ---
 const MOTIF = {
   warstrike:'sword', rally:'heal', bulwark:'shield',
-  chainbolt:'lightning', frostnova:'frost', glacialrift:'frost', tempest:'storm',
+  chainbolt:'lightning', frostnova:'frost', glacialrift:'frost', soulsiphon:'shadowblades', tempest:'storm',
   volley:'arrows', ensnare:'vines', shadowstorm:'shadowblades',
   harpoon:'hook', bloodthirst:'fang', quakeslam:'quake',
   bladedash:'daggers', moonward:'moonshield', bladestorm:'whirlblades',

@@ -1168,6 +1168,13 @@ export function castAbility(h, id, x, z){
         if (o.kind==='unit') o.slow = { mul: ab.slow, t: ab.slowT };
         FX.burst(o.mesh.position.clone().setY(o.mesh.position.y+1.2), ab.color, 6, 2, 3); }
       sfx('zap');
+    } else if (ab.kind==='drain'){                           // SOUL SIPHON: damage enemies in radius, heal the caster for a fraction of damage dealt
+      let dealt = 0;
+      for (const o of enemiesInRadius()){ const before=o.hp; dealDamage(o, ab.dmg + lvlBonus*0.5, h); dealt += Math.max(0, before - o.hp);
+        FX.burst(o.mesh.position.clone().setY(o.mesh.position.y+1.2), ab.color, 6, 2, 3); }
+      if (h.alive && dealt>0){ h.hp = Math.min(h.maxHp, h.hp + dealt*(ab.drain||0.5));
+        FX.burst(h.mesh.position.clone().setY(h.mesh.position.y+1.4), '#7fe0a0', 12, 2.5, 4); }
+      sfx('zap');
     } else if (ab.kind==='vortex'){                          // GLACIAL RIFT: drag enemies INWARD to the point + chill (inverse of knockback)
       for (const o of enemiesInRadius()){ if (ab.dmg) dealDamage(o, ab.dmg + lvlBonus*0.4, h);
         if (o.kind==='unit'){ o.slow = { mul: ab.slow||0.5, t: ab.slowT||3 };
