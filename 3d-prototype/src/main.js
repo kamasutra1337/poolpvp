@@ -346,6 +346,7 @@ function buildTdMap(def){
   S.state.res[PLAYER].gold = 500; S.state.res[PLAYER].wood = 360;   // starting build fund
   S.recomputeFood();
   tdLivesMax = 20; tdLives = tdLivesMax; tdWave = 0; tdQueue = []; tdSpawnT = 0; tdBetweenT = 3; tdActive = true;   // first wave after 3s
+  S.state.tdSplits = [];   // clear any pending splitter shards from a prior match
   tdCd = TD_CD0();
   S.state.tdBetween = false;
   focusOn(tdCore.x*0.35, tdCore.z*0.2);
@@ -357,6 +358,8 @@ const TD_ENEMIES = {
   brute:  { type:'knight',   hp:2.9,  speed:0.78, scale:1.35, bounty:1.7,  glow:0xff7a3a, icon:'🛡', label:'BRUTES — heavy armour' },
   swarm:  { type:'soldier',  hp:0.38, speed:1.3,  scale:0.66, bounty:0.55, glow:0xffe06a, icon:'🐜', label:'SWARM — overwhelm!' },
   wraith: { type:'galewing', hp:0.95, speed:1.4,  scale:1.0,  bounty:1.5,  glow:0xc79bff, flying:true, icon:'👻', label:'WRAITHS — flying (cannons miss!)' },
+  splitter:{ type:'knight',  hp:1.6,  speed:0.95, scale:1.1,  bounty:1.3,  glow:0x7fffd0, icon:'🔱', label:'SPLITTERS — split when slain!', split:{ arch:'shard', count:2 } },
+  shard:   { type:'soldier', hp:0.3,  speed:1.7,  scale:0.6,  bounty:0.4,  glow:0x7fffd0, icon:'🔹', label:null },
 };
 function tintEnemy(u, color){ try { u.mesh.traverse(o=>{ if (o.isMesh && o.material && !o._tdTint){
   o.material = o.material.clone(); if (o.material.emissive){ o.material.emissive.setHex(color); o.material.emissiveIntensity = 0.7; } o._tdTint = true; } }); } catch(e){} }
@@ -369,6 +372,7 @@ function tdWaveComposition(w){
     let grunts = n;
     if (w>=3){ const r=Math.floor(n*0.30); counts.push({ arch:'runner', count:r }); grunts-=r; }
     if (w>=6){ const b=Math.floor(n*0.20); counts.push({ arch:'brute',  count:b }); grunts-=b; }
+    if (w>=5){ const sp=Math.max(1, Math.floor(n*0.15)); counts.push({ arch:'splitter', count:sp }); grunts-=sp; }   // splitters from w5
     counts.push({ arch:'grunt', count:Math.max(1, grunts) });
   }
   if (w>=8 && w%4===0) counts.push({ arch:'wraith', count:Math.min(10, 3+Math.floor(w/8)) });
@@ -396,12 +400,14 @@ function startTdWave(){
                        color: boss ? '#ff5a5a' : (waveLabel ? '#9fe8ff' : '#ffd24a'), owner:PLAYER, age:0 };
   sfx(boss ? 'firstblood' : 'done');
 }
-function spawnTdEnemy(spec){
+// spec = { arch, hpMul, bounty, boss? }. `at` (optional) = { x, z, wp } to spawn mid-road (used by Splitter shards).
+function spawnTdEnemy(spec, at){
   const A = TD_ENEMIES[spec.arch] || TD_ENEMIES.grunt;
-  const s = tdRoad[0];
+  const s = at || tdRoad[0];
   const u = S.spawnUnit(A.type, ENEMY, s.x + (Math.random()*5-2.5), s.z + (Math.random()*5-2.5));
   if (!u) return;
-  u._td = true; u._tdBounty = spec.bounty; u.isCreep = true; u._tdWp = 1;   // own waypoint follower → never freezes
+  u._td = true; u._tdBounty = spec.bounty; u.isCreep = true; u._tdWp = (at && at.wp) || 1;   // own waypoint follower → never freezes
+  u._tdHpMul = spec.hpMul||1; if (A.split) u._tdSplit = A.split;                              // splitter: spawns shards when slain
   u.maxHp = Math.round(u.maxHp * (spec.hpMul||1) * A.hp); u.hp = u.maxHp;
   u.speed = (u.speed || 9) * A.speed;
   let sc = A.scale;
@@ -409,8 +415,16 @@ function spawnTdEnemy(spec){
   u.mesh.scale.multiplyScalar(sc); u._baseScale = u.mesh.scale.x;
   if (A.flying){ u.flying = true; u.flyH = u.flyH || 9; }     // fliers: only ranged/non-siege towers can hit them
   if (A.glow) tintEnemy(u, A.glow);
-  const wp = tdRoad[1] || tdCore;             // start marching to the first bend; updateTd re-targets every tick
+  const wp = tdRoad[u._tdWp] || tdCore;       // head to the current waypoint; updateTd re-targets every tick
   u.st = 'move'; u.attackMove = false; u.tx = wp.x; u.tz = wp.z;
+  return u;
+}
+// drain pending Splitter deaths (recorded in sim.die) → spawn their shards mid-road, continuing toward the Core
+function drainTdSplits(){
+  const q = S.state.tdSplits; if (!q || !q.length) return;
+  for (const sp of q) for (let i=0;i<sp.count;i++)
+    spawnTdEnemy({ arch:sp.arch, hpMul:sp.hpMul, bounty:3 }, { x:sp.x+(Math.random()*4-2), z:sp.z+(Math.random()*4-2), wp:sp.wp });
+  q.length = 0;
 }
 function renderTdHud(){
   const el = document.getElementById('tdhud'); if (!el) return;
@@ -434,6 +448,7 @@ function updateTd(dt){
   for (const k in tdCd) tdCd[k] = Math.max(0, tdCd[k] - dt);   // tick power cooldowns
   S.state.tdCd = tdCd;                                          // expose for the HUD buttons
   if (S.state.status!=='play') return;
+  drainTdSplits();   // slain Splitters → spawn their shards before this frame's marcher pass
   // drive every marcher along the road with its OWN waypoint follower (robust — no RTS order queue, so they never freeze),
   // and retire any that reach the Core (−1 life)
   let aliveTd = 0;
@@ -1426,6 +1441,18 @@ if (_test){
     tdLives = tdLivesMax; const before = tdLives; tdCd.repair = 0; tdCast('repair'); const repairCapOk = tdLives === before && tdCd.repair===0;   // full → no-op, cooldown not wasted
     tdPowersOk = meteorHit && froze && goldRushOk && repairOk && repairCapOk && (window.__errs||[]).length===_eP;
     tdActive=false; S.state.mode='skirmish'; }
+  // SPLITTER enemy: slaying one records a split (sim) that updateTd drains into 2 shards mid-road
+  let tdSplitOk=false; { const _eSp=(window.__errs||[]).length;
+    S.state.mode='td'; S.resetWorld(); resetAI(); buildTdMap(); S.state.status='play';
+    const sp = spawnTdEnemy({arch:'splitter', hpMul:1, bounty:5});
+    const hadSplit = !!(sp && sp._tdSplit && sp._tdSplit.count===2);
+    S.dealDamage(sp, 9e9, null);                                  // slay it → sim records a pending split
+    const queuedOne = (S.state.tdSplits||[]).length===1;
+    updateTd(1/30);                                              // drains the split → 2 shards march on
+    const drained = (S.state.tdSplits||[]).length===0;
+    const shards = S.units().filter(u=>u._td && u.alive && !u._tdSplit).length;
+    tdSplitOk = hadSplit && sp && sp.alive===false && queuedOne && drained && shards>=2 && (window.__errs||[]).length===_eSp;
+    tdActive=false; S.state.mode='skirmish'; }
   // TOWER TARGET PRIORITY: a tower picks its victim by mode (Closest/First/Last/Strongest)
   let towerTargetOk=false; { const _eT=(window.__errs||[]).length;
     S.state.mode='td'; S.resetWorld(); resetAI(); buildTdMap();
@@ -1448,7 +1475,7 @@ if (_test){
     setLang('ru'); const langRu = getLang()==='ru'; setLang('en'); const langEn = getLang()==='en';
     setVolume(_v0); setLang(_l0);                                         // restore so the live UI is unaffected
     settingsOk = volSet && volHi && volLo && langRu && langEn; }
-  document.title = `TEST gold=${Math.floor(S.state.res[0].gold)} pUnits=${pU} status=${S.state.status} heroes=${heroes} fly=${fly} creeps=${creeps} boss=${boss} skmapOk=${skmapOk} tdOk=${tdOk} enemiesOk=${enemiesOk} tdPowersOk=${tdPowersOk} towerTargetOk=${towerTargetOk} updateOk=${updateOk} settingsOk=${settingsOk} abilOk=${abilOk} castOk=${castOk} flyH=${gwFlyH} itemOk=${itemOk} shopOk=${shopOk} obeliskOk=${obeliskOk} spireOk=${spireOk} alertOk=${alertOk} garrisonOk=${garrisonOk} xpDmgOk=${xpDmgOk} vetDmgOk=${vetDmgOk} xpBldOk=${xpBldOk} superOk=${superOk} campOk=${campOk} autoCastOk=${autoCastOk} leadXpOk=${leadXpOk} repairBtnOk=${repairBtnOk} bUpOk=${bUpOk} diffOk=${diffOk} tower5Ok=${tower5Ok} frostTowerOk=${frostTowerOk} talentOk=${talentOk} activeOk=${activeOk} wardOk=${wardOk} raceOk=${raceOk} championOk=${championOk} patrolOk=${patrolOk} queueOk=${queueOk} stanceOk=${stanceOk} mercCampOk=${mercCampOk} formationOk=${formationOk} qolOk=${qolOk} announceOk=${announceOk} itemsOk=${itemsOk} sellOk=${sellOk} heroSkillsOk=${heroSkillsOk} ultRevivalOk=${ultRevivalOk} autoReviveOk=${autoReviveOk} skillsAllOk=${skillsAllOk}(${castWins}/${castTries}) newHeroOk=${newHeroOk} vortexOk=${vortexOk} rampageOk=${rampageOk} singularityOk=${singularityOk} aspdOk=${aspdOk} runeOk=${runeOk} botShopOk=${botShopOk} activeItemOk=${activeItemOk} mobaOk=${mobaOk} AI[towers=${eTowers},fighters=${eFighters},moving=${eMoving},heroes=${eHeroes}]${errs}`;
+  document.title = `TEST gold=${Math.floor(S.state.res[0].gold)} pUnits=${pU} status=${S.state.status} heroes=${heroes} fly=${fly} creeps=${creeps} boss=${boss} skmapOk=${skmapOk} tdOk=${tdOk} enemiesOk=${enemiesOk} tdPowersOk=${tdPowersOk} tdSplitOk=${tdSplitOk} towerTargetOk=${towerTargetOk} updateOk=${updateOk} settingsOk=${settingsOk} abilOk=${abilOk} castOk=${castOk} flyH=${gwFlyH} itemOk=${itemOk} shopOk=${shopOk} obeliskOk=${obeliskOk} spireOk=${spireOk} alertOk=${alertOk} garrisonOk=${garrisonOk} xpDmgOk=${xpDmgOk} vetDmgOk=${vetDmgOk} xpBldOk=${xpBldOk} superOk=${superOk} campOk=${campOk} autoCastOk=${autoCastOk} leadXpOk=${leadXpOk} repairBtnOk=${repairBtnOk} bUpOk=${bUpOk} diffOk=${diffOk} tower5Ok=${tower5Ok} frostTowerOk=${frostTowerOk} talentOk=${talentOk} activeOk=${activeOk} wardOk=${wardOk} raceOk=${raceOk} championOk=${championOk} patrolOk=${patrolOk} queueOk=${queueOk} stanceOk=${stanceOk} mercCampOk=${mercCampOk} formationOk=${formationOk} qolOk=${qolOk} announceOk=${announceOk} itemsOk=${itemsOk} sellOk=${sellOk} heroSkillsOk=${heroSkillsOk} ultRevivalOk=${ultRevivalOk} autoReviveOk=${autoReviveOk} skillsAllOk=${skillsAllOk}(${castWins}/${castTries}) newHeroOk=${newHeroOk} vortexOk=${vortexOk} rampageOk=${rampageOk} singularityOk=${singularityOk} aspdOk=${aspdOk} runeOk=${runeOk} botShopOk=${botShopOk} activeItemOk=${activeItemOk} mobaOk=${mobaOk} AI[towers=${eTowers},fighters=${eFighters},moving=${eMoving},heroes=${eHeroes}]${errs}`;
 }
 // re-apply camera focus last so ?foc wins over the hero-pick's auto-focus (debug screenshots)
 if (_foc){ const [fx,fz] = _foc.split(',').map(Number); if (!isNaN(fx)&&!isNaN(fz)) focusOn(fx, fz); }

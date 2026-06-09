@@ -736,6 +736,7 @@ function die(e, killer){
   if (e._td && state.mode==='td'){                              // Tower Defense: a slain marcher pays gold + counts as a stat kill
     state.res[PLAYER].gold += e._tdBounty || 8; state.stats.kills++;
     if (PLAYER===state.myOwner){ FX.floatText(e.mesh.position.clone().setY(e.mesh.position.y+3), '+'+(e._tdBounty||8)+'g', '#f6c453'); }
+    if (e._tdSplit){ (state.tdSplits = state.tdSplits || []).push({ x:e.mesh.position.x, z:e.mesh.position.z, wp:e._tdWp||1, arch:e._tdSplit.arch, count:e._tdSplit.count, hpMul:e._tdHpMul||1 }); }  // slain splitter → main.js spawns shards
   }
 
   if (e.isHero){ e.deaths = (e.deaths||0) + 1;                  // KDA death (also drives the escalating respawn timer)
