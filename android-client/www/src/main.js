@@ -1439,16 +1439,19 @@ if (_test){
     gh.actives = [{key:'warhorn',charges:0,cd:0}]; const hornCast = S.useActive(gh, 'warhorn');
     const hornOk = hornCast && (ally.buffDmg||0) > 0 && (ally.buffT||0) > 0 && (gh.buffHaste||0) > 0;
     activeItemOk = invuln && immune && pushed && boltOk && hornOk && (window.__errs||[]).length===_eA; }
-  // CHEESE: the active fully heals + shields; and the Rift Lord drops it to its slayer
+  // CHEESE: the active fully heals + shields; the Rift Lord drops it as a CONTESTABLE pickup (capped to one per hero)
   let cheeseOk=false; { const _eCh=(window.__errs||[]).length;
     const ch = S.spawnUnit('hero', PLAYER, PB.x-50, PB.z-58, 'warden'); ch.hp=50; ch.actives=[{key:'cheese',charges:1,cd:0}];
-    const used = S.useActive(ch, 'cheese');
-    const aEff = used && ch.hp===ch.maxHp && (ch.shield||0)>=400;
+    const aEff = S.useActive(ch, 'cheese') && ch.hp===ch.maxHp && (ch.shield||0)>=200; ch.alive=false;
     const slayer = S.spawnUnit('hero', PLAYER, PB.x-54, PB.z-58, 'archon');
     const bossE = S.spawnCreep('behemoth', PB.x-52, PB.z-58); if (bossE){ bossE.hp=1; S.dealDamage(bossE, 9999, slayer); }
-    const dropped = (slayer.actives||[]).some(x=>x.key==='cheese') && (slayer._aegis||0)>0;
-    cheeseOk = aEff && dropped && (window.__errs||[]).length===_eCh;
-    ch.alive=false; slayer.alive=false; if (bossE) bossE.alive=false; }
+    const cheeseP = S.pickups.find(p=>p.item==='cheese' && p.active);   // dropped on the ground, not auto-granted
+    const aegisOk = (slayer._aegis||0)>0;
+    let grabbed=false;
+    if (cheeseP){ const g=S.spawnUnit('hero', PLAYER, cheeseP.mesh.position.x, cheeseP.mesh.position.z, 'warden'); g.stance='hold'; g.st='idle';
+      S.updateSim(1/30); grabbed=(g.actives||[]).some(x=>x.key==='cheese'); g.alive=false; }
+    cheeseOk = aEff && !!cheeseP && aegisOk && grabbed && (window.__errs||[]).length===_eCh;
+    slayer.alive=false; if (bossE) bossE.alive=false; }
   // GLYPH OF FORTIFICATION: shields + heals all your buildings
   let fortifyOk=false; { const _eFo=(window.__errs||[]).length;
     const fh = S.spawnUnit('hero', PLAYER, PB.x-58, PB.z-62, 'warden'); fh.actives=[{key:'fortify',charges:0,cd:0}];

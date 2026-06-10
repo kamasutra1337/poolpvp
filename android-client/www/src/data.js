@@ -481,8 +481,8 @@ export const ACTIVES = {
   forcestaff:   { name:'Force Staff',   icon:'🌬', cost:320, cd:16, radius:9, push:11, heal:60, desc:'Shove nearby enemies away & heal yourself (16s cd)' },
   soulbolt:     { name:'Soul Bolt',     icon:'⚡', cost:280, cd:10, range:26, dmg:240,           desc:'Hurl a bolt at the nearest enemy for 240 magic damage (10s cd)' },
   warhorn:      { name:'War Horn',      icon:'📯', cost:300, cd:30, radius:13, haste:0.4, dmg:0.25, dur:7, desc:'Rally — nearby allies gain +25% damage & +40% attack/move speed for 7s (30s cd)' },
-  fortify:      { name:'Glyph of Fortification', icon:'🛡', cost:500, cd:90, shield:300, heal:220, desc:'Shield (+300) & heal (+220) ALL your buildings — defend a push (90s cd)' },
-  cheese:       { name:'Cheese',        icon:'🧀', charges:1, shield:450, desc:'Instantly restore FULL HP + 450 shield — dropped by the Rift Lord' },
+  fortify:      { name:'Glyph of Fortification', icon:'🛡', cost:500, cd:110, radius:44, shield:260, heal:200, desc:'Shield & heal your buildings NEAR your hero — a reactive defend-the-push tool (110s cd)' },
+  cheese:       { name:'Cheese',        icon:'🧀', charges:1, shield:220, desc:'Instantly restore FULL HP + a 220 shield — a contestable Rift Lord drop' },
 };
 export const SHOP_ACTIVES = ['potion','scroll','blink','soulbolt','warhorn','forcestaff','fortify','glyph','observerward','sentryward'];   // cheese is a Rift Lord drop, not sold
 

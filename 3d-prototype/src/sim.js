@@ -367,9 +367,10 @@ export function linkPick(e){ e.mesh.userData.ent = e; }
 
 // ---------------- hero items ----------------
 export function spawnPickup(key, x, z){
-  const item = ITEMS[key]; if (!item) return null;
-  const mesh = MODELS.makePickup(item); mesh.position.set(x, worldHeight(x,z), z);
-  const p = { id:_id++, kind:'pickup', item:key, mesh, alive:true, bob:Math.random()*6 };
+  const isActive = !ITEMS[key] && !!ACTIVES[key];   // actives (e.g. Cheese) can drop as contestable ground pickups too
+  const def = ITEMS[key] || ACTIVES[key]; if (!def) return null;
+  const mesh = MODELS.makePickup(def); mesh.position.set(x, worldHeight(x,z), z);
+  const p = { id:_id++, kind:'pickup', item:key, active:isActive, mesh, alive:true, bob:Math.random()*6 };
   mesh.userData.ent = p; scene.add(mesh); pickups.push(p); return p;
 }
 export function equipItem(hero, key, silent){
@@ -407,7 +408,13 @@ function updatePickups(dt){
     if (p.mesh.userData.spin) p.mesh.userData.spin.rotation.y += dt*2.2;
     p.bob += dt*2; p.mesh.position.y = worldHeight(p.mesh.position.x, p.mesh.position.z) + Math.sin(p.bob)*0.22;
     for (const u of units()){ if (!u.isHero) continue;
-      if (dxz(u.mesh.position, p.mesh.position.x, p.mesh.position.z) < 3.2){ equipItem(u, p.item); p.alive=false; scene.remove(p.mesh); break; } }
+      if (dxz(u.mesh.position, p.mesh.position.x, p.mesh.position.z) < 3.2){
+        if (p.active){ u.actives = u.actives || [];   // contestable active drop (Cheese): any hero can grab it, capped to one
+          if (u.actives.some(x=>x.key===p.item)) continue;   // already holding one → leave it for someone else
+          u.actives.push({ key:p.item, charges:ACTIVES[p.item].charges||1, cd:0 });
+          if (u.owner===state.myOwner) FX.floatText(u.mesh.position.clone().setY(u.barH+1), '🧀 '+ACTIVES[p.item].name, '#ffe07a'); }
+        else equipItem(u, p.item);
+        p.alive=false; scene.remove(p.mesh); break; } }
   }
   for (let i=pickups.length-1;i>=0;i--) if (!pickups[i].alive) pickups.splice(i,1);
 }
@@ -531,9 +538,12 @@ export function useActive(hero, key){
     FX.pillar(hero.mesh.position.x, worldHeight(hero.mesh.position.x,hero.mesh.position.z), hero.mesh.position.z, '#ffe07a', 4, 0.9, 1.2);
     FX.burst(hero.mesh.position.clone().setY(hero.mesh.position.y+1.6), '#ffd86a', 24, 3, 5);
     if (hero.owner===state.myOwner) FX.floatText(hero.mesh.position.clone().setY(hero.barH), '🧀 CHEESE', '#ffe07a'); }
-  else if (key==='fortify'){ for (const b of buildings()){ if (b.owner!==hero.owner || !b.alive) continue;   // Glyph of Fortification: shield + heal all your buildings
-      b.shield = Math.max(b.shield||0, a.shield||0); if (a.heal) b.hp = Math.min(b.maxHp, b.hp + a.heal);
+  else if (key==='fortify'){ const R=a.radius||44; let any=false;   // Glyph of Fortification: shield + heal your buildings NEAR the hero (reactive defend-the-push, not a map-wide refresh)
+    for (const b of buildings()){ if (b.owner!==hero.owner || !b.alive) continue;
+      if (dxz(b.mesh.position, hero.mesh.position.x, hero.mesh.position.z) > R) continue;
+      b.shield = Math.max(b.shield||0, a.shield||0); if (a.heal) b.hp = Math.min(b.maxHp, b.hp + a.heal); any=true;
       FX.burst(b.mesh.position.clone().setY(b.mesh.position.y+3), '#9fd0ff', 8, 3, 4); }
+    if (!any) return false;   // nothing in range → don't burn the cooldown
     if (hero.owner===state.myOwner) FX.floatText(hero.mesh.position.clone().setY(hero.barH), 'FORTIFY', '#9fd0ff'); }
   else if (a.ward){ spawnWard(hero.owner, hero.mesh.position.x, hero.mesh.position.z, a.ward, a);   // plant a vision / sentry ward here
     if (hero.owner===state.myOwner) FX.floatText(hero.mesh.position.clone().setY(hero.barH), a.ward==='sentry'?'sentry placed':'ward placed', '#9fd0ff'); }
@@ -802,9 +812,8 @@ function die(e, killer){
         const hero = (killer.isHero && killer.alive) ? killer : units().find(u=>u.isHero && u.owner===killer.owner && u.alive && dxz(u.mesh.position,e.mesh.position.x,e.mesh.position.z)<34);
         if (hero){ hero._aegis = Math.round(90 * (0.6 + 0.4*(e._riftLord||1)));   // Aegis window scales with the Rift Lord's tier — a tougher late boss pays off more
           announceBanner(killer.owner, (killer.owner===ENEMY?'ENEMY ':'')+'AEGIS CLAIMED', '#ffd24a');
-          FX.floatText(hero.mesh.position.clone().setY(hero.barH+1), '⛨ AEGIS', '#ffd24a');
-          hero.actives = hero.actives || [];   // …and a wheel of CHEESE (carryable full-heal consumable)
-          const ch = hero.actives.find(x => x.key==='cheese'); if (ch) ch.charges = (ch.charges||0)+1; else hero.actives.push({ key:'cheese', charges:1, cd:0 }); } }
+          FX.floatText(hero.mesh.position.clone().setY(hero.barH+1), '⛨ AEGIS', '#ffd24a'); }
+        spawnPickup('cheese', e.mesh.position.x + 2, e.mesh.position.z + 2); }   // …and a wheel of CHEESE drops as a CONTESTABLE pickup (either team can grab/deny it; capped to one per hero)
       spawnRune(e.mesh.position.x - 3, e.mesh.position.z);   // the slain Behemoth also leaves a power rune to contest
       if ((e._riftLord||1) > 1.4) spawnRune(e.mesh.position.x + 3, e.mesh.position.z);   // a high-tier Rift Lord drops a SECOND rune
     }
