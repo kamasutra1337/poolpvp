@@ -527,6 +527,14 @@ export function useActive(hero, key){
       FX.burst(o.mesh.position.clone().setY(o.mesh.position.y+1.3), '#ffd06a', 6, 2, 4); }
     FX.pillar(hero.mesh.position.x, worldHeight(hero.mesh.position.x,hero.mesh.position.z), hero.mesh.position.z, '#ffd06a', 4, 0.8, 1);
     if (hero.owner===state.myOwner) FX.floatText(hero.mesh.position.clone().setY(hero.barH), 'RALLY', '#ffd06a'); }
+  else if (key==='cheese'){ hero.hp = hero.maxHp; hero.shield = Math.max(hero.shield||0, a.shield||0);   // Roshan Cheese: instant full heal + big shield
+    FX.pillar(hero.mesh.position.x, worldHeight(hero.mesh.position.x,hero.mesh.position.z), hero.mesh.position.z, '#ffe07a', 4, 0.9, 1.2);
+    FX.burst(hero.mesh.position.clone().setY(hero.mesh.position.y+1.6), '#ffd86a', 24, 3, 5);
+    if (hero.owner===state.myOwner) FX.floatText(hero.mesh.position.clone().setY(hero.barH), '🧀 CHEESE', '#ffe07a'); }
+  else if (key==='fortify'){ for (const b of buildings()){ if (b.owner!==hero.owner || !b.alive) continue;   // Glyph of Fortification: shield + heal all your buildings
+      b.shield = Math.max(b.shield||0, a.shield||0); if (a.heal) b.hp = Math.min(b.maxHp, b.hp + a.heal);
+      FX.burst(b.mesh.position.clone().setY(b.mesh.position.y+3), '#9fd0ff', 8, 3, 4); }
+    if (hero.owner===state.myOwner) FX.floatText(hero.mesh.position.clone().setY(hero.barH), 'FORTIFY', '#9fd0ff'); }
   else if (a.ward){ spawnWard(hero.owner, hero.mesh.position.x, hero.mesh.position.z, a.ward, a);   // plant a vision / sentry ward here
     if (hero.owner===state.myOwner) FX.floatText(hero.mesh.position.clone().setY(hero.barH), a.ward==='sentry'?'sentry placed':'ward placed', '#9fd0ff'); }
   if (a.charges){ slot.charges--; if (slot.charges<=0) hero.actives = hero.actives.filter(x => x!==slot); }
@@ -794,7 +802,9 @@ function die(e, killer){
         const hero = (killer.isHero && killer.alive) ? killer : units().find(u=>u.isHero && u.owner===killer.owner && u.alive && dxz(u.mesh.position,e.mesh.position.x,e.mesh.position.z)<34);
         if (hero){ hero._aegis = Math.round(90 * (0.6 + 0.4*(e._riftLord||1)));   // Aegis window scales with the Rift Lord's tier — a tougher late boss pays off more
           announceBanner(killer.owner, (killer.owner===ENEMY?'ENEMY ':'')+'AEGIS CLAIMED', '#ffd24a');
-          FX.floatText(hero.mesh.position.clone().setY(hero.barH+1), '⛨ AEGIS', '#ffd24a'); } }
+          FX.floatText(hero.mesh.position.clone().setY(hero.barH+1), '⛨ AEGIS', '#ffd24a');
+          hero.actives = hero.actives || [];   // …and a wheel of CHEESE (carryable full-heal consumable)
+          const ch = hero.actives.find(x => x.key==='cheese'); if (ch) ch.charges = (ch.charges||0)+1; else hero.actives.push({ key:'cheese', charges:1, cd:0 }); } }
       spawnRune(e.mesh.position.x - 3, e.mesh.position.z);   // the slain Behemoth also leaves a power rune to contest
       if ((e._riftLord||1) > 1.4) spawnRune(e.mesh.position.x + 3, e.mesh.position.z);   // a high-tier Rift Lord drops a SECOND rune
     }
