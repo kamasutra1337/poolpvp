@@ -191,7 +191,7 @@ export function updateCard(){
       if (cp.weak.length)   d += ` · ▽ ${cp.weak.map(cap).join('/')}`;
     }
     if (sel._auraDmg>0) d += ` · ⚑ +${Math.round(sel._auraDmg*100)}% dmg`;                         // under a Banneret command aura
-    if (sel.kind==='building' && BUILDING[sel.type] && BUILDING[sel.type].healAura) d += ` · ❤ +${BUILDING[sel.type].healAura.hps} hp/s aura`;   // Shrine of Vigor
+    if (sel.kind==='building' && BUILDING[sel.type] && BUILDING[sel.type].healAura){ const ha = sel.healAura || BUILDING[sel.type].healAura; d += ` · ❤ +${ha.hps} hp/s aura`; }   // Shrine of Vigor (Sanctuary shows the boosted value)
     $('cdesc').textContent = d;
   }
 

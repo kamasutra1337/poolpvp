@@ -279,6 +279,9 @@ export function resetWorld(){
   for (const r of state.runes) if (r.mesh) scene.remove(r.mesh); state.runes=[];
   for (const w of state.wards) if (w.mesh) scene.remove(w.mesh); state.wards=[];
   state.alert={ x:0, z:0, age:99 }; state.talentPending.length=0;
+  // fresh research/upgrade state each match (Forge weapon/armor/edge, Spire arcane/divine, army upgrades) — else it leaked into game 2 in the same page load
+  state.upg={ [PLAYER]:{ weapon:0, armor:0, edge:0, arcane:0, divine:0, armyHp:0, armySpeed:0 }, [ENEMY]:{ weapon:0, armor:0, edge:0, arcane:0, divine:0, armyHp:0, armySpeed:0 } };
+  state.bup={ [PLAYER]:{}, [ENEMY]:{} };
 }
 function updateCamps(dt){
   for (const c of camps){

@@ -117,6 +117,11 @@ export function updateAI(dt){
       const a = Math.random()*6.28, r = 9 + Math.random()*5;
       S.placeBuilding('shrine', ENEMY, keep.mesh.position.x + Math.cos(a)*r, keep.mesh.position.z + Math.sin(a)*r);
     }
+    // upgrade the shrine to Sanctuary (boosted heal aura) — same defensive tech the player gets
+    const eshrine = eb.find(b => b.type==='shrine' && b.state==='done' && !b.up2 && !(b._up && b._up.sanctuary));
+    if (eshrine && S.state.res[ENEMY].gold > 360 && S.state.res[ENEMY].wood > 120){ const ups = S.buildingUpgrades(eshrine); if (ups.length) S.startBuildingUpgrade(eshrine, ups[0].key); }
+    // under attack → brace the home defenders (30% less damage, hold the line); pushers re-aggro in the wave block
+    if (keep && damaged){ const def = fighters.filter(f => Math.hypot(f.mesh.position.x-keep.mesh.position.x, f.mesh.position.z-keep.mesh.position.z) < 34); if (def.length) S.cmdStance(def, 'brace'); }
     ai.lastHp = totalHp;
   }
 
@@ -125,7 +130,7 @@ export function updateAI(dt){
   if (ai.waveT <= 0 && fighters.length >= 4){
     ai.waveT = (34 + Math.random()*16) * S.state.diff.waveMul;
     const target = S.buildings().find(b => b.owner===PLAYER && b.type==='keep') || S.buildings().find(b=>b.owner===PLAYER);
-    if (target) S.cmdMove(fighters, target.mesh.position.x, target.mesh.position.z, true);
+    if (target){ S.cmdStance(fighters, 'aggressive'); S.cmdMove(fighters, target.mesh.position.x, target.mesh.position.z, true); }   // un-brace the pushers so the wave advances
   }
 
   // ---- harassment raid (fast units hit the player's economy buildings) ----
