@@ -255,11 +255,11 @@ export function spawnCreep(type, x, z, home){
   e.st='guard'; e.home = home || { x, z }; e.leash = e.isBoss ? 30 : 20; e.aggro = e.isBoss ? 20 : 15;
   // RIFT LORD: in MOBA the jungle boss scales with match time, so an early Roshan is a skirmish and a late one is a game-ender
   if (e.isBoss && state.mode==='moba'){
-    const m = 1 + Math.min(1.6, (state.time/240) * 0.6);   // +60% per 4 min, capped at ~+96%
+    const m = 1 + Math.min(0.96, (state.time/240) * 0.6);   // +60% per 4 min, capped at +96% (cap reached ~6.4 min)
     e.maxHp = Math.round(e.maxHp*m); e.hp = e.maxHp;
     e.dmg = Math.round(e.dmg*m); e.bounty = Math.round((e.bounty||0)*m);
     e._riftLord = m;
-    if (m > 1.05) e.mesh.scale.multiplyScalar(Math.min(1.35, 0.9 + m*0.28));   // visibly bigger as it scales
+    if (m > 1.05){ e.mesh.scale.multiplyScalar(Math.min(1.35, 0.9 + m*0.28)); e._baseScale = e.mesh.scale.x; }   // visibly bigger; re-base so the hit-flinch doesn't snap it back to size 1
   }
   return e;
 }
@@ -287,6 +287,7 @@ export function resetWorld(){
   for (const r of state.runes) if (r.mesh) scene.remove(r.mesh); state.runes=[];
   for (const w of state.wards) if (w.mesh) scene.remove(w.mesh); state.wards=[];
   state.alert={ x:0, z:0, age:99 }; state.talentPending.length=0;
+  state.time=0;   // fresh match clock — else the Rift Lord (scales with state.time) spawns maxed on match 2+ in the same page load
   // fresh research/upgrade state each match (Forge weapon/armor/edge, Spire arcane/divine, army upgrades) — else it leaked into game 2 in the same page load
   state.upg={ [PLAYER]:{ weapon:0, armor:0, edge:0, arcane:0, divine:0, armyHp:0, armySpeed:0 }, [ENEMY]:{ weapon:0, armor:0, edge:0, arcane:0, divine:0, armyHp:0, armySpeed:0 } };
   state.bup={ [PLAYER]:{}, [ENEMY]:{} };
@@ -566,6 +567,7 @@ function setObeliskOwner(ob, owner){
   else if (owner===ENEMY) FX.floatText(ob.mesh.position.clone().setY(ob.mesh.position.y+11), OBELISK[ob.otype].name+' lost', '#ff9a6a');
 }
 function updateObelisks(dt){
+  if (state.netPeer) return;   // online: obelisk capture + War buff are host-authoritative (host's damage is authoritative); peers don't run a divergent local capture
   state.warBuff[PLAYER] = false; state.warBuff[ENEMY] = false;
   for (const ob of obelisks){
     if (ob.mesh.userData.spin) ob.mesh.userData.spin.rotation.y += dt*1.0;
@@ -790,9 +792,11 @@ function die(e, killer){
     if (e.isBoss){ spawnPickup('riftcrown', e.mesh.position.x, e.mesh.position.z+2);
       if (killer && killer.owner!==undefined && killer.owner!==NEUTRAL){   // AEGIS: the team that slays the boss gets a free revive (DOTA Roshan)
         const hero = (killer.isHero && killer.alive) ? killer : units().find(u=>u.isHero && u.owner===killer.owner && u.alive && dxz(u.mesh.position,e.mesh.position.x,e.mesh.position.z)<34);
-        if (hero){ hero._aegis = 90; announceBanner(killer.owner, (killer.owner===ENEMY?'ENEMY ':'')+'AEGIS CLAIMED', '#ffd24a');
+        if (hero){ hero._aegis = Math.round(90 * (0.6 + 0.4*(e._riftLord||1)));   // Aegis window scales with the Rift Lord's tier — a tougher late boss pays off more
+          announceBanner(killer.owner, (killer.owner===ENEMY?'ENEMY ':'')+'AEGIS CLAIMED', '#ffd24a');
           FX.floatText(hero.mesh.position.clone().setY(hero.barH+1), '⛨ AEGIS', '#ffd24a'); } }
       spawnRune(e.mesh.position.x - 3, e.mesh.position.z);   // the slain Behemoth also leaves a power rune to contest
+      if ((e._riftLord||1) > 1.4) spawnRune(e.mesh.position.x + 3, e.mesh.position.z);   // a high-tier Rift Lord drops a SECOND rune
     }
     else if (Math.random() < ITEM_DROP_CHANCE) spawnPickup(ITEM_DROPS[(Math.random()*ITEM_DROPS.length)|0], e.mesh.position.x, e.mesh.position.z);
   }

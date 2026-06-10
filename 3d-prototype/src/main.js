@@ -152,10 +152,11 @@ function buildMobaMap(){
 
   S.registerCamp('creep', px*72, pz*72, 3); S.registerCamp('creep', -px*72, -pz*72, 3);   // jungle camps in the outer pockets
   S.registerCamp('boss', px*22, pz*22, 1);                                                  // off-lane boss (Roshan-like)
-  // RIFT CONDUITS — capturable lane objectives (reuse the Obelisk capture system): hold them for team buffs
-  S.spawnObelisk('war',  -px*22, -pz*22);   // central jungle opposite the boss → +15% team damage while held
-  S.spawnObelisk('gold',  px*48,  pz*48);   // gold trickle
-  S.spawnObelisk('sight',-px*48, -pz*48);   // vision
+  // RIFT CONDUITS — capturable lane objectives (reuse the Obelisk capture system): hold them for team buffs.
+  // Placed in verified-clear jungle (outside the impassable ridge ring + clear of towers) so a unit can stand on the centre.
+  S.spawnObelisk('war',  -px*88, -pz*88);                      // SW jungle pocket → +15% team damage while held
+  S.spawnObelisk('gold',  px*88,  pz*88);                      // NE jungle pocket → gold trickle
+  S.spawnObelisk('sight', px*22 - nx*ul*0.16, pz*22 - nz*ul*0.16);   // central river clearing → vision
   S.recomputeFood();
 }
 function spawnLaneWave(team){
@@ -237,6 +238,13 @@ function driveBotHero(h, dt){
       let boss=null, bd=72; for (const o of S.entities){ if (o.alive && o.isBoss){ const d=Math.hypot(o.mesh.position.x-hx,o.mesh.position.z-hz); if (d<bd){ bd=d; boss=o; } } }
       if (boss && (allies>=1 || h.level>=11)){ if (h.target!==boss) S.cmdAttack([h], boss); botCast(h, boss.mesh.position.x, boss.mesh.position.z, OFFENSIVE); return; }
     }
+  }
+  // contest a Rift Conduit (prioritise the War obelisk) when healthy and no enemy hero is pressuring — map control like the player has
+  if (!foeHero && h.hp > h.maxHp*0.5 && S.obelisks.length){
+    let oc=null, od=58; for (const o of S.obelisks){ if (!o.alive || o.owner===h.owner) continue;
+      const d = Math.hypot(o.mesh.position.x-hx, o.mesh.position.z-hz) / (o.otype==='war'?1.4:1);   // weight the War conduit as closer (higher priority)
+      if (d<od){ od=d; oc=o; } }
+    if (oc){ S.cmdMove([h], oc.mesh.position.x, oc.mesh.position.z, false); return; }
   }
   const target = foeLow || foeHero;
   if (target){                                                                              // fight: secure a low hero, then the nearest
@@ -1636,6 +1644,14 @@ if (_test){
     S.state.time=300; const b1=S.spawnCreep('behemoth', ANCIENT[PLAYER].x+44, ANCIENT[PLAYER].z);
     riftLordOk = !!b0 && !!b1 && b1.maxHp>b0.maxHp && b1.bounty>b0.bounty && b0._riftLord===1 && b1._riftLord>1.5 && (window.__errs||[]).length===_eRL;
     if (b0) b0.alive=false; if (b1) b1.alive=false; S.state.time=t0; }
+  // BOTS contest the Rift Conduits (AI parity): a healthy unthreatened bot moves to capture the nearest unowned conduit
+  let botConduitOk=false; { const _eBc=(window.__errs||[]).length;
+    const warOb = S.obelisks.find(o=>o.otype==='war');
+    if (warOb){ const bh = S.spawnUnit('hero', PLAYER, warOb.mesh.position.x+24, warOb.mesh.position.z+24, 'warden');
+      bh._bot=true; bh.hp=bh.maxHp; bh._botT=0; bh.level=1;
+      driveBotHero(bh, 0.4);
+      botConduitOk = bh.st==='move' && Math.hypot(bh.tx-warOb.mesh.position.x, bh.tz-warOb.mesh.position.z) < 6 && (window.__errs||[]).length===_eBc;
+      bh.alive=false; } }
   // SKIRMISH MAPS: every map def builds cleanly with both keeps + its features, no errors
   let skmapOk=false; { const _eSk=(window.__errs||[]).length; let ok=true;
     for (const mk of ['duel','valley','frontier','goldrush']){ const def=SKIRMISH_MAPS[mk]; S.state.mode='skirmish'; S.resetWorld(); resetAI();
@@ -1758,7 +1774,7 @@ if (_test){
     achvOk = ACHIEVEMENTS.length>=6 && getAchievements().has('firstwin'); }
   // TIPS: rotating hero-pick hints — catalog populated & localized lookup returns a real string
   let tipsOk=false; { tipsOk = TIPS.length>=10 && typeof tipText(0)==='string' && tipText(0).length>8 && tipText(TIPS.length)===tipText(0); }   // index wraps
-  document.title = `TEST gold=${Math.floor(S.state.res[0].gold)} pUnits=${pU} status=${S.state.status} heroes=${heroes} fly=${fly} creeps=${creeps} boss=${boss} skmapOk=${skmapOk} tdOk=${tdOk} enemiesOk=${enemiesOk} tdPowersOk=${tdPowersOk} tdSplitOk=${tdSplitOk} tdMenderOk=${tdMenderOk} tdMapsOk=${tdMapsOk} tdEndlessOk=${tdEndlessOk} towerTargetOk=${towerTargetOk} updateOk=${updateOk} settingsOk=${settingsOk} profileOk=${profileOk} achvOk=${achvOk} tipsOk=${tipsOk} abilOk=${abilOk} castOk=${castOk} flyH=${gwFlyH} itemOk=${itemOk} shopOk=${shopOk} obeliskOk=${obeliskOk} spireOk=${spireOk} alertOk=${alertOk} garrisonOk=${garrisonOk} xpDmgOk=${xpDmgOk} vetDmgOk=${vetDmgOk} xpBldOk=${xpBldOk} superOk=${superOk} campOk=${campOk} autoCastOk=${autoCastOk} leadXpOk=${leadXpOk} repairBtnOk=${repairBtnOk} bUpOk=${bUpOk} diffOk=${diffOk} tower5Ok=${tower5Ok} frostTowerOk=${frostTowerOk} sniperTowerOk=${sniperTowerOk} ballistaOk=${ballistaOk} pikemanOk=${pikemanOk} raiderOk=${raiderOk} bannerOk=${bannerOk} shrineOk=${shrineOk} kiteOk=${kiteOk} legibilityOk=${legibilityOk} edgeOk=${edgeOk} braceOk=${braceOk} sanctuaryOk=${sanctuaryOk} recipeOk=${recipeOk} talentOk=${talentOk} activeOk=${activeOk} wardOk=${wardOk} raceOk=${raceOk} championOk=${championOk} patrolOk=${patrolOk} queueOk=${queueOk} stanceOk=${stanceOk} mercCampOk=${mercCampOk} formationOk=${formationOk} qolOk=${qolOk} announceOk=${announceOk} itemsOk=${itemsOk} sellOk=${sellOk} heroSkillsOk=${heroSkillsOk} ultRevivalOk=${ultRevivalOk} autoReviveOk=${autoReviveOk} skillsAllOk=${skillsAllOk}(${castWins}/${castTries}) newHeroOk=${newHeroOk} vortexOk=${vortexOk} drainOk=${drainOk} bleedOk=${bleedOk} rampageOk=${rampageOk} singularityOk=${singularityOk} ultSummonOk=${ultSummonOk} aspdOk=${aspdOk} runeOk=${runeOk} botShopOk=${botShopOk} activeItemOk=${activeItemOk} mobaOk=${mobaOk} riftConduitOk=${riftConduitOk} riftLordOk=${riftLordOk} AI[towers=${eTowers},fighters=${eFighters},moving=${eMoving},heroes=${eHeroes}]${errs}`;
+  document.title = `TEST gold=${Math.floor(S.state.res[0].gold)} pUnits=${pU} status=${S.state.status} heroes=${heroes} fly=${fly} creeps=${creeps} boss=${boss} skmapOk=${skmapOk} tdOk=${tdOk} enemiesOk=${enemiesOk} tdPowersOk=${tdPowersOk} tdSplitOk=${tdSplitOk} tdMenderOk=${tdMenderOk} tdMapsOk=${tdMapsOk} tdEndlessOk=${tdEndlessOk} towerTargetOk=${towerTargetOk} updateOk=${updateOk} settingsOk=${settingsOk} profileOk=${profileOk} achvOk=${achvOk} tipsOk=${tipsOk} abilOk=${abilOk} castOk=${castOk} flyH=${gwFlyH} itemOk=${itemOk} shopOk=${shopOk} obeliskOk=${obeliskOk} spireOk=${spireOk} alertOk=${alertOk} garrisonOk=${garrisonOk} xpDmgOk=${xpDmgOk} vetDmgOk=${vetDmgOk} xpBldOk=${xpBldOk} superOk=${superOk} campOk=${campOk} autoCastOk=${autoCastOk} leadXpOk=${leadXpOk} repairBtnOk=${repairBtnOk} bUpOk=${bUpOk} diffOk=${diffOk} tower5Ok=${tower5Ok} frostTowerOk=${frostTowerOk} sniperTowerOk=${sniperTowerOk} ballistaOk=${ballistaOk} pikemanOk=${pikemanOk} raiderOk=${raiderOk} bannerOk=${bannerOk} shrineOk=${shrineOk} kiteOk=${kiteOk} legibilityOk=${legibilityOk} edgeOk=${edgeOk} braceOk=${braceOk} sanctuaryOk=${sanctuaryOk} recipeOk=${recipeOk} talentOk=${talentOk} activeOk=${activeOk} wardOk=${wardOk} raceOk=${raceOk} championOk=${championOk} patrolOk=${patrolOk} queueOk=${queueOk} stanceOk=${stanceOk} mercCampOk=${mercCampOk} formationOk=${formationOk} qolOk=${qolOk} announceOk=${announceOk} itemsOk=${itemsOk} sellOk=${sellOk} heroSkillsOk=${heroSkillsOk} ultRevivalOk=${ultRevivalOk} autoReviveOk=${autoReviveOk} skillsAllOk=${skillsAllOk}(${castWins}/${castTries}) newHeroOk=${newHeroOk} vortexOk=${vortexOk} drainOk=${drainOk} bleedOk=${bleedOk} rampageOk=${rampageOk} singularityOk=${singularityOk} ultSummonOk=${ultSummonOk} aspdOk=${aspdOk} runeOk=${runeOk} botShopOk=${botShopOk} activeItemOk=${activeItemOk} mobaOk=${mobaOk} riftConduitOk=${riftConduitOk} riftLordOk=${riftLordOk} botConduitOk=${botConduitOk} AI[towers=${eTowers},fighters=${eFighters},moving=${eMoving},heroes=${eHeroes}]${errs}`;
 }
 // re-apply camera focus last so ?foc wins over the hero-pick's auto-focus (debug screenshots)
 if (_foc){ const [fx,fz] = _foc.split(',').map(Number); if (!isNaN(fx)&&!isNaN(fz)) focusOn(fx, fz); }
