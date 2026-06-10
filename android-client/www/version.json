@@ -1,1 +1,1 @@
-{ "version": "1.4.5", "build": 20260713, "notes": "New hero Ravager (Anti-tank) with signature Rend — a bleed DoT scaled to the target's max HP, shredding tanks (16th hero, new bleed mechanic)" }
+{ "version": "1.5.0", "build": 20260714, "notes": "Counter-warfare update: Pikeman/Raider/Banneret units + Shrine of Vigor; real ranged kiting (shoot-and-scoot); command & heal auras; and full counter-system legibility (attack-type/armour profile + SUPER/RESIST hit feedback)" }
