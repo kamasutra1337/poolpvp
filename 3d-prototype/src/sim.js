@@ -16,7 +16,7 @@ export const state = {
   res: { [PLAYER]:{ gold:START[PLAYER].gold, wood:START[PLAYER].wood },
          [ENEMY]:{ gold:START[ENEMY].gold, wood:START[ENEMY].wood } },
   food: { [PLAYER]:{ cap:0, used:0 }, [ENEMY]:{ cap:0, used:0 } },
-  upg:  { [PLAYER]:{ weapon:0, armor:0, arcane:0, divine:0, armyHp:0, armySpeed:0 }, [ENEMY]:{ weapon:0, armor:0, arcane:0, divine:0, armyHp:0, armySpeed:0 } },
+  upg:  { [PLAYER]:{ weapon:0, armor:0, edge:0, arcane:0, divine:0, armyHp:0, armySpeed:0 }, [ENEMY]:{ weapon:0, armor:0, edge:0, arcane:0, divine:0, armyHp:0, armySpeed:0 } },
   bup:  { [PLAYER]:{}, [ENEMY]:{} },     // one-time building-upgrade flags (drill/banner)
   diff: { trainMul:1, waveMul:1, income:0 },   // set by the chosen difficulty
   talentPending: [],                            // player hero talent picks awaiting a choice
@@ -670,11 +670,13 @@ export function dealDamage(t, dmg, attacker){
   const mul = (ARMOR_MUL[at] && ARMOR_MUL[at][t.armor||'fortified']) || 1;
   let eff = dmg * mul;
   if (t.kind==='unit') eff -= ((state.upg[t.owner]&&state.upg[t.owner].armor)||0) * FORGE_UP.armorBonus;  // researched armour
+  if (t.stance==='brace' && t.kind==='unit') eff *= 0.7;   // Phalanx Brace: a braced unit holds ground and takes 30% less damage
   if (attacker){                                  // percentage damage buffs ADD together (so they don't compound multiplicatively on top of forge+veterancy)
     let pct = 0;
     if (state.warBuff[attacker.owner]) pct += (OBELISK.war.dmgMul - 1);   // held War Obelisk (+15%)
     pct += (attacker.buffDmg || 0);                                       // Double Damage power rune
     pct += (attacker._auraDmg || 0);                                      // Banneret command aura
+    if (mul > 1.1) pct += ((state.upg[attacker.owner] && state.upg[attacker.owner].edge) || 0) * FORGE_UP.edgeBonus;   // Sharpened Edge doctrine: extra damage on counter hits
     if (pct) eff *= (1 + pct);
   }
   if (attacker && attacker.owner!==t.owner) t._combatT = COMBAT_COOLDOWN;   // mark the victim "in combat" → Shrine heal-aura won't sustain it mid-fight
@@ -1255,7 +1257,7 @@ function attackTargetOf(e, dt){
   let t = e.target; if (!t || !t.alive){ e.target=null; return; }
   // KITE (shoot-and-scoot): a ranged unit backs away from a melee threat that closes inside its stand-off, firing between steps.
   // This makes ranged units kite slow melee (soldier/pikeman can't catch them) while a fast Raider still runs them down.
-  if (e.atk==='ranged' && e.stance!=='hold'){
+  if (e.atk==='ranged' && e.stance!=='hold' && e.stance!=='brace'){
     const threat = nearestEnemy(e, e.range*0.7);
     if (threat && threat.range <= 5 && !threat.flying && threat.atk!=='siege'){   // a real melee chaser is dangerously close
       faceTo(e, threat.mesh.position.x, threat.mesh.position.z);
@@ -1536,6 +1538,7 @@ function applyBuildingUpgrade(b, u){
     if (u.self.food){ b.food = (b.food||0) + u.self.food; recomputeFood(); }
     if (u.self.hpMul){ b.maxHp = Math.round(b.maxHp*u.self.hpMul); b.hp = Math.round(b.hp*u.self.hpMul); }
     if (u.self.sight){ b.sight = (b.sight||0) + u.self.sight; }
+    if (u.self.healAura){ b.healAura = u.self.healAura; }   // Sanctuary: per-building boosted heal aura (read in applyHealAuras)
   }
   if (b.owner===PLAYER){ sfx('done'); FX.floatText(b.mesh.position.clone().setY(b.barH), u.name, '#9fd0ff'); }
 }
@@ -1665,7 +1668,7 @@ export function applyHealAuras(dt){
     let best = 0;
     for (const b of bs){
       if (b.owner!==u.owner) continue;
-      const ha = BUILDING[b.type].healAura;
+      const ha = b.healAura || BUILDING[b.type].healAura;   // a Sanctuary-upgraded shrine carries a boosted per-building override
       const dx = u.mesh.position.x-b.mesh.position.x, dz = u.mesh.position.z-b.mesh.position.z;
       if (dx*dx+dz*dz <= ha.range*ha.range && ha.hps>best) best = ha.hps;
     }
@@ -1775,7 +1778,7 @@ function updateUnit(u, dt){
   // auto-acquire for owned combat units when idle / patrolling / attack-moving (clerics & neutral creeps excluded)
   // stance sets the acquisition reach: Hold only what's in weapon range, Defensive a tight bubble, Aggressive a wide sweep
   if (u.owner!==NEUTRAL && u.atk && u.atk!=='heal' && u.type!=='worker' && (u.st==='idle' || u.st==='patrol' || (u.st==='move' && u.attackMove))){
-    const aggro = u.stance==='hold' ? u.range+2 : u.stance==='defensive' ? 15 : 26;
+    const aggro = (u.stance==='hold'||u.stance==='brace') ? u.range+2 : u.stance==='defensive' ? 15 : 26;
     const t = nearestEnemy(u, aggro); if (t){ u.st='attack'; u.target=t; }
   }
   switch (u.st){
@@ -1809,7 +1812,7 @@ function updateUnit(u, dt){
     }
     case 'attack': {
       if (!u.target || !u.target.alive){ const t=nearestEnemy(u, u.attackMove?22:30); if (t){ u.target=t; } else { advanceOrders(u, u.attackMove?'amove':'idle'); break; } }
-      else if (u.stance==='hold' && d2(u,u.target) > u.range+1){ u.target=null; u.attackMove=false; u.st='idle'; }   // Hold: stand fast, never pursue
+      else if ((u.stance==='hold'||u.stance==='brace') && d2(u,u.target) > u.range+1){ u.target=null; u.attackMove=false; u.st='idle'; }   // Hold/Brace: stand fast, never pursue
       else if (u.stance==='defensive' && !u.patrol && u.guard && dxz(u.mesh.position,u.guard.x,u.guard.z) > 18){ u.target=null; u.attackMove=false; u.st='move'; u.tx=u.guard.x; u.tz=u.guard.z; }  // Defensive: leash back to post (patrolling units keep their route)
       else attackTargetOf(u, dt);
       break;
@@ -1867,7 +1870,7 @@ function updateBuilding(b, dt){
       if (r.kind==='weapon') applyWeaponUpgrade(b.owner);
       if (r.kind==='arcane') applyArcaneUpgrade(b.owner);
       if (r.kind==='divine') applyDivineUpgrade(b.owner);
-      const LBL = { weapon:'Weapon', armor:'Armor', arcane:'Arcane', divine:'Divine' };
+      const LBL = { weapon:'Weapon', armor:'Armor', edge:'Edge', arcane:'Arcane', divine:'Divine' };
       if (b.owner===PLAYER){ sfx('done'); FX.floatText(b.mesh.position.clone().setY(b.barH), LBL[r.kind]+' +'+r.lvl, '#9fd0ff'); } } }
   // generic building upgrade timer (Barracks/Farm/Wall/Gate)
   if (b.up2){ b.up2.timer-=dt;

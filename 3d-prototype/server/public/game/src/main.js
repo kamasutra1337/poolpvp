@@ -2,7 +2,7 @@
 import { THREE, scene, camera, cam, updateCamera, renderer, renderFrame, buildDecoration, focusOn, MAP, worldHeight,
   fogClearVisible, fogReveal, fogIsVisible, fogIsExplored, fogCommit, tickCamShake } from './engine.js';
 import * as S from './sim.js';
-import { PLAYER, ENEMY, NEUTRAL, UNIT, HERO_CLASSES, HERO_PICKS, HERO_ABILITIES, ABILITIES, ULTIMATES, ULTIMATE_PICKS, DIFFICULTY, DIFF_PICKS, TALENTS, RACES, RACE_PICKS, ITEMS, RECIPE_ITEMS, GAME_MODES, ECON } from './data.js';
+import { PLAYER, ENEMY, NEUTRAL, UNIT, BUILDING, HERO_CLASSES, HERO_PICKS, HERO_ABILITIES, ABILITIES, ULTIMATES, ULTIMATE_PICKS, DIFFICULTY, DIFF_PICKS, TALENTS, RACES, RACE_PICKS, ITEMS, RECIPE_ITEMS, GAME_MODES, ECON } from './data.js';
 import { skillIconURL, heroIconURL } from './icons.js';
 import { getProfile, recordMatch, getAchievements, ACHIEVEMENTS } from './profile.js';
 import { initMobile, updateMobileDrive, setMobilePlaying, setPingHandler } from './mobile.js';
@@ -1540,6 +1540,44 @@ if (_test){
     const efOk = S.hitEffectiveness(1.5)==='super' && S.hitEffectiveness(0.65)==='resist' && S.hitEffectiveness(1.0)==='normal';
     legibilityOk = chOk && cpOk && cpNull && efOk && (window.__errs||[]).length===_eLg;
     if (pk2) pk2.alive=false; if (bld) bld.alive=false; }
+  // FORGE EDGE DOCTRINE: Sharpened Edge adds damage ONLY on counter (super-effective) hits
+  let edgeOk=false; { const _eEd=(window.__errs||[]).length;
+    const frg = S.spawnBuilding('forge', PLAYER, PB.x-72, PB.z-74, true);
+    S.state.res[PLAYER].gold=9999; S.state.res[PLAYER].wood=9999;
+    const pkA = S.spawnUnit('pikeman', PLAYER, PB.x-66, PB.z-74);     // pierce attacker
+    const foe1 = S.spawnUnit('archer', ENEMY, PB.x-64, PB.z-74);      // light armour → pierce 1.5x = counter hit
+    const foe2 = S.spawnUnit('archer', ENEMY, PB.x-62, PB.z-74);
+    let dmgBase=0; if (pkA && foe1){ const h=foe1.hp; S.dealDamage(foe1,20,pkA); dmgBase=h-foe1.hp; }   // edge still 0
+    const started = !!frg && S.forgeResearch(frg,'edge');
+    S.state.upg[PLAYER].edge = 3;                                     // force max for a clean delta
+    let dmgEdge=0; if (pkA && foe2){ const h=foe2.hp; S.dealDamage(foe2,20,pkA); dmgEdge=h-foe2.hp; }
+    edgeOk = started && dmgEdge > dmgBase && (window.__errs||[]).length===_eEd;
+    [frg,pkA,foe1,foe2].forEach(e=>{ if (e) e.alive=false; }); S.state.upg[PLAYER].edge=0; }
+  // PHALANX BRACE stance: a braced unit takes 30% less damage and holds ground
+  let braceOk=false; { const _eBr=(window.__errs||[]).length;
+    const pkN = S.spawnUnit('pikeman', PLAYER, PB.x-66, PB.z-78);
+    const pkB = S.spawnUnit('pikeman', PLAYER, PB.x-64, PB.z-78);
+    if (pkB) S.cmdStance([pkB], 'brace');
+    const foe = S.spawnUnit('soldier', ENEMY, PB.x-62, PB.z-78);      // normal vs medium = 1.0 (isolates the brace 0.7x)
+    let dN=0,dB=0;
+    if (pkN && foe){ const h=pkN.hp; S.dealDamage(pkN,30,foe); dN=h-pkN.hp; }
+    if (pkB && foe){ const h=pkB.hp; S.dealDamage(pkB,30,foe); dB=h-pkB.hp; }
+    braceOk = !!pkB && pkB.stance==='brace' && dB < dN && (window.__errs||[]).length===_eBr;
+    [pkN,pkB,foe].forEach(e=>{ if (e) e.alive=false; }); }
+  // SHRINE → SANCTUARY upgrade: wider, stronger heal aura
+  let sanctuaryOk=false; { const _eSa=(window.__errs||[]).length;
+    const sh2 = S.spawnBuilding('shrine', PLAYER, PB.x-66, PB.z-86, true);
+    S.state.res[PLAYER].gold=9999; S.state.res[PLAYER].wood=9999;
+    const started = !!sh2 && S.startBuildingUpgrade(sh2, 'sanctuary');
+    if (sh2 && sh2.up2) sh2.up2.timer = 0.0001;                       // fast-complete the build timer
+    S.updateSim(1/30);                                                // updateBuilding completes it → applyBuildingUpgrade sets sh2.healAura
+    const boosted = !!sh2 && !!sh2.healAura && sh2.healAura.hps > BUILDING.shrine.healAura.hps;
+    const wfar = sh2 && S.spawnUnit('soldier', PLAYER, sh2.mesh.position.x, sh2.mesh.position.z-16);   // dist 16: outside base range 14, inside boosted 18
+    if (wfar) wfar.hp=40;
+    for (let i=0;i<3;i++) S.applyHealAuras(1/30);
+    const healedFar = !!wfar && wfar.hp>40;
+    sanctuaryOk = started && boosted && healedFar && (window.__errs||[]).length===_eSa;
+    if (sh2) sh2.alive=false; if (wfar) wfar.alive=false; }
   // RECIPE: owning both components + paying combine → the recipe item replaces them
   let recipeOk=false; { const _eRc=(window.__errs||[]).length;
     const rh = S.spawnUnit('hero', PLAYER, PB.x-70, PB.z-48, 'warden');
@@ -1708,7 +1746,7 @@ if (_test){
     achvOk = ACHIEVEMENTS.length>=6 && getAchievements().has('firstwin'); }
   // TIPS: rotating hero-pick hints — catalog populated & localized lookup returns a real string
   let tipsOk=false; { tipsOk = TIPS.length>=10 && typeof tipText(0)==='string' && tipText(0).length>8 && tipText(TIPS.length)===tipText(0); }   // index wraps
-  document.title = `TEST gold=${Math.floor(S.state.res[0].gold)} pUnits=${pU} status=${S.state.status} heroes=${heroes} fly=${fly} creeps=${creeps} boss=${boss} skmapOk=${skmapOk} tdOk=${tdOk} enemiesOk=${enemiesOk} tdPowersOk=${tdPowersOk} tdSplitOk=${tdSplitOk} tdMenderOk=${tdMenderOk} tdMapsOk=${tdMapsOk} tdEndlessOk=${tdEndlessOk} towerTargetOk=${towerTargetOk} updateOk=${updateOk} settingsOk=${settingsOk} profileOk=${profileOk} achvOk=${achvOk} tipsOk=${tipsOk} abilOk=${abilOk} castOk=${castOk} flyH=${gwFlyH} itemOk=${itemOk} shopOk=${shopOk} obeliskOk=${obeliskOk} spireOk=${spireOk} alertOk=${alertOk} garrisonOk=${garrisonOk} xpDmgOk=${xpDmgOk} vetDmgOk=${vetDmgOk} xpBldOk=${xpBldOk} superOk=${superOk} campOk=${campOk} autoCastOk=${autoCastOk} leadXpOk=${leadXpOk} repairBtnOk=${repairBtnOk} bUpOk=${bUpOk} diffOk=${diffOk} tower5Ok=${tower5Ok} frostTowerOk=${frostTowerOk} sniperTowerOk=${sniperTowerOk} ballistaOk=${ballistaOk} pikemanOk=${pikemanOk} raiderOk=${raiderOk} bannerOk=${bannerOk} shrineOk=${shrineOk} kiteOk=${kiteOk} legibilityOk=${legibilityOk} recipeOk=${recipeOk} talentOk=${talentOk} activeOk=${activeOk} wardOk=${wardOk} raceOk=${raceOk} championOk=${championOk} patrolOk=${patrolOk} queueOk=${queueOk} stanceOk=${stanceOk} mercCampOk=${mercCampOk} formationOk=${formationOk} qolOk=${qolOk} announceOk=${announceOk} itemsOk=${itemsOk} sellOk=${sellOk} heroSkillsOk=${heroSkillsOk} ultRevivalOk=${ultRevivalOk} autoReviveOk=${autoReviveOk} skillsAllOk=${skillsAllOk}(${castWins}/${castTries}) newHeroOk=${newHeroOk} vortexOk=${vortexOk} drainOk=${drainOk} bleedOk=${bleedOk} rampageOk=${rampageOk} singularityOk=${singularityOk} ultSummonOk=${ultSummonOk} aspdOk=${aspdOk} runeOk=${runeOk} botShopOk=${botShopOk} activeItemOk=${activeItemOk} mobaOk=${mobaOk} AI[towers=${eTowers},fighters=${eFighters},moving=${eMoving},heroes=${eHeroes}]${errs}`;
+  document.title = `TEST gold=${Math.floor(S.state.res[0].gold)} pUnits=${pU} status=${S.state.status} heroes=${heroes} fly=${fly} creeps=${creeps} boss=${boss} skmapOk=${skmapOk} tdOk=${tdOk} enemiesOk=${enemiesOk} tdPowersOk=${tdPowersOk} tdSplitOk=${tdSplitOk} tdMenderOk=${tdMenderOk} tdMapsOk=${tdMapsOk} tdEndlessOk=${tdEndlessOk} towerTargetOk=${towerTargetOk} updateOk=${updateOk} settingsOk=${settingsOk} profileOk=${profileOk} achvOk=${achvOk} tipsOk=${tipsOk} abilOk=${abilOk} castOk=${castOk} flyH=${gwFlyH} itemOk=${itemOk} shopOk=${shopOk} obeliskOk=${obeliskOk} spireOk=${spireOk} alertOk=${alertOk} garrisonOk=${garrisonOk} xpDmgOk=${xpDmgOk} vetDmgOk=${vetDmgOk} xpBldOk=${xpBldOk} superOk=${superOk} campOk=${campOk} autoCastOk=${autoCastOk} leadXpOk=${leadXpOk} repairBtnOk=${repairBtnOk} bUpOk=${bUpOk} diffOk=${diffOk} tower5Ok=${tower5Ok} frostTowerOk=${frostTowerOk} sniperTowerOk=${sniperTowerOk} ballistaOk=${ballistaOk} pikemanOk=${pikemanOk} raiderOk=${raiderOk} bannerOk=${bannerOk} shrineOk=${shrineOk} kiteOk=${kiteOk} legibilityOk=${legibilityOk} edgeOk=${edgeOk} braceOk=${braceOk} sanctuaryOk=${sanctuaryOk} recipeOk=${recipeOk} talentOk=${talentOk} activeOk=${activeOk} wardOk=${wardOk} raceOk=${raceOk} championOk=${championOk} patrolOk=${patrolOk} queueOk=${queueOk} stanceOk=${stanceOk} mercCampOk=${mercCampOk} formationOk=${formationOk} qolOk=${qolOk} announceOk=${announceOk} itemsOk=${itemsOk} sellOk=${sellOk} heroSkillsOk=${heroSkillsOk} ultRevivalOk=${ultRevivalOk} autoReviveOk=${autoReviveOk} skillsAllOk=${skillsAllOk}(${castWins}/${castTries}) newHeroOk=${newHeroOk} vortexOk=${vortexOk} drainOk=${drainOk} bleedOk=${bleedOk} rampageOk=${rampageOk} singularityOk=${singularityOk} ultSummonOk=${ultSummonOk} aspdOk=${aspdOk} runeOk=${runeOk} botShopOk=${botShopOk} activeItemOk=${activeItemOk} mobaOk=${mobaOk} AI[towers=${eTowers},fighters=${eFighters},moving=${eMoving},heroes=${eHeroes}]${errs}`;
 }
 // re-apply camera focus last so ?foc wins over the hero-pick's auto-focus (debug screenshots)
 if (_foc){ const [fx,fz] = _foc.split(',').map(Number); if (!isNaN(fx)&&!isNaN(fz)) focusOn(fx, fz); }

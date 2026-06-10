@@ -367,7 +367,9 @@ export const KEEP_UP  = { 2:{ gold:220, wood:120, time:28, label:'Fortress' }, 3
 export const FORGE_UP = {
   weapon: [ {gold:100,wood:40,time:18}, {gold:170,wood:80,time:28}, {gold:240,wood:130,time:38} ],
   armor:  [ {gold:100,wood:40,time:18}, {gold:170,wood:80,time:28}, {gold:240,wood:130,time:38} ],
-  weaponBonus: 4, armorBonus: 2,   // per level: +dmg / -incoming
+  // "Sharpened Edge" counter doctrine — each level boosts damage ONLY on super-effective (counter) hits, so it rewards fielding the right counter units
+  edge:   [ {gold:130,wood:70,time:24}, {gold:210,wood:120,time:34}, {gold:300,wood:170,time:44} ],
+  weaponBonus: 4, armorBonus: 2, edgeBonus: 0.12,   // per level: +dmg / -incoming / +% on counter hits
 };
 export const SELL_REFUND = 0.5;
 
@@ -385,6 +387,7 @@ export const BUILDING_UP = {
   ],
   wall:  [ { key:'reinf',   name:'Reinforce', icon:'▮', gold:40, wood:40, time:9,  self:{ hpMul:1.6 }, desc:'+60% wall HP' } ],
   gate:  [ { key:'portc',   name:'Portcullis',icon:'╫', gold:50, wood:40, time:11, self:{ hpMul:1.6 }, desc:'+60% gate HP' } ],
+  shrine:[ { key:'sanctuary', name:'Sanctuary', icon:'⛩', gold:180, wood:120, time:26, self:{ healAura:{ range:18, hps:11 }, hpMul:1.4 }, desc:'Sanctuary: wider, stronger heal aura (range 18 · +11 hp/s)' } ],
 };
 
 // ---- Arcane Spire research: empowers caster units (parallels the Forge) ----

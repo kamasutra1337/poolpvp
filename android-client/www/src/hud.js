@@ -237,11 +237,13 @@ export function updateCard(){
       if (gn>0) add('empty','Empty','⤓', true, 'unload', ()=> S.cmdUngarrison(sel));
     }
     if (sel.type==='forge'){
-      for (const kind of ['weapon','armor']){
+      const FLBL = { weapon:['Weapon','⚔'], armor:['Armor','⛊'], edge:['Edge','🗡'] };   // edge = Sharpened Edge counter doctrine
+      for (const kind of ['weapon','armor','edge']){
+        const [lbl, ic] = FLBL[kind];
         const info = S.forgeInfo(sel, kind);
         if (info){ const ok=S.state.res[0].gold>=info.gold&&S.state.res[0].wood>=info.wood&&!sel.research;
-          add('fg:'+kind, (kind==='weapon'?'Weapon':'Armor')+' +'+info.lvl, kind==='weapon'?'⚔':'⛊', ok, `${info.gold}g ${info.wood}w`, ()=> S.forgeResearch(sel, kind)); }
-        else add('fg:'+kind, (kind==='weapon'?'Weapon':'Armor')+' Max', kind==='weapon'?'⚔':'⛊', false, 'max', ()=>{});
+          add('fg:'+kind, lbl+' +'+info.lvl, ic, ok, `${info.gold}g ${info.wood}w`, ()=> S.forgeResearch(sel, kind)); }
+        else add('fg:'+kind, lbl+' Max', ic, false, 'max', ()=>{});
       }
       if (sel.research) $('cdesc').textContent += ` · ${sel.research.kind} +${sel.research.lvl} ${Math.floor((1-sel.research.timer/sel.research.total)*100)}%`;
     }
@@ -310,7 +312,7 @@ export function updateCard(){
     add('stop','Stop','■', true, 'X', ()=> S.cmdStop(mine));
     add('hold','Hold','⊞', true, 'H', ()=> S.cmdHold(mine));
     const fl = mine.filter(u=>u.type!=='worker'); const stc = (fl[0]&&fl[0].stance) || 'aggressive';
-    const STN = { aggressive:['Aggressive','⚔','defensive'], defensive:['Defensive','⛊','hold'], hold:['Hold Pos','⊟','aggressive'] };
+    const STN = { aggressive:['Aggressive','⚔','defensive'], defensive:['Defensive','⛊','hold'], hold:['Hold Pos','⊟','brace'], brace:['Brace','⛨','aggressive'] };
     if (fl.length){ const [lbl,ico,nxt] = STN[stc]; add('stance','Stance: '+lbl, ico, true, 'cycle', ()=> S.cmdStance(mine, nxt)); }
     const fm = S.getFormation();
     add('form','Form: '+(fm==='line'?'Line':'Box'), fm==='line'?'≡':'▦', true, 'F', ()=> S.setFormation(fm==='box'?'line':'box'));

@@ -67,7 +67,7 @@ export function updateAI(dt){
   if (keep && !keep.upgrading){ const up = S.keepUpgradeInfo(keep);
     if (up && S.state.res[ENEMY].gold > up.gold+150 && S.state.res[ENEMY].wood > up.wood+80) S.upgradeKeep(keep); }
   if (forge && !forge.research && S.state.res[ENEMY].gold > 400){
-    const kind = Math.random()<0.5?'weapon':'armor'; if (S.forgeInfo(forge, kind)) S.forgeResearch(forge, kind); }
+    const kind = ['weapon','armor','edge'][Math.floor(Math.random()*3)]; if (S.forgeInfo(forge, kind)) S.forgeResearch(forge, kind); }
   if (spire && !spire.research && S.state.res[ENEMY].gold > 360){
     const kind = Math.random()<0.5?'arcane':'divine'; if (S.spireInfo(spire, kind)) S.spireResearch(spire, kind); }
   // building upgrades (Drill/Banner on barracks, Granary on a farm)
