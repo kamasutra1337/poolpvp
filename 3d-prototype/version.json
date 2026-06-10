@@ -1,1 +1,1 @@
-{ "version": "1.5.0", "build": 20260714, "notes": "Counter-warfare update: Pikeman/Raider/Banneret units + Shrine of Vigor; real ranged kiting (shoot-and-scoot); command & heal auras; and full counter-system legibility (attack-type/armour profile + SUPER/RESIST hit feedback)" }
+{ "version": "1.5.1", "build": 20260715, "notes": "Counter-warfare depth II: Forge Sharpened-Edge doctrine (bonus on counter hits), Phalanx Brace stance (hold ground, -30% damage), and Shrine to Sanctuary upgrade — plus AI parity + audit fixes" }
