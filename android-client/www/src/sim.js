@@ -1797,6 +1797,13 @@ function updateBuilding(b, dt){
     return;
   }
   damageStage(b, dt);   // cracks → smoke → fire as the structure is beaten down
+  { const ha = BUILDING[b.type] && BUILDING[b.type].healAura;   // Shrine of Vigor — passive regen to nearby friendly units
+    if (ha){ const r2 = ha.range*ha.range;
+      for (const u of units()){
+        if (u.owner!==b.owner || u.hp>=u.maxHp) continue;
+        const dx = u.mesh.position.x-b.mesh.position.x, dz = u.mesh.position.z-b.mesh.position.z;
+        if (dx*dx+dz*dz <= r2){ u.hp = Math.min(u.maxHp, u.hp + ha.hps*dt);
+          if (Math.random() < dt*1.4) FX.burst(u.mesh.position.clone().setY(u.mesh.position.y+1.4), '#8fffae', 1, 0.8, 1.4); } } } }
   // spin spire crystal, flicker tower
   if (b.mesh.userData.spin) b.mesh.userData.spin.rotation.y += dt*1.2;
   // keep tier upgrade

@@ -315,6 +315,7 @@ export const BUILDING = {
   spire:    { hp:760,  gold:180, wood:90,  build:28, food:0,  sight:26, label:'Arcane Spire' },
   wall:     { hp:500,  gold:30,  wood:30,  build:8,  food:0,  sight:8,  label:'Wall' },
   gate:     { hp:520,  gold:40,  wood:40,  build:10, food:0,  sight:8,  label:'Gate' },
+  shrine:   { hp:600,  gold:150, wood:80,  build:24, food:0,  sight:24, label:'Shrine of Vigor', healAura:{ range:14, hps:6 } },   // defensive anchor — passively regenerates nearby friendly units
   merchant: { hp:3000, gold:0,   wood:0,   build:1,  food:0,  sight:26, label:'Mystic Merchant', shop:true },
 };
 
@@ -324,7 +325,7 @@ export const TRAINS = {
   barracks: ['soldier','pikeman','raider','banneret','archer','knight','catapult','ballista','champion'],
   spire:    ['mage','cleric','galewing'],
 };
-export const BUILDS = ['keep','barracks','farm','forge','tower','spire','wall','gate'];
+export const BUILDS = ['keep','barracks','farm','forge','tower','spire','shrine','wall','gate'];
 
 export const START = {
   [PLAYER]: { gold:500, wood:300 },

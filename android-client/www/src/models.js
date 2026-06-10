@@ -121,6 +121,21 @@ export function makeSpire(owner){
   g.userData.glow = new THREE.PointLight('#8fe0ff',6,22); g.userData.glow.position.y=13.4; g.add(g.userData.glow);
   return shadowAll(g);
 }
+export function makeShrine(owner){
+  const g = new THREE.Group();
+  g.add(meshAt(new THREE.CylinderGeometry(3.0,3.4,1.0,12), M.stoneDk, 0,0.5,0));        // base platform
+  g.add(meshAt(new THREE.CylinderGeometry(2.4,2.6,0.5,12), M.stoneLt, 0,1.2,0));        // step
+  const ring = meshAt(new THREE.TorusGeometry(2.6,0.16,8,22), fac(owner), 0,1.5,0); ring.rotation.x=Math.PI/2; g.add(ring);  // owner-colour rune ring
+  for (const [sx,sz] of [[-1,-1],[1,-1],[-1,1],[1,1]])
+    g.add(meshAt(new THREE.CylinderGeometry(0.3,0.34,3.6,8), M.stone, sx*1.9,2.9,sz*1.9));   // four pillars
+  g.add(meshAt(new THREE.CylinderGeometry(2.2,2.5,0.4,12), M.stoneLt, 0,4.9,0));        // canopy capstone
+  const trim = meshAt(new THREE.TorusGeometry(2.0,0.12,8,20), M.gold, 0,4.7,0); trim.rotation.x=Math.PI/2; g.add(trim);  // gold trim
+  const heal = new THREE.MeshStandardMaterial({ color:'#c8ffd8', emissive:'#3ce07a', emissiveIntensity:2.2, roughness:0.2, metalness:0.2 });
+  const orb = meshAt(new THREE.OctahedronGeometry(1.1,0), heal, 0,3.5,0); orb.castShadow=false; g.add(orb);   // floating heal crystal
+  g.userData.spin = orb;
+  g.userData.glow = new THREE.PointLight('#5cffae',5,20); g.userData.glow.position.y=3.5; g.add(g.userData.glow);
+  return shadowAll(g);
+}
 export function makeWall(owner){
   const g = new THREE.Group();
   g.add(meshAt(new THREE.BoxGeometry(7.4,6,7.4), M.stone, 0,3,0));        // squarish so it tiles on the grid
@@ -640,6 +655,7 @@ export function makeBuilding(type, owner, branch, tlvl, race){
     case 'forge': return makeForge(owner);
     case 'tower': return makeTower(owner, branch||'dart');
     case 'spire': return makeSpire(owner);
+    case 'shrine': return makeShrine(owner);
     case 'wall': return makeWall(owner);
     case 'gate': return makeGate(owner);
     default: return makeForge(owner);
