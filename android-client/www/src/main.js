@@ -2,7 +2,7 @@
 import { THREE, scene, camera, cam, updateCamera, renderer, renderFrame, buildDecoration, focusOn, MAP, worldHeight,
   fogClearVisible, fogReveal, fogIsVisible, fogIsExplored, fogCommit, tickCamShake } from './engine.js';
 import * as S from './sim.js';
-import { PLAYER, ENEMY, NEUTRAL, HERO_CLASSES, HERO_PICKS, HERO_ABILITIES, ABILITIES, ULTIMATES, ULTIMATE_PICKS, DIFFICULTY, DIFF_PICKS, TALENTS, RACES, RACE_PICKS, ITEMS, RECIPE_ITEMS, GAME_MODES, ECON } from './data.js';
+import { PLAYER, ENEMY, NEUTRAL, UNIT, HERO_CLASSES, HERO_PICKS, HERO_ABILITIES, ABILITIES, ULTIMATES, ULTIMATE_PICKS, DIFFICULTY, DIFF_PICKS, TALENTS, RACES, RACE_PICKS, ITEMS, RECIPE_ITEMS, GAME_MODES, ECON } from './data.js';
 import { skillIconURL, heroIconURL } from './icons.js';
 import { getProfile, recordMatch, getAchievements, ACHIEVEMENTS } from './profile.js';
 import { initMobile, updateMobileDrive, setMobilePlaying, setPingHandler } from './mobile.js';
@@ -1485,6 +1485,17 @@ if (_test){
     }
     pikemanOk = statOk && counterOk && (window.__errs||[]).length===_ePk;
     if (pk) pk.alive=false; if (lightFoe) lightFoe.alive=false; if (heavyFoe) heavyFoe.alive=false; }
+  // RAIDER: fastest ground flanker, light armour → a pikeman's pierce hits it harder than it hits a knight (pike↔cavalry counter)
+  let raiderOk=false; { const _eRd=(window.__errs||[]).length;
+    const rd = S.spawnUnit('raider', PLAYER, PB.x-66, PB.z-50);
+    const fastest = !!rd && rd.speed >= UNIT.knight.speed && rd.speed >= UNIT.soldier.speed && !S.tierOk(PLAYER,'raider');  // T2-gated: not trainable at the test's T1 keep
+    const spk = S.spawnUnit('pikeman', ENEMY, PB.x-64, PB.z-50);
+    const kn = S.spawnUnit('knight', ENEMY, PB.x-62, PB.z-50);   // heavy armour reference
+    let pikeCounter=false;
+    if (rd && spk && kn){ const rH=rd.hp, kH=kn.hp; S.dealDamage(rd,20,spk); S.dealDamage(kn,20,spk);
+      pikeCounter = (rH-rd.hp) > (kH-kn.hp); }   // pike pierce melts the light raider harder than the heavy knight
+    raiderOk = fastest && pikeCounter && (window.__errs||[]).length===_eRd;
+    if (rd) rd.alive=false; if (spk) spk.alive=false; if (kn) kn.alive=false; }
   // RECIPE: owning both components + paying combine → the recipe item replaces them
   let recipeOk=false; { const _eRc=(window.__errs||[]).length;
     const rh = S.spawnUnit('hero', PLAYER, PB.x-70, PB.z-48, 'warden');
@@ -1653,7 +1664,7 @@ if (_test){
     achvOk = ACHIEVEMENTS.length>=6 && getAchievements().has('firstwin'); }
   // TIPS: rotating hero-pick hints — catalog populated & localized lookup returns a real string
   let tipsOk=false; { tipsOk = TIPS.length>=10 && typeof tipText(0)==='string' && tipText(0).length>8 && tipText(TIPS.length)===tipText(0); }   // index wraps
-  document.title = `TEST gold=${Math.floor(S.state.res[0].gold)} pUnits=${pU} status=${S.state.status} heroes=${heroes} fly=${fly} creeps=${creeps} boss=${boss} skmapOk=${skmapOk} tdOk=${tdOk} enemiesOk=${enemiesOk} tdPowersOk=${tdPowersOk} tdSplitOk=${tdSplitOk} tdMenderOk=${tdMenderOk} tdMapsOk=${tdMapsOk} tdEndlessOk=${tdEndlessOk} towerTargetOk=${towerTargetOk} updateOk=${updateOk} settingsOk=${settingsOk} profileOk=${profileOk} achvOk=${achvOk} tipsOk=${tipsOk} abilOk=${abilOk} castOk=${castOk} flyH=${gwFlyH} itemOk=${itemOk} shopOk=${shopOk} obeliskOk=${obeliskOk} spireOk=${spireOk} alertOk=${alertOk} garrisonOk=${garrisonOk} xpDmgOk=${xpDmgOk} vetDmgOk=${vetDmgOk} xpBldOk=${xpBldOk} superOk=${superOk} campOk=${campOk} autoCastOk=${autoCastOk} leadXpOk=${leadXpOk} repairBtnOk=${repairBtnOk} bUpOk=${bUpOk} diffOk=${diffOk} tower5Ok=${tower5Ok} frostTowerOk=${frostTowerOk} sniperTowerOk=${sniperTowerOk} ballistaOk=${ballistaOk} pikemanOk=${pikemanOk} recipeOk=${recipeOk} talentOk=${talentOk} activeOk=${activeOk} wardOk=${wardOk} raceOk=${raceOk} championOk=${championOk} patrolOk=${patrolOk} queueOk=${queueOk} stanceOk=${stanceOk} mercCampOk=${mercCampOk} formationOk=${formationOk} qolOk=${qolOk} announceOk=${announceOk} itemsOk=${itemsOk} sellOk=${sellOk} heroSkillsOk=${heroSkillsOk} ultRevivalOk=${ultRevivalOk} autoReviveOk=${autoReviveOk} skillsAllOk=${skillsAllOk}(${castWins}/${castTries}) newHeroOk=${newHeroOk} vortexOk=${vortexOk} drainOk=${drainOk} bleedOk=${bleedOk} rampageOk=${rampageOk} singularityOk=${singularityOk} ultSummonOk=${ultSummonOk} aspdOk=${aspdOk} runeOk=${runeOk} botShopOk=${botShopOk} activeItemOk=${activeItemOk} mobaOk=${mobaOk} AI[towers=${eTowers},fighters=${eFighters},moving=${eMoving},heroes=${eHeroes}]${errs}`;
+  document.title = `TEST gold=${Math.floor(S.state.res[0].gold)} pUnits=${pU} status=${S.state.status} heroes=${heroes} fly=${fly} creeps=${creeps} boss=${boss} skmapOk=${skmapOk} tdOk=${tdOk} enemiesOk=${enemiesOk} tdPowersOk=${tdPowersOk} tdSplitOk=${tdSplitOk} tdMenderOk=${tdMenderOk} tdMapsOk=${tdMapsOk} tdEndlessOk=${tdEndlessOk} towerTargetOk=${towerTargetOk} updateOk=${updateOk} settingsOk=${settingsOk} profileOk=${profileOk} achvOk=${achvOk} tipsOk=${tipsOk} abilOk=${abilOk} castOk=${castOk} flyH=${gwFlyH} itemOk=${itemOk} shopOk=${shopOk} obeliskOk=${obeliskOk} spireOk=${spireOk} alertOk=${alertOk} garrisonOk=${garrisonOk} xpDmgOk=${xpDmgOk} vetDmgOk=${vetDmgOk} xpBldOk=${xpBldOk} superOk=${superOk} campOk=${campOk} autoCastOk=${autoCastOk} leadXpOk=${leadXpOk} repairBtnOk=${repairBtnOk} bUpOk=${bUpOk} diffOk=${diffOk} tower5Ok=${tower5Ok} frostTowerOk=${frostTowerOk} sniperTowerOk=${sniperTowerOk} ballistaOk=${ballistaOk} pikemanOk=${pikemanOk} raiderOk=${raiderOk} recipeOk=${recipeOk} talentOk=${talentOk} activeOk=${activeOk} wardOk=${wardOk} raceOk=${raceOk} championOk=${championOk} patrolOk=${patrolOk} queueOk=${queueOk} stanceOk=${stanceOk} mercCampOk=${mercCampOk} formationOk=${formationOk} qolOk=${qolOk} announceOk=${announceOk} itemsOk=${itemsOk} sellOk=${sellOk} heroSkillsOk=${heroSkillsOk} ultRevivalOk=${ultRevivalOk} autoReviveOk=${autoReviveOk} skillsAllOk=${skillsAllOk}(${castWins}/${castTries}) newHeroOk=${newHeroOk} vortexOk=${vortexOk} drainOk=${drainOk} bleedOk=${bleedOk} rampageOk=${rampageOk} singularityOk=${singularityOk} ultSummonOk=${ultSummonOk} aspdOk=${aspdOk} runeOk=${runeOk} botShopOk=${botShopOk} activeItemOk=${activeItemOk} mobaOk=${mobaOk} AI[towers=${eTowers},fighters=${eFighters},moving=${eMoving},heroes=${eHeroes}]${errs}`;
 }
 // re-apply camera focus last so ?foc wins over the hero-pick's auto-focus (debug screenshots)
 if (_foc){ const [fx,fz] = _foc.split(',').map(Number); if (!isNaN(fx)&&!isNaN(fz)) focusOn(fx, fz); }

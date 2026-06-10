@@ -6,6 +6,7 @@ export const UNIT = {
   worker:   { hp:60,  dmg:5,  range:2.5, speed:9,   atkCd:1.0,  food:1, gold:50,  wood:0,  build:6,  atk:'melee'  },
   soldier:  { hp:150, dmg:15, range:2.6, speed:8.5, atkCd:0.9,  food:2, gold:85,  wood:10, build:9,  atk:'melee'  },
   pikeman:  { hp:120, dmg:13, range:3.4, speed:8,   atkCd:1.05, food:2, gold:75,  wood:15, build:9,  atk:'melee'  },   // long-reach pierce spear — shreds light/ranged, weak vs heavy knights
+  raider:   { hp:140, dmg:17, range:2.5, speed:12,  atkCd:0.85, food:2, gold:100, wood:10, build:11, atk:'melee'  },   // fastest ground flanker — runs down ranged/workers, but light armour folds to pikemen (pierce 1.5x)
   knight:   { hp:300, dmg:20, range:2.6, speed:7,   atkCd:1.15, food:3, gold:130, wood:20, build:15, atk:'melee'  },
   champion: { hp:560, dmg:52, range:2.9, speed:7.6, atkCd:1.1,  food:4, gold:210, wood:70, build:22, atk:'melee'  },   // tier-3 elite polearm
   archer:   { hp:90,  dmg:16, range:16,  speed:8,   atkCd:1.0,  food:2, gold:95,  wood:15, build:10, atk:'ranged' },
@@ -319,7 +320,7 @@ export const BUILDING = {
 // what each producer can train / build
 export const TRAINS = {
   keep:     ['worker'],
-  barracks: ['soldier','pikeman','archer','knight','catapult','ballista','champion'],
+  barracks: ['soldier','pikeman','raider','archer','knight','catapult','ballista','champion'],
   spire:    ['mage','cleric','galewing'],
 };
 export const BUILDS = ['keep','barracks','farm','forge','tower','spire','wall','gate'];
@@ -346,8 +347,8 @@ export const NODE_AMOUNT = { gold: 6000, wood: 1500 };
 export const GATHER = { amount: 10, time: 1.4, capDist: 3.5 };
 
 // ---- counter system: attack type vs armour type multipliers (WC3-flavoured) ----
-export const ATK_TYPE = { worker:'normal', soldier:'normal', pikeman:'pierce', knight:'normal', champion:'normal', archer:'pierce', mage:'magic', catapult:'siege', ballista:'siege', cleric:'magic', galewing:'pierce', hero:'normal', creep:'normal', behemoth:'siege' };
-export const ARMOR    = { worker:'light',  soldier:'medium', pikeman:'medium', knight:'heavy',  champion:'heavy', archer:'light',  mage:'light', catapult:'medium', ballista:'medium', cleric:'light', galewing:'light', hero:'heavy', creep:'medium', behemoth:'heavy' };
+export const ATK_TYPE = { worker:'normal', soldier:'normal', pikeman:'pierce', raider:'normal', knight:'normal', champion:'normal', archer:'pierce', mage:'magic', catapult:'siege', ballista:'siege', cleric:'magic', galewing:'pierce', hero:'normal', creep:'normal', behemoth:'siege' };
+export const ARMOR    = { worker:'light',  soldier:'medium', pikeman:'medium', raider:'light',  knight:'heavy',  champion:'heavy', archer:'light',  mage:'light', catapult:'medium', ballista:'medium', cleric:'light', galewing:'light', hero:'heavy', creep:'medium', behemoth:'heavy' };
 export const ARMOR_MUL = {
   normal: { light:1.0,  medium:1.0,  heavy:1.0,  fortified:0.7 },
   pierce: { light:1.5,  medium:1.0,  heavy:0.65, fortified:0.5 },
@@ -357,7 +358,7 @@ export const ARMOR_MUL = {
 export const TOWER_ATK = { dart:'pierce', cannon:'siege', tesla:'magic', flame:'magic', frost:'magic', sniper:'pierce' };
 
 // ---- tech tiers: keep → Fortress → Castle (gates higher units) ----
-export const TIER_REQ = { worker:1, soldier:1, pikeman:1, archer:1, hero:1, knight:2, mage:2, cleric:2, galewing:2, catapult:3, ballista:3, champion:3 };
+export const TIER_REQ = { worker:1, soldier:1, pikeman:1, archer:1, hero:1, raider:2, knight:2, mage:2, cleric:2, galewing:2, catapult:3, ballista:3, champion:3 };
 export const KEEP_UP  = { 2:{ gold:220, wood:120, time:28, label:'Fortress' }, 3:{ gold:380, wood:240, time:42, label:'Castle' } };
 
 // ---- forge research: weapon/armour upgrades applied army-wide ----

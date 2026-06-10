@@ -15,8 +15,8 @@ function pickArmy(){
   const vals = Object.values(comp);
   let dom = null, best = 0; for (const k in comp){ if (comp[k] > best){ best = comp[k]; dom = k; } }
   const tie = vals.length > 1 && vals.every(v => v === vals[0]);
-  if (!dom || tie){ const r = Math.random(); return r<0.38?'soldier' : r<0.55?'pikeman' : r<0.75?'archer' : r<0.88?'knight' : 'mage'; }
-  if (dom === 'light' && Math.random() < 0.5) return 'pikeman';   // cheap pierce spear hard-counters a light/ranged army
+  if (!dom || tie){ const r = Math.random(); return r<0.34?'soldier' : r<0.5?'pikeman' : r<0.62?'raider' : r<0.78?'archer' : r<0.9?'knight' : 'mage'; }
+  if (dom === 'light'){ const r = Math.random(); if (r < 0.4) return 'pikeman'; if (r < 0.7) return 'raider'; }  // pierce spear OR fast flanker punishes a light/ranged army
   return COUNTER_PICK[dom] || 'soldier';
 }
 

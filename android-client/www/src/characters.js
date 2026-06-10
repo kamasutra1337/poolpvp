@@ -11,14 +11,14 @@ const MM = (color, r=0.9, m=0, e=null, ei=0) => new THREE.MeshStandardMaterial({
 const SKIN = { human:'#e7be93', orc:'#7c9a4c', elf:'#ecdcc0' };
 const HAIR = { human:'#5a3f25', orc:'#2f2a1e', elf:'#d8c98a' };
 // role base cloth colour (gets blended toward the faction tint so sides still read)
-const CLOTH = { worker:'#9a7340', soldier:'#5f6770', pikeman:'#6b5f48', knight:'#7c8290', champion:'#6f7a8c', archer:'#3f5a36',
+const CLOTH = { worker:'#9a7340', soldier:'#5f6770', pikeman:'#6b5f48', raider:'#6e4434', knight:'#7c8290', champion:'#6f7a8c', archer:'#3f5a36',
   mage:'#3b3f86', cleric:'#e6ddc4', hero:'#7b6f9a', creep:'#6a5238', behemoth:'#574634' };
 const STEEL = '#b3bcca', IRON = '#5b626e', WOOD = '#6b4a2a', GOLD = '#d8b44a';
 // per-type canonical map height (× race scale); matches the old tuning so bars/rings line up
 const TARGET = { behemoth:5.6, hero:3.7, champion:3.35, knight:3.1, worker:2.5, creep:2.9 };
 const RANGED = { archer:1, mage:1, cleric:1 };
 // melee weapon-bearers rest with the weapon SHOULDERED (raised right arm) so blades never drag on the floor
-const RESTARM = { soldier:-1.15, pikeman:-1.15, knight:-1.2, champion:-1.2, hero:-1.25, creep:-1.0, behemoth:-1.05 };
+const RESTARM = { soldier:-1.15, pikeman:-1.15, raider:-1.1, knight:-1.2, champion:-1.2, hero:-1.25, creep:-1.0, behemoth:-1.05 };
 const NH = 2.55;   // nominal built height (feet at 0) before scaling to TARGET
 
 // metal/wood materials are colour-constant → share one instance across every unit
@@ -156,6 +156,20 @@ function roleKit(type, k){
       add(rArm, new THREE.SphereGeometry(0.06,8,6), iron, 0,handL-0.78,0.06);                           // butt counterweight
       addS(lArm, new THREE.CylinderGeometry(0.26,0.26,0.06,16), facM, 0,handL+0.1,0.16, Math.PI/2,0,0); // small buckler
       add(lArm, new THREE.SphereGeometry(0.07,8,6), gold, 0,handL+0.1,0.2);                             // buckler boss
+      break; }
+    case 'raider': {
+      addS(body, new THREE.CylinderGeometry(0.3*bulk,0.32*bulk,0.62,8), MM('#4a3326',1), 0,1.5,0);     // light leather harness
+      add(body, new THREE.BoxGeometry(0.5,0.16,0.4), MM('#2c2018',1), 0,1.28,0.0);                      // belt
+      add(body, new THREE.BoxGeometry(0.16,0.62,0.38), facM, 0,1.5,0.0);                                // faction sash
+      // flowing cape behind the shoulders (faction colour) — reads as a fast flanker
+      addS(body, new THREE.BoxGeometry(0.52,0.95,0.05), facM, 0,1.28,-0.22, 0.12,0,0);
+      add(head, new THREE.BoxGeometry(0.5,0.13,0.44), MM('#7a2f22',0.9), 0,0.16,0.02);                  // raider bandana
+      add(head, new THREE.ConeGeometry(0.05,0.34,5), MM('#7a2f22',0.9), -0.2,0.12,-0.18, -0.6);         // bandana tail
+      // curved sabre — slim blade swept forward
+      add(rArm, new THREE.BoxGeometry(0.1,0.16,0.1), gold, 0,handL-0.02,0.06);                          // grip
+      add(rArm, new THREE.TorusGeometry(0.12,0.025,6,12,Math.PI), gold, 0,handL-0.12,0.06, 0,0,Math.PI*0.5);  // knuckle guard
+      addS(rArm, new THREE.BoxGeometry(0.08,1.15,0.04), steel, 0.12,handL-0.66,0.06, 0,0,0.28);         // swept sabre blade
+      addS(lArm, new THREE.CylinderGeometry(0.2,0.2,0.05,16), MM('#3a2a1e',1), 0,handL+0.1,0.14, Math.PI/2,0,0);  // tiny target shield
       break; }
     case 'archer': {
       addS(head, new THREE.SphereGeometry(0.3,12,8,0,Math.PI*2,0,Math.PI*0.62), MM('#36502f',0.95), 0,0.18,0);  // hood
