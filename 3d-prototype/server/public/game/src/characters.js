@@ -11,14 +11,14 @@ const MM = (color, r=0.9, m=0, e=null, ei=0) => new THREE.MeshStandardMaterial({
 const SKIN = { human:'#e7be93', orc:'#7c9a4c', elf:'#ecdcc0' };
 const HAIR = { human:'#5a3f25', orc:'#2f2a1e', elf:'#d8c98a' };
 // role base cloth colour (gets blended toward the faction tint so sides still read)
-const CLOTH = { worker:'#9a7340', soldier:'#5f6770', pikeman:'#6b5f48', raider:'#6e4434', knight:'#7c8290', champion:'#6f7a8c', archer:'#3f5a36',
+const CLOTH = { worker:'#9a7340', soldier:'#5f6770', pikeman:'#6b5f48', raider:'#6e4434', banneret:'#6a6f7e', knight:'#7c8290', champion:'#6f7a8c', archer:'#3f5a36',
   mage:'#3b3f86', cleric:'#e6ddc4', hero:'#7b6f9a', creep:'#6a5238', behemoth:'#574634' };
 const STEEL = '#b3bcca', IRON = '#5b626e', WOOD = '#6b4a2a', GOLD = '#d8b44a';
 // per-type canonical map height (× race scale); matches the old tuning so bars/rings line up
 const TARGET = { behemoth:5.6, hero:3.7, champion:3.35, knight:3.1, worker:2.5, creep:2.9 };
 const RANGED = { archer:1, mage:1, cleric:1 };
 // melee weapon-bearers rest with the weapon SHOULDERED (raised right arm) so blades never drag on the floor
-const RESTARM = { soldier:-1.15, pikeman:-1.15, raider:-1.1, knight:-1.2, champion:-1.2, hero:-1.25, creep:-1.0, behemoth:-1.05 };
+const RESTARM = { soldier:-1.15, pikeman:-1.15, raider:-1.1, banneret:-1.2, knight:-1.2, champion:-1.2, hero:-1.25, creep:-1.0, behemoth:-1.05 };
 const NH = 2.55;   // nominal built height (feet at 0) before scaling to TARGET
 
 // metal/wood materials are colour-constant → share one instance across every unit
@@ -170,6 +170,23 @@ function roleKit(type, k){
       add(rArm, new THREE.TorusGeometry(0.12,0.025,6,12,Math.PI), gold, 0,handL-0.12,0.06, 0,0,Math.PI*0.5);  // knuckle guard
       addS(rArm, new THREE.BoxGeometry(0.08,1.15,0.04), steel, 0.12,handL-0.66,0.06, 0,0,0.28);         // swept sabre blade
       addS(lArm, new THREE.CylinderGeometry(0.2,0.2,0.05,16), MM('#3a2a1e',1), 0,handL+0.1,0.14, Math.PI/2,0,0);  // tiny target shield
+      break; }
+    case 'banneret': {
+      addS(body, new THREE.CylinderGeometry(0.35*bulk,0.37*bulk,0.72,8), steel, 0,1.5,0);              // officer's cuirass
+      add(body, new THREE.BoxGeometry(0.2,0.72,0.42), facM, 0,1.5,0.0);                                // surcoat
+      for (const s of [-1,1]){ add(body, new THREE.SphereGeometry(0.18,10,8), steel, s*bulk*0.48,shoY,0);  // pauldrons
+        add(body, new THREE.TorusGeometry(0.16,0.03,6,14), gold, s*bulk*0.48,shoY+0.02,0, Math.PI/2); }    // gilt rims
+      addS(head, new THREE.SphereGeometry(0.29,12,8,0,Math.PI*2,0,Math.PI*0.6), steel, 0,0.18,0);      // helm
+      add(head, new THREE.BoxGeometry(0.46,0.1,0.34), gold, 0,0.2,0.04);                               // officer brow-band
+      add(head, new THREE.ConeGeometry(0.09,0.46,6), facM, 0,0.52,-0.04);                              // command plume
+      add(rArm, new THREE.BoxGeometry(0.1,0.16,0.1), gold, 0,handL-0.02,0.06);                         // sword grip
+      addS(rArm, new THREE.BoxGeometry(0.1,1.0,0.05), steel, 0,handL-0.6,0.06);                        // arming sword
+      // tall banner carried in the off hand — long pole + heraldic flag (faction colour) + gold finial
+      addS(lArm, new THREE.CylinderGeometry(0.045,0.05,3.0,6), wood, 0,handL+0.7,0.05);                // banner pole
+      add(lArm, new THREE.ConeGeometry(0.09,0.34,6), gold, 0,handL+2.3,0.05);                          // pole finial
+      addS(lArm, new THREE.BoxGeometry(0.7,0.95,0.04), facM, 0.37,handL+1.55,0.05);                    // heraldic flag
+      add(lArm, new THREE.BoxGeometry(0.7,0.12,0.05), gold, 0.37,handL+1.08,0.05);                     // flag base trim
+      add(lArm, new THREE.SphereGeometry(0.08,8,6), gold, 0.62,handL+1.55,0.05);                       // flag emblem boss
       break; }
     case 'archer': {
       addS(head, new THREE.SphereGeometry(0.3,12,8,0,Math.PI*2,0,Math.PI*0.62), MM('#36502f',0.95), 0,0.18,0);  // hood

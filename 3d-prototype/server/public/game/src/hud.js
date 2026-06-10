@@ -14,7 +14,7 @@ const unlockedBanner = (ru) => { if (!lastUnlock || !lastUnlock.length) return '
   const names = lastUnlock.map(id => { const a = ACHIEVEMENTS.find(x=>x.id===id); return a ? `${a.icon} ${a.name}` : id; }).join(' · ');
   return `<br><span style="color:#ffd24a;font-size:13px">🏆 ${ru?'Получено':'Unlocked'}: ${names}</span>`; };
 
-const ICON = { worker:'⛏', soldier:'⚔', pikeman:'🔱', raider:'🗡', knight:'⛨', champion:'⚜', archer:'➶', mage:'✨', catapult:'◎', ballista:'🎯', cleric:'✚', galewing:'🦅', hero:'★',
+const ICON = { worker:'⛏', soldier:'⚔', pikeman:'🔱', raider:'🗡', banneret:'🚩', knight:'⛨', champion:'⚜', archer:'➶', mage:'✨', catapult:'◎', ballista:'🎯', cleric:'✚', galewing:'🦅', hero:'★',
   keep:'⌂', barracks:'⚔', farm:'≋', forge:'⚒', tower:'♜', spire:'✦', wall:'▮', gate:'╫' };
 const heroAlive = () => S.units().some(u => u.owner===PLAYER && u.isHero);
 const $ = id => document.getElementById(id);

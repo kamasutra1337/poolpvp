@@ -671,6 +671,7 @@ export function dealDamage(t, dmg, attacker){
   if (t.kind==='unit') eff -= ((state.upg[t.owner]&&state.upg[t.owner].armor)||0) * FORGE_UP.armorBonus;  // researched armour
   if (attacker && state.warBuff[attacker.owner]) eff *= OBELISK.war.dmgMul;   // held War Obelisk
   if (attacker && attacker.buffDmg) eff *= (1 + attacker.buffDmg);   // Double Damage power rune
+  if (attacker && attacker._auraDmg) eff *= (1 + attacker._auraDmg);   // Banneret command aura (+dmg to nearby allies)
   let crit = false;
   if (attacker && attacker.crit && Math.random() < attacker.crit){ eff *= 2; crit = true; }   // talent: Deadly Strikes
   eff = Math.max(1, eff);
@@ -1593,6 +1594,7 @@ export function updateSim(dt){
   tickAutoRevive(dt);   // MOBA: auto-respawn heroes on their escalating timer
   if (state.runes.length) tickRunes(dt);   // bounty runes
   if (state.wards.length) tickWards(dt);   // vision / sentry wards
+  applyAuras();                            // Banneret command aura → set _auraDmg on nearby allies BEFORE combat runs
 
   for (const e of entities){
     if (!e.alive || e.inTower) continue;          // garrisoned units are sheltered (skip all field logic)
@@ -1612,6 +1614,22 @@ export function updateSim(dt){
   // ring visibility follows selection
   for (const e of entities){ if (e.ring) e.ring.visible = !!e.selected; }
   for (const n of nodes){ if (n.ring) n.ring.visible = !!n.selected; }
+}
+// command auras: a source unit (e.g. Banneret) grants nearby friendly fighters a damage bonus.
+// recomputed every tick BEFORE combat; strongest aura wins (no stacking); workers/heroes don't benefit.
+export function applyAuras(){
+  const us = units();
+  for (const u of us) u._auraDmg = 0;
+  for (const src of us){
+    const cfg = UNIT[src.type] && UNIT[src.type].aura;
+    if (!cfg || !src.alive) continue;
+    const r2 = cfg.range * cfg.range;
+    for (const u of us){
+      if (u===src || u.owner!==src.owner || u.type==='worker' || u.isHero) continue;
+      const dx = u.mesh.position.x - src.mesh.position.x, dz = u.mesh.position.z - src.mesh.position.z;
+      if (dx*dx + dz*dz <= r2) u._auraDmg = Math.max(u._auraDmg, cfg.dmg);
+    }
+  }
 }
 // gentle local separation so units don't stack into one blob
 function separateUnits(){
