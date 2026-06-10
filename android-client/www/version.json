@@ -1,1 +1,1 @@
-{ "version": "1.5.2", "build": 20260716, "notes": "MOBA objectives: Rift Conduits (capturable jungle buffs) + Rift Lord (Roshan-style boss that scales with match time) — plus 11 audit fixes (per-match clock, host-authoritative capture, bot map-control, balanced cap & reward)" }
+{ "version": "1.5.3", "build": 20260717, "notes": "Cheese (contestable Rift Lord drop: full heal + shield) & Glyph of Fortification (reactive building shield near your hero) — DOTA Roshan economy, AI-wired, anti-snowball balanced" }
