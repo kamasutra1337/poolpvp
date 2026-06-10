@@ -111,6 +111,12 @@ export function updateAI(dt){
       const a = Math.random()*6.28, r = 13 + Math.random()*6;
       S.placeBuilding('tower', ENEMY, keep.mesh.position.x + Math.cos(a)*r, keep.mesh.position.z + Math.sin(a)*r);
     }
+    // sustain anchor: a single Shrine of Vigor when reasonably rich (reciprocates the player's regen advantage)
+    const hasShrine = eb.some(b => b.type==='shrine');
+    if (keep && !hasShrine && S.canAfford(ENEMY,'shrine') && S.state.res[ENEMY].gold > 340 && Math.random() < 0.35){
+      const a = Math.random()*6.28, r = 9 + Math.random()*5;
+      S.placeBuilding('shrine', ENEMY, keep.mesh.position.x + Math.cos(a)*r, keep.mesh.position.z + Math.sin(a)*r);
+    }
     ai.lastHp = totalHp;
   }
 

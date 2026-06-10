@@ -131,6 +131,7 @@ export const buildings = () => entities.filter(e => e.kind==='building' && e.ali
 
 export const buildMaker = t => (o) => MODELS.makeBuilding(t, o);
 
+const COMBAT_COOLDOWN = 4;   // seconds a unit counts as "in combat" after taking damage (Shrine heal-aura only sustains out-of-combat units)
 const d2 = (a, b) => Math.hypot(a.mesh.position.x-b.mesh.position.x, a.mesh.position.z-b.mesh.position.z);
 const dxz = (p, x, z) => Math.hypot(p.x-x, p.z-z);
 export const enemyOf = o => o===PLAYER ? ENEMY : PLAYER;
@@ -669,9 +670,14 @@ export function dealDamage(t, dmg, attacker){
   const mul = (ARMOR_MUL[at] && ARMOR_MUL[at][t.armor||'fortified']) || 1;
   let eff = dmg * mul;
   if (t.kind==='unit') eff -= ((state.upg[t.owner]&&state.upg[t.owner].armor)||0) * FORGE_UP.armorBonus;  // researched armour
-  if (attacker && state.warBuff[attacker.owner]) eff *= OBELISK.war.dmgMul;   // held War Obelisk
-  if (attacker && attacker.buffDmg) eff *= (1 + attacker.buffDmg);   // Double Damage power rune
-  if (attacker && attacker._auraDmg) eff *= (1 + attacker._auraDmg);   // Banneret command aura (+dmg to nearby allies)
+  if (attacker){                                  // percentage damage buffs ADD together (so they don't compound multiplicatively on top of forge+veterancy)
+    let pct = 0;
+    if (state.warBuff[attacker.owner]) pct += (OBELISK.war.dmgMul - 1);   // held War Obelisk (+15%)
+    pct += (attacker.buffDmg || 0);                                       // Double Damage power rune
+    pct += (attacker._auraDmg || 0);                                      // Banneret command aura
+    if (pct) eff *= (1 + pct);
+  }
+  if (attacker && attacker.owner!==t.owner) t._combatT = COMBAT_COOLDOWN;   // mark the victim "in combat" → Shrine heal-aura won't sustain it mid-fight
   let crit = false;
   if (attacker && attacker.crit && Math.random() < attacker.crit){ eff *= 2; crit = true; }   // talent: Deadly Strikes
   eff = Math.max(1, eff);
@@ -1243,7 +1249,21 @@ function checkKeeps(owner){
 
 function attackTargetOf(e, dt){
   // melee/ranged hit
-  const t = e.target; if (!t || !t.alive){ e.target=null; return; }
+  let t = e.target; if (!t || !t.alive){ e.target=null; return; }
+  // KITE (shoot-and-scoot): a ranged unit backs away from a melee threat that closes inside its stand-off, firing between steps.
+  // This makes ranged units kite slow melee (soldier/pikeman can't catch them) while a fast Raider still runs them down.
+  if (e.atk==='ranged' && e.stance!=='hold'){
+    const threat = nearestEnemy(e, e.range*0.7);
+    if (threat && threat.range <= 5 && !threat.flying && threat.atk!=='siege'){   // a real melee chaser is dangerously close
+      faceTo(e, threat.mesh.position.x, threat.mesh.position.z);
+      if (e.cool > 0){                                                            // on cooldown → reposition to regain distance
+        const dx=e.mesh.position.x-threat.mesh.position.x, dz=e.mesh.position.z-threat.mesh.position.z, d=Math.hypot(dx,dz)||1;
+        stepTo(e, e.mesh.position.x + dx/d*5, e.mesh.position.z + dz/d*5, 0, dt);
+        e._kiting = true; return;
+      }
+      e._kiting = false; e.target = t = threat;                                   // off cooldown → loose a shot at the chaser (it's well within range)
+    } else e._kiting = false;
+  }
   const reach = e.range + (t.kind==='building'?5:0.8);
   if (d2(e,t) > reach){ const tx=t.mesh.position.x, tz=t.mesh.position.z; faceTo(e,tx,tz); stepTo(e, tx, tz, reach*0.7, dt); return; }
   faceTo(e, t.mesh.position.x, t.mesh.position.z);
@@ -1594,7 +1614,7 @@ export function updateSim(dt){
   tickAutoRevive(dt);   // MOBA: auto-respawn heroes on their escalating timer
   if (state.runes.length) tickRunes(dt);   // bounty runes
   if (state.wards.length) tickWards(dt);   // vision / sentry wards
-  applyAuras();                            // Banneret command aura → set _auraDmg on nearby allies BEFORE combat runs
+  if (state.mode==='skirmish'){ applyAuras(); applyHealAuras(dt); }   // command + heal auras only exist in skirmish (no barracks/builds in moba/td) — skip the per-tick scan elsewhere
 
   for (const e of entities){
     if (!e.alive || e.inTower) continue;          // garrisoned units are sheltered (skip all field logic)
@@ -1622,13 +1642,32 @@ export function applyAuras(){
   for (const u of us) u._auraDmg = 0;
   for (const src of us){
     const cfg = UNIT[src.type] && UNIT[src.type].aura;
-    if (!cfg || !src.alive) continue;
+    if (!cfg || !src.alive || src.inTower) continue;   // a garrisoned (sheltered) aura unit doesn't project onto the field
     const r2 = cfg.range * cfg.range;
     for (const u of us){
-      if (u===src || u.owner!==src.owner || u.type==='worker' || u.isHero) continue;
+      if (u===src || u.owner!==src.owner || u.type==='worker' || u.isHero || u.inTower) continue;
       const dx = u.mesh.position.x - src.mesh.position.x, dz = u.mesh.position.z - src.mesh.position.z;
       if (dx*dx + dz*dz <= r2) u._auraDmg = Math.max(u._auraDmg, cfg.dmg);
     }
+  }
+}
+// building heal-auras (Shrine of Vigor) — ONE pass: strongest healAura per unit (no additive multi-shrine stacking),
+// and only on OUT-OF-COMBAT units (_combatT<=0) so it can't sustain an army through a fight.
+export function applyHealAuras(dt){
+  const bs = [];
+  for (const b of entities){ if (b.kind==='building' && b.alive && b.state==='done' && BUILDING[b.type] && BUILDING[b.type].healAura) bs.push(b); }
+  if (!bs.length) return;
+  for (const u of units()){
+    if (u._netGhost || u.inTower || u.hp>=u.maxHp || (u._combatT||0)>0) continue;
+    let best = 0;
+    for (const b of bs){
+      if (b.owner!==u.owner) continue;
+      const ha = BUILDING[b.type].healAura;
+      const dx = u.mesh.position.x-b.mesh.position.x, dz = u.mesh.position.z-b.mesh.position.z;
+      if (dx*dx+dz*dz <= ha.range*ha.range && ha.hps>best) best = ha.hps;
+    }
+    if (best>0){ u.hp = Math.min(u.maxHp, u.hp + best*dt);
+      if (Math.random() < dt*1.4) FX.burst(u.mesh.position.clone().setY(u.mesh.position.y+1.4), '#8fffae', 1, 0.8, 1.4); }
   }
 }
 // gentle local separation so units don't stack into one blob
@@ -1649,6 +1688,7 @@ function separateUnits(){
 
 function updateUnit(u, dt){
   u._moved = false;   // set true by stepTo only when the unit actually advances → drives the walk cycle (not separation jitter)
+  if (u._combatT>0) u._combatT -= dt;   // tick down the in-combat timer (gates the Shrine heal-aura)
   if (u.isHero){
     if (u.maxMana) u.mana = Math.min(u.maxMana, (u.mana||0) + (u.manaRegen||0)*dt);   // mana regenerates over time
     if (u._recall) tickRecall(u, dt);                                                  // recall channel → teleport home
@@ -1796,14 +1836,7 @@ function updateBuilding(b, dt){
     if (b.prog>=1){ b.state='done'; b.prog=1; b.mesh.scale.setScalar(1); recomputeFood(); if (b.owner===PLAYER){ sfx('done'); FX.floatText(b.mesh.position.clone().setY(b.barH), 'complete','#8fffae'); } }
     return;
   }
-  damageStage(b, dt);   // cracks → smoke → fire as the structure is beaten down
-  { const ha = BUILDING[b.type] && BUILDING[b.type].healAura;   // Shrine of Vigor — passive regen to nearby friendly units
-    if (ha){ const r2 = ha.range*ha.range;
-      for (const u of units()){
-        if (u.owner!==b.owner || u.hp>=u.maxHp) continue;
-        const dx = u.mesh.position.x-b.mesh.position.x, dz = u.mesh.position.z-b.mesh.position.z;
-        if (dx*dx+dz*dz <= r2){ u.hp = Math.min(u.maxHp, u.hp + ha.hps*dt);
-          if (Math.random() < dt*1.4) FX.burst(u.mesh.position.clone().setY(u.mesh.position.y+1.4), '#8fffae', 1, 0.8, 1.4); } } } }
+  damageStage(b, dt);   // cracks → smoke → fire as the structure is beaten down  (Shrine heal-aura now runs in applyHealAuras, one pass, out-of-combat only)
   // spin spire crystal, flicker tower
   if (b.mesh.userData.spin) b.mesh.userData.spin.rotation.y += dt*1.2;
   // keep tier upgrade

@@ -121,15 +121,19 @@ export function makeSpire(owner){
   g.userData.glow = new THREE.PointLight('#8fe0ff',6,22); g.userData.glow.position.y=13.4; g.add(g.userData.glow);
   return shadowAll(g);
 }
-export function makeShrine(owner){
+export function makeShrine(owner, race){
   const g = new THREE.Group();
-  g.add(meshAt(new THREE.CylinderGeometry(3.0,3.4,1.0,12), M.stoneDk, 0,0.5,0));        // base platform
-  g.add(meshAt(new THREE.CylinderGeometry(2.4,2.6,0.5,12), M.stoneLt, 0,1.2,0));        // step
+  // per-race stonework so the shrine matches each faction's architecture (heal crystal stays green for all)
+  const P = race==='orc' ? { base:ORC.stoneDk, step:ORC.stone, pillar:ORC.woodMd, cap:ORC.stone,   trim:ORC.bone }
+          : race==='elf' ? { base:ELF.ivoryDk, step:ELF.ivory, pillar:ELF.ivoryMd, cap:ELF.ivory,  trim:M.gold }
+          :                { base:M.stoneDk,   step:M.stoneLt, pillar:M.stone,    cap:M.stoneLt,   trim:M.gold };
+  g.add(meshAt(new THREE.CylinderGeometry(3.0,3.4,1.0,12), P.base, 0,0.5,0));        // base platform
+  g.add(meshAt(new THREE.CylinderGeometry(2.4,2.6,0.5,12), P.step, 0,1.2,0));        // step
   const ring = meshAt(new THREE.TorusGeometry(2.6,0.16,8,22), fac(owner), 0,1.5,0); ring.rotation.x=Math.PI/2; g.add(ring);  // owner-colour rune ring
   for (const [sx,sz] of [[-1,-1],[1,-1],[-1,1],[1,1]])
-    g.add(meshAt(new THREE.CylinderGeometry(0.3,0.34,3.6,8), M.stone, sx*1.9,2.9,sz*1.9));   // four pillars
-  g.add(meshAt(new THREE.CylinderGeometry(2.2,2.5,0.4,12), M.stoneLt, 0,4.9,0));        // canopy capstone
-  const trim = meshAt(new THREE.TorusGeometry(2.0,0.12,8,20), M.gold, 0,4.7,0); trim.rotation.x=Math.PI/2; g.add(trim);  // gold trim
+    g.add(meshAt(new THREE.CylinderGeometry(0.3,0.34,3.6,8), P.pillar, sx*1.9,2.9,sz*1.9));   // four pillars
+  g.add(meshAt(new THREE.CylinderGeometry(2.2,2.5,0.4,12), P.cap, 0,4.9,0));         // canopy capstone
+  const trim = meshAt(new THREE.TorusGeometry(2.0,0.12,8,20), P.trim, 0,4.7,0); trim.rotation.x=Math.PI/2; g.add(trim);  // trim ring
   const heal = new THREE.MeshStandardMaterial({ color:'#c8ffd8', emissive:'#3ce07a', emissiveIntensity:2.2, roughness:0.2, metalness:0.2 });
   const orb = meshAt(new THREE.OctahedronGeometry(1.1,0), heal, 0,3.5,0); orb.castShadow=false; g.add(orb);   // floating heal crystal
   g.userData.spin = orb;
@@ -655,7 +659,7 @@ export function makeBuilding(type, owner, branch, tlvl, race){
     case 'forge': return makeForge(owner);
     case 'tower': return makeTower(owner, branch||'dart');
     case 'spire': return makeSpire(owner);
-    case 'shrine': return makeShrine(owner);
+    case 'shrine': return makeShrine(owner, race);
     case 'wall': return makeWall(owner);
     case 'gate': return makeGate(owner);
     default: return makeForge(owner);
@@ -762,7 +766,7 @@ function hero(g, owner, col){
   return g;
 }
 // battle-damage crack marks — dark fracture lines that climb the structure as it loses HP (revealed in tiers).
-const DMG_DIM = { keep:[13,7.5], tower:[16,3], spire:[14,3], barracks:[7.5,5.5], farm:[5,5.5], forge:[7.5,5.5], wall:[6,3], gate:[8,4] };
+const DMG_DIM = { keep:[13,7.5], tower:[16,3], spire:[14,3], barracks:[7.5,5.5], farm:[5,5.5], forge:[7.5,5.5], shrine:[5.3,3.4], wall:[6,3], gate:[8,4] };
 export function damageMarks(type){
   const [h, r] = DMG_DIM[type] || [9, 4.5];
   const g = new THREE.Group(); g.name = 'damage';
