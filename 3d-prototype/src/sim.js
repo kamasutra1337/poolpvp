@@ -689,7 +689,10 @@ export function dealDamage(t, dmg, attacker){
   t.hp -= eff;
   hitReact(t, attacker);   // victim flinches (squash + shudder) — visual only, doesn't break its own attack
   if (t._recall) cancelRecall(t);   // taking damage interrupts a recall channel
-  FX.floatText(t.mesh.position.clone().setY(t.mesh.position.y + (t.barH||3)), (crit?'✸':'')+Math.round(eff), crit?'#ff5230':'#ffd36a', crit);   // crits = big red
+  const ek = hitEffectiveness(mul);   // super (counter) / resist (countered) → coloured, flagged float text so the player SEES the counter land
+  const fcol = crit ? '#ff5230' : ek==='super' ? '#ff7a3a' : ek==='resist' ? '#9fb4c8' : '#ffd36a';
+  const flag = crit ? '✸' : ek==='super' ? '▲' : ek==='resist' ? '▽' : '';
+  FX.floatText(t.mesh.position.clone().setY(t.mesh.position.y + (t.barH||3)), flag+Math.round(eff), fcol, crit || ek==='super');   // crits/super = big
   if (crit && (t._isMine || (attacker && attacker._isMine))) addShake(0.28);   // crits in your own fights shake the camera
   FX.burst(t.mesh.position.clone().setY(t.mesh.position.y+(t.kind==='building'?4:1.4)), crit?'#ffd24a':(mul>1.15?'#ff5a3a':'#ffd27a'), crit?12:(mul>1.15?8:5), crit?5:3, 3);
   // talents: lifesteal (attacker heals) + thorns (target reflects)
@@ -1670,6 +1673,20 @@ export function applyHealAuras(dt){
       if (Math.random() < dt*1.4) FX.burst(u.mesh.position.clone().setY(u.mesh.position.y+1.4), '#8fffae', 1, 0.8, 1.4); }
   }
 }
+// ---- counter-system LEGIBILITY (pure helpers; UI reads these so players can SEE the counter matrix) ----
+export const ATK_ICON = { normal:'⚔', pierce:'🏹', magic:'✨', siege:'💥', heal:'✚' };
+export function counterHint(atkType){        // which armour classes this attack-type beats / folds to (from ARMOR_MUL)
+  const row = ARMOR_MUL[atkType] || {};
+  const strong = [], weak = [];
+  for (const ar in row){ if (ar==='fortified') continue; if (row[ar] > 1.1) strong.push(ar); else if (row[ar] < 0.9) weak.push(ar); }
+  return { strong, weak };
+}
+export function combatProfile(e){            // attack-type + armour + strong/weak summary for a unit's HUD card (null for non-combat)
+  if (!e || e.kind!=='unit' || !e.atkType || e.atk==='heal') return null;
+  const h = counterHint(e.atkType);
+  return { atkType: e.atkType, armor: e.armor||'medium', icon: ATK_ICON[e.atkType]||'⚔', strong: h.strong, weak: h.weak };
+}
+export function hitEffectiveness(mul){ return mul > 1.15 ? 'super' : mul < 0.85 ? 'resist' : 'normal'; }   // classify a damage multiplier for combat feedback
 // gentle local separation so units don't stack into one blob
 function separateUnits(){
   const us = units();

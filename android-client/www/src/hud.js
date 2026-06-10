@@ -183,6 +183,15 @@ export function updateCard(){
       if (sel.items && sel.items.length) d += ' · ' + sel.items.map(k=>ITEMS[k].icon).join(' '); }
     else if (sel.vet>0) d += ` · ${['','Veteran','Elite','Champion'][sel.vet]}`;
     if (sel.type==='tower' && sel.branch) d += ` · ${sel.branch[0].toUpperCase()+sel.branch.slice(1)} Lv${sel.tlvl} · ${sel.dmg}dmg`;
+    // counter legibility: show a combat unit's attack-type + armour and what it's strong/weak against
+    const cp = S.combatProfile(sel);
+    if (cp){ const cap = s => s[0].toUpperCase()+s.slice(1);
+      d += ` · ${cp.icon} ${cap(cp.atkType)} · ${cap(cp.armor)} armor`;
+      if (cp.strong.length) d += ` · ▲ ${cp.strong.map(cap).join('/')}`;
+      if (cp.weak.length)   d += ` · ▽ ${cp.weak.map(cap).join('/')}`;
+    }
+    if (sel._auraDmg>0) d += ` · ⚑ +${Math.round(sel._auraDmg*100)}% dmg`;                         // under a Banneret command aura
+    if (sel.kind==='building' && BUILDING[sel.type] && BUILDING[sel.type].healAura) d += ` · ❤ +${BUILDING[sel.type].healAura.hps} hp/s aura`;   // Shrine of Vigor
     $('cdesc').textContent = d;
   }
 
