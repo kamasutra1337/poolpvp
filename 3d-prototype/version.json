@@ -1,1 +1,1 @@
-{ "version": "1.5.1", "build": 20260715, "notes": "Counter-warfare depth II: Forge Sharpened-Edge doctrine (bonus on counter hits), Phalanx Brace stance (hold ground, -30% damage), and Shrine to Sanctuary upgrade — plus AI parity + audit fixes" }
+{ "version": "1.5.2", "build": 20260716, "notes": "MOBA objectives: Rift Conduits (capturable jungle buffs) + Rift Lord (Roshan-style boss that scales with match time) — plus 11 audit fixes (per-match clock, host-authoritative capture, bot map-control, balanced cap & reward)" }
