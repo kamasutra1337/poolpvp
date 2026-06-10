@@ -253,6 +253,14 @@ export function armyComposition(owner){
 export function spawnCreep(type, x, z, home){
   const e = spawnUnit(type, NEUTRAL, x, z);
   e.st='guard'; e.home = home || { x, z }; e.leash = e.isBoss ? 30 : 20; e.aggro = e.isBoss ? 20 : 15;
+  // RIFT LORD: in MOBA the jungle boss scales with match time, so an early Roshan is a skirmish and a late one is a game-ender
+  if (e.isBoss && state.mode==='moba'){
+    const m = 1 + Math.min(1.6, (state.time/240) * 0.6);   // +60% per 4 min, capped at ~+96%
+    e.maxHp = Math.round(e.maxHp*m); e.hp = e.maxHp;
+    e.dmg = Math.round(e.dmg*m); e.bounty = Math.round((e.bounty||0)*m);
+    e._riftLord = m;
+    if (m > 1.05) e.mesh.scale.multiplyScalar(Math.min(1.35, 0.9 + m*0.28));   // visibly bigger as it scales
+  }
   return e;
 }
 // ---- monster camps that respawn after being wiped out ----
