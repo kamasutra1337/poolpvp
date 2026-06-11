@@ -28,6 +28,7 @@ const RU = {
   'Forge':'Кузница','Tower':'Башня','Arcane Spire':'Шпиль','Wall':'Стена','Gate':'Ворота',
   'Pikeman':'Пикинёр','Raider':'Налётчик','Banneret':'Знаменосец','Dreadhorn':'Жуткорог','Ballista':'Баллиста','Behemoth':'Бегемот',
   'Berserker':'Берсерк','Glaivedancer':'Танцор глефы','Warbringer':'Вестник войны','Legionnaire':'Легионер',
+  'Clear':'Ясно','Rain':'Дождь','Snow':'Снег','Overcast':'Пасмурно',
   'Shrine of Vigor':'Святилище','Sanctuary':'Обитель',
   'Mystic Merchant':'Торговец','Gold Mine':'Золотая шахта','Super Gold Mine':'Супер-шахта','Forest':'Лес','gold':'золото',
   // ---- hero classes ----

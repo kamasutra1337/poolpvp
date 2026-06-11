@@ -83,6 +83,7 @@ export function renderFrame(){
   for (let i=0;i<waterMeshes.length;i++){ const n = waterMeshes[i].material.normalMap;   // scroll ripples → moving sun glints
     if (n){ n.offset.x = Math.sin(t*0.3+i)*0.05 + t*0.018; n.offset.y = t*0.022; } }
   animateMotes(t);                                                              // drifting ambient atmosphere motes
+  updateWeather(t);                                                             // falling rain/snow (only the active system updates)
   composer.render();
 }
 
@@ -392,3 +393,81 @@ addEventListener('resize', () => {
   renderer.setSize(innerWidth, innerHeight);
   composer.setSize(innerWidth, innerHeight);
 });
+
+// ---- dynamic weather (cosmetic): clear · rain · snow · overcast --------------------------
+// Tints the existing sky/fog/sun/hemi/bloom for mood and drives a precip particle cloud that
+// follows the camera focus. Purely visual — never touches the sim, so the headless ?test
+// harness (which doesn't render) is unaffected.
+const WX_PRESETS = {
+  clear:    { bg:'#bcd5ee', fog:['#bcd5ee',180,380], sun:['#fff1d6',2.1],  hemi:0.9,  sky:['#3f74c8','#9fc2ea','#dceaf6'], bloom:0.62, precip:null   },
+  rain:     { bg:'#8a96a4', fog:['#8a96a4',120,330], sun:['#b7c0cd',1.15], hemi:0.74, sky:['#54606e','#7c8896','#a8b2be'], bloom:0.50, precip:'rain' },
+  snow:     { bg:'#dbe6f2', fog:['#e2ecf4',150,345], sun:['#f3f7ff',1.72], hemi:1.18, sky:['#8fb0d6','#c8d8ec','#eef4fb'], bloom:0.70, precip:'snow' },
+  overcast: { bg:'#a6b0bb', fog:['#a6b0bb',140,330], sun:['#c2cad4',1.30], hemi:0.88, sky:['#68747f','#95a0ab','#c0c8d0'], bloom:0.44, precip:null   },
+};
+const WX_BOX = 230, WX_TOP = 40, WX_FLOOR = -4;   // emitter cube around the focus; particles fall TOP→FLOOR then recycle
+let _wxKind = 'clear', _wxLastT = 0, _rain = null, _snow = null;
+
+function _precipTex(streak){
+  const c = document.createElement('canvas'); c.width = c.height = 32; const g = c.getContext('2d');
+  if (streak){                                   // rain: a tall soft vertical streak
+    const grd = g.createLinearGradient(0,0,0,32); grd.addColorStop(0,'rgba(210,225,240,0)'); grd.addColorStop(0.5,'rgba(210,225,240,0.9)'); grd.addColorStop(1,'rgba(210,225,240,0)');
+    g.fillStyle = grd; g.fillRect(13,0,6,32);
+  } else {                                        // snow: a soft round flake
+    const grd = g.createRadialGradient(16,16,0,16,16,16); grd.addColorStop(0,'rgba(255,255,255,1)'); grd.addColorStop(0.5,'rgba(255,255,255,0.8)'); grd.addColorStop(1,'rgba(255,255,255,0)');
+    g.fillStyle = grd; g.fillRect(0,0,32,32);
+  }
+  return new THREE.CanvasTexture(c);
+}
+function _buildPrecip(streak, n, sizeMin, sizeMax, velMin, velMax){
+  const pos = new Float32Array(n*3), size = new Float32Array(n), vel = new Float32Array(n), seed = new Float32Array(n);
+  for (let i=0;i<n;i++){ pos[i*3]=(Math.random()-0.5)*WX_BOX; pos[i*3+1]=Math.random()*(WX_TOP-WX_FLOOR)+WX_FLOOR; pos[i*3+2]=(Math.random()-0.5)*WX_BOX;
+    size[i]=sizeMin+Math.random()*(sizeMax-sizeMin); vel[i]=velMin+Math.random()*(velMax-velMin); seed[i]=Math.random()*6.28; }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos,3));
+  geo.setAttribute('aSize', new THREE.BufferAttribute(size,1));
+  const mat = new THREE.ShaderMaterial({
+    uniforms: { map:{value:_precipTex(streak)}, uCol:{value:new THREE.Color(streak?'#cdddf0':'#f4f9ff')} },
+    transparent:true, depthWrite:false, blending: THREE.NormalBlending,
+    vertexShader:`attribute float aSize; varying float vF; void main(){ vec4 mv=modelViewMatrix*vec4(position,1.0);
+      gl_PointSize=min(aSize*(300.0/-mv.z), 22.0); vF=clamp((260.0-(-mv.z))/220.0,0.0,1.0); gl_Position=projectionMatrix*mv; }`,
+    fragmentShader:`uniform sampler2D map; uniform vec3 uCol; varying float vF;
+      void main(){ vec4 tx=texture2D(map, gl_PointCoord); gl_FragColor=vec4(uCol,1.0)*tx*vF; }`,
+  });
+  const points = new THREE.Points(geo, mat); points.frustumCulled=false; points.renderOrder=5; points.visible=false; scene.add(points);
+  return { points, geo, vel, seed, n, sway: streak?1.2:6.0 };
+}
+function _ensurePrecip(){
+  if (!_rain) _rain = _buildPrecip(true, 1400, 1.2, 2.4, 70, 105);   // many fast thin streaks
+  if (!_snow) _snow = _buildPrecip(false, 900, 1.6, 3.2, 8, 16);     // fewer slow drifting flakes
+}
+function _reseed(sys){ const cx=cam.focus.x, cz=cam.focus.z, p=sys.geo.attributes.position.array;   // scatter the cloud around the current focus when (re)enabled
+  for (let i=0;i<sys.n;i++){ p[i*3]=cx+(Math.random()-0.5)*WX_BOX; p[i*3+1]=Math.random()*(WX_TOP-WX_FLOOR)+WX_FLOOR; p[i*3+2]=cz+(Math.random()-0.5)*WX_BOX; }
+  sys.geo.attributes.position.needsUpdate=true;
+}
+export function setWeather(kind){
+  const p = WX_PRESETS[kind] ? kind : 'clear'; _wxKind = p; const W = WX_PRESETS[p];
+  scene.background.set(W.bg);
+  scene.fog.color.set(W.fog[0]); scene.fog.near = W.fog[1]; scene.fog.far = W.fog[2];
+  sun.color.set(W.sun[0]); sun.intensity = W.sun[1];
+  hemi.intensity = W.hemi;
+  skyMat.uniforms.top.value.set(W.sky[0]); skyMat.uniforms.mid.value.set(W.sky[1]); skyMat.uniforms.bot.value.set(W.sky[2]);
+  bloom.strength = W.bloom;
+  if (W.precip) _ensurePrecip();
+  if (_rain){ _rain.points.visible = W.precip==='rain'; if (_rain.points.visible) _reseed(_rain); }
+  if (_snow){ _snow.points.visible = W.precip==='snow'; if (_snow.points.visible) _reseed(_snow); }
+}
+export const getWeather = () => _wxKind;
+function updateWeather(t){
+  const sys = _wxKind==='rain' ? _rain : _wxKind==='snow' ? _snow : null;
+  const dt = Math.min(0.05, t - _wxLastT); _wxLastT = t;
+  if (!sys || !sys.points.visible) return;
+  const cx = cam.focus.x, cz = cam.focus.z, half = WX_BOX*0.5, p = sys.geo.attributes.position.array, snow = _wxKind==='snow';
+  for (let i=0;i<sys.n;i++){
+    p[i*3+1] -= sys.vel[i]*dt;                                                  // fall
+    if (snow) p[i*3] += Math.sin(t*0.7 + sys.seed[i])*sys.sway*dt;             // snow drifts sideways
+    if (p[i*3+1] < WX_FLOOR){ p[i*3+1] = WX_TOP; p[i*3] = cx+(Math.random()-0.5)*WX_BOX; p[i*3+2] = cz+(Math.random()-0.5)*WX_BOX; }   // recycle to the top around focus
+    else { const dx=p[i*3]-cx; if (dx>half) p[i*3]-=WX_BOX; else if (dx<-half) p[i*3]+=WX_BOX;   // wrap to stay centred on the moving camera
+           const dz=p[i*3+2]-cz; if (dz>half) p[i*3+2]-=WX_BOX; else if (dz<-half) p[i*3+2]+=WX_BOX; }
+  }
+  sys.geo.attributes.position.needsUpdate = true;
+}
