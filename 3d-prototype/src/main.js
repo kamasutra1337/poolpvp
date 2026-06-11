@@ -746,6 +746,11 @@ const _langBtn = document.getElementById('langbtn'); if (_langBtn) _langBtn.oncl
 
 // ---- intro: choose race + difficulty + your hero, then it spawns ----
 let chosenDiff = 'captain', chosenRace = 'human', chosenMode = 'skirmish', chosenUlt = 'valorleap', _matchRoster = null, selectedHero = 'warden';
+// hero/ult picks persist across page reloads — without this the hub silently reverts to warden/valorleap,
+// and in campaign the stale default would overwrite the chapter's banked hero with a fresh L1 on the next win
+try { const _ph = localStorage.getItem('so_pick_hero_v1'); if (_ph && HERO_CLASSES[_ph]) selectedHero = _ph;
+      const _pu = localStorage.getItem('so_pick_ult_v1');  if (_pu && ULTIMATES[_pu])   chosenUlt   = _pu; } catch { /* storage unavailable */ }
+const savePicks = () => { try { localStorage.setItem('so_pick_hero_v1', selectedHero); localStorage.setItem('so_pick_ult_v1', chosenUlt); } catch { /* ignore */ } };
 function chooseHero(ck){
   S.state.mode = chosenMode;
   S.state.campaign = null;   // leaving any prior campaign mission → no stale objective/overlay state
@@ -870,9 +875,13 @@ function chooseMission(idx){
   if (def.player.gold != null) S.state.res[PLAYER].gold = def.player.gold;
   if (def.player.wood != null) S.state.res[PLAYER].wood = def.player.wood;
   const h = S.spawnUnit('hero', PLAYER, cpb.x + 2, cpb.z - 8, selectedHero); S.linkPick(h);
-  let heroCarried = 0;                                               // chapter hero-carry: the SAME class continues its journey (level/items/skills);
-  const hsnap = campaignHeroSnap(def.chapter);                       // picking a different class starts that hero fresh (and re-banks it on the next win)
-  if (hsnap && hsnap.heroClass === h.heroClass){ S.applyHeroSnapshot(h, hsnap); heroCarried = hsnap.level; }
+  let heroCarried = 0;                                               // chapter hero-carry: every CLASS keeps its own per-chapter journey (level/items/skills)
+  const hsnap = campaignHeroSnap(def.chapter, h.heroClass);
+  if (hsnap){ S.applyHeroSnapshot(h, hsnap); heroCarried = hsnap.level;
+    if (hsnap.ult && chosenUlt !== hsnap.ult && h.skillLvl && h.skillLvl[hsnap.ult]){   // switching ult: REFUND ranks spent on the banked one (they'd be uncastable orphans otherwise)
+      h.skillPts = (h.skillPts||0) + h.skillLvl[hsnap.ult]; delete h.skillLvl[hsnap.ult];
+    }
+  }
   S.setHeroUltimate(h, chosenUlt);                                   // AFTER the snapshot — the hub's ult pick wins over the banked one
   spawnForce(def.player.units, PLAYER, cpb, -1);
   spawnForce(def.enemy.units,  ENEMY,  ceb,  1);
@@ -918,9 +927,16 @@ function tickCampaign(dt){
   if (allDone && c.objs.length){
     c.result = 'won'; S.state.status = 'won'; markMissionComplete(c.id);
     setCampaignCarry(c.def.chapter, c.last ? 0 : (c.bonusGold || 0));   // overwrite this CHAPTER's carry: banks the bonus AND consumes what we spent on entry; the finale CLEARS it so replaying the last mission can't re-grant a stale bonus forever
+    for (const tp of S.state.talentPending){                            // a talent still unpicked at the win would be forfeited for the whole chapter (the popup dies with the mission) — auto-pick the first option
+      const tier = TALENTS.find(tt => tt.level === tp.level);
+      if (tier) S.applyTalent(tp.hero, tp.level, tier.choices[0].key);
+    }
+    S.state.talentPending.length = 0;
     { const ph = S.playerHero();                                        // bank the hero so the chapter's next mission continues it (alive, or from the death snapshot; neither → keep the previous bank)
       const hs = S.heroCarrySnapshot((ph && ph.alive) ? ph : S.state.deadHero[PLAYER]);
-      if (hs) setCampaignHeroSnap(c.def.chapter, hs); }
+      if (hs){ hs.pos = c.pos;                                          // chapter position rides with the bank: replaying an EARLIER mission (NG+ fun) must never feed the carry forward — only wins at or past the banked position overwrite
+        const prev = campaignHeroSnap(c.def.chapter, hs.heroClass);
+        if (!(prev && (prev.pos||0) > c.pos)) setCampaignHeroSnap(c.def.chapter, hs.heroClass, hs); } }
   }
 }
 function evalObjective(spec, c){
@@ -1015,7 +1031,7 @@ function showBriefing(def){
   const carry = (S.state.campaign && S.state.campaign.carried) || 0;
   const carryLine = carry > 0 ? `<div class="brf-carry">💰 Бонус с прошлой миссии: +${carry} золота</div>` : '';
   const hc = (S.state.campaign && S.state.campaign.heroCarried) || 0;
-  const heroLine = hc > 1 ? `<div class="brf-carry">🧙 Герой главы продолжает путь — уровень ${hc}</div>` : '';
+  const heroLine = hc > 0 ? `<div class="brf-carry">🧙 Герой главы продолжает путь — уровень ${hc}</div>` : '';   // >0: a carried L1 hero still has items/skills worth announcing
   const mp = missionPosition(idx);
   el.innerHTML = `<div class="brf-card">
     <div class="brf-no">${mp.chapterName} · МИССИЯ ${mp.pos+1} / ${mp.total}</div>
@@ -1233,7 +1249,7 @@ function showHeroPick(){
   if (mr){ mr.innerHTML = '';
     for (const mk of ['skirmish','campaign','moba','td']){ const M = GAME_MODES[mk]; if (!M) continue;
       const info = MODE_INFO[mk] || { name:M.name, desc:M.desc };
-      optBtn(mr, mk===chosenMode, info.name, info.desc, () => { chosenMode = mk; syncSections(); });
+      optBtn(mr, mk===chosenMode, info.name, info.desc, () => { chosenMode = mk; syncSections(); renderHeroes(); });   // re-render: the carry badge only shows in campaign mode
     }
     optBtn(mr, false, '🌐 Мультиплеер', 'Онлайн-лобби — игра против друзей или ботов', () => showLobby());
   }
@@ -1251,7 +1267,7 @@ function showHeroPick(){
         const unlocked = isMissionUnlocked(i, done), complete = done.includes(m.id);
         const label = `${complete ? '✓ ' : ''}${j+1}. ${m.name}`;
         const desc  = unlocked ? m.subtitle : '🔒 Сначала пройди предыдущую миссию';
-        const b = optBtn(cpRow, i===chosenMission, label, desc, () => { if (unlocked){ chosenMission = i; } else { showHeroPick(); } });
+        const b = optBtn(cpRow, i===chosenMission, label, desc, () => { if (unlocked){ chosenMission = i; renderHeroes(); } else { showHeroPick(); } });   // re-render: the carry badge follows the selected mission's chapter
         if (!unlocked && b){ b.classList.add('locked'); b.style.opacity = '0.5'; }
       });
     }
@@ -1274,11 +1290,14 @@ function showHeroPick(){
   const ur = $sec('hp-ult');
   if (ur){ ur.innerHTML = '';
     const grid = document.createElement('div'); grid.className = 'ult-grid';
+    const _uch = carryChapterForPick();                                   // banked-ult hint: switching ults refunds its ranks, but show WHICH one the carried hero invested in
+    const _ubank = _uch ? campaignHeroSnap(_uch, selectedHero) : null;
     for (const uk of ULTIMATE_PICKS){ const U = ULTIMATES[uk];
       const o = document.createElement('div'); o.className = 'ult-opt' + (uk===chosenUlt?' on':'');
-      o.innerHTML = `<div class="ui" style="background-image:url('${skillIconURL(uk, U.color, U.art)}')"></div><div class="un">${t(U.name)}</div>`;
-      o.title = t(U.desc) + ` · CD ${U.cd}s`;
-      o.onclick = () => { chosenUlt = uk; for (const c of grid.children) c.classList.remove('on'); o.classList.add('on'); };
+      const ultBadge = (_ubank && _ubank.ult===uk) ? ' 🧙' : '';
+      o.innerHTML = `<div class="ui" style="background-image:url('${skillIconURL(uk, U.color, U.art)}')"></div><div class="un">${t(U.name)}${ultBadge}</div>`;
+      o.title = t(U.desc) + ` · CD ${U.cd}s` + (ultBadge ? ' · ульта героя главы (смена вернёт вложенные очки)' : '');
+      o.onclick = () => { chosenUlt = uk; savePicks(); for (const c of grid.children) c.classList.remove('on'); o.classList.add('on'); };
       grid.appendChild(o);
     }
     ur.appendChild(grid);
@@ -1295,16 +1314,21 @@ function showHeroPick(){
   startTips();
 }
 // hero picker: a compact grid of avatar tiles → clicking one opens a details "drawer" with its kit
+// the chapter of the currently selected campaign mission — null outside campaign mode (gates the carry badges)
+const carryChapterForPick = () => chosenMode==='campaign' ? ((CAMPAIGN[chosenMission]||{}).chapter || null) : null;
 function renderHeroes(){
   const grid = document.getElementById('hp-heroes'); if (!grid) return;
   grid.innerHTML = '';
+  const carryCh = carryChapterForPick();
   for (const ck of HERO_PICKS){
     const HC = HERO_CLASSES[ck];
     const tile = document.createElement('div'); tile.className = 'htile' + (ck===selectedHero?' on':'');
+    const bank = carryCh ? campaignHeroSnap(carryCh, ck) : null;          // per-class journey: each class shows ITS banked level in this chapter
+    const carryBadge = bank ? `<div class="hrl" style="color:#ffd24a">🧙 ур.${bank.level}</div>` : '';
     tile.innerHTML = `<div class="av" style="background-image:url('${heroIconURL(HC)}');border-color:${HC.accent}"></div>`
-      + `<div class="hnm" style="color:${HC.accent}">${t(HC.name)}</div>` + (HC.role?`<div class="hrl" style="color:${HC.accent}">${t(HC.role)}</div>`:'');
+      + `<div class="hnm" style="color:${HC.accent}">${t(HC.name)}</div>` + (HC.role?`<div class="hrl" style="color:${HC.accent}">${t(HC.role)}</div>`:'') + carryBadge;
     tile.title = t(HC.desc);
-    tile.onclick = () => { selectedHero = ck; for (const c of grid.children) c.classList.remove('on'); tile.classList.add('on'); renderHeroDrawer(); };
+    tile.onclick = () => { selectedHero = ck; savePicks(); for (const c of grid.children) c.classList.remove('on'); tile.classList.add('on'); renderHeroDrawer(); };
     grid.appendChild(tile);
   }
   renderHeroDrawer();
@@ -1317,8 +1341,15 @@ function renderHeroDrawer(){
   const skills = set.map(id => { const a = ABILITIES[id]; if (!a) return '';
     return `<div class="sk"><span class="si" style="background-image:url('${skillIconURL(id, a.color, a.art)}')"></span><div><b style="color:${a.color||'#fff'}">${t(a.name)}</b> <small>· ${uw}${a.unlock}</small><br><small>${t(a.desc)}</small></div></div>`; }).join('');
   const crest = `<div class="hdav" style="background-image:url('${heroIconURL(HC)}');border-color:${HC.accent}"></div>`;
+  // campaign hero-carry note: each class keeps its OWN per-chapter journey — show where this one stands
+  const carryCh = carryChapterForPick();
+  const bank = carryCh ? campaignHeroSnap(carryCh, selectedHero) : null;
+  const carryNote = !carryCh ? ''
+    : bank
+      ? `<div class="hddesc" style="color:#9fe8a8">🧙 Продолжит путь в этой главе — ур.${bank.level}, предметы и навыки сохранены</div>`
+      : `<div class="hddesc" style="color:#8fa0b8">🧭 Начнёт путь в этой главе — уровень и предметы сохранятся между миссиями</div>`;
   d.innerHTML = `<div class="hdcard">${crest}<div><div class="hdnm" style="color:${HC.accent}">${t(HC.name)}</div>`
-    + (HC.role?`<div class="hdrole" style="color:${HC.accent}">${t(HC.role)}</div>`:'') + `<div class="hddesc">${t(HC.desc)}</div>${skills}</div></div>`;
+    + (HC.role?`<div class="hdrole" style="color:${HC.accent}">${t(HC.role)}</div>`:'') + `<div class="hddesc">${t(HC.desc)}</div>${carryNote}${skills}</div></div>`;
   d.classList.add('open');
 }
 
@@ -2094,27 +2125,27 @@ if (_test){
     setCampaignCarry('human', 500);
     if (campaignCarryGold('human') !== 500 || campaignCarryGold('orc') !== 0 || campaignCarryGold('elf') !== 0) ok=false;
     setCampaignCarry('human', 0); setCampaignCarry('orc', 0); setCampaignCarry('elf', 0);   // cleanup so it doesn't affect a real session
-    setCampaignHeroSnap('human', null); setCampaignHeroSnap('orc', null); setCampaignHeroSnap('elf', null);   // the win-test above may have banked a hero — don't pollute the profile
+    for (const ch of ['human','orc','elf']) for (const ck of HERO_PICKS) setCampaignHeroSnap(ch, ck, null);   // the win-test above may have banked a hero — don't pollute the profile (banks are per-chapter PER-CLASS)
     campaignOk = ok && (window.__errs||[]).length===_eCp;
     window.__noBrief=false; tdActive=false; S.state.status='play'; S.state.mode='skirmish'; S.state.campaign=null;
     S.setRace(PLAYER,'human'); S.setRace(ENEMY,'human'); }   // the chapter sub-blocks set orc/elf races — restore the baseline so later harness sections aren't race-dependent
   // HERO-CARRY: a chapter's hero persists across missions — snapshot→bank→fresh-hero apply round-trip, per-chapter isolation, clear
   let heroCarryOk=false; { const _eHk=(window.__errs||[]).length; let ok=true;
     const h1=S.spawnUnit('hero', PLAYER, PB.x+24, PB.z+24, 'warden'); S.linkPick(h1);
-    h1.level=4; h1.xp=35; h1.maxHp+=120; h1.dmg+=9;                                  // hand-leveled fixture (gainXp is module-private; the COPY's fidelity is what's under test)
+    h1.level=4; h1.xp=35; h1.maxHp+=120; h1.dmg+=9; h1.aspd=0.35;                    // hand-leveled fixture (gainXp is module-private; the COPY's fidelity is what's under test)
     const aid=(h1.abilities&&h1.abilities[0])||'strike'; h1.skillLvl={ [aid]:2 }; h1.skillPts=1;
     const itk=Object.keys(ITEMS)[0]; (h1.items = h1.items || []).push(itk);         // items[] is lazily created on first shop buy — init it for the fixture
-    setCampaignHeroSnap('elf', S.heroCarrySnapshot(h1));
-    const bank=campaignHeroSnap('elf');
+    setCampaignHeroSnap('elf', 'warden', S.heroCarrySnapshot(h1));
+    const bank=campaignHeroSnap('elf', 'warden');
     if (!bank || bank.level!==4 || bank.heroClass!=='warden') ok=false;              // banked + survives the JSON round-trip
-    if (campaignHeroSnap('orc')) ok=false;                                           // per-chapter isolation
+    if (campaignHeroSnap('orc','warden') || campaignHeroSnap('elf','archon')) ok=false;   // per-chapter AND per-class isolation
     const h2=S.spawnUnit('hero', PLAYER, PB.x+28, PB.z+24, 'warden'); S.linkPick(h2);
     S.applyHeroSnapshot(h2, bank);
-    if (!(h2.level===4 && h2.maxHp===h1.maxHp && h2.dmg===h1.dmg && h2.hp===h2.maxHp
+    if (!(h2.level===4 && h2.maxHp===h1.maxHp && h2.dmg===h1.dmg && h2.hp===h2.maxHp && h2.aspd===0.35
        && h2.items.includes(itk) && (h2.skillLvl[aid]||0)===2 && h2.skillPts===1)) ok=false;
     const ds={ heroClass:'archon', level:3, maxHp:500, dmg:30, ult:'tempest' };      // deadHero-shaped input (ult is already a key string) must carry too
     const s2=S.heroCarrySnapshot(ds); if (!s2 || s2.ult!=='tempest' || s2.level!==3) ok=false;
-    setCampaignHeroSnap('elf', null); if (campaignHeroSnap('elf')) ok=false;         // clear works
+    setCampaignHeroSnap('elf', 'warden', null); if (campaignHeroSnap('elf','warden')) ok=false;   // clear works
     h1.alive=false; h2.alive=false;                                                  // despawn the fixtures
     heroCarryOk = ok && (window.__errs||[]).length===_eHk; }
   // TOWER DEFENSE: map builds with a Core, a wave spawns marchers, a marcher at the Core costs a life, a kill pays gold

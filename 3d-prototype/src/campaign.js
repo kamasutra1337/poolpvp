@@ -426,16 +426,18 @@ export function setCampaignCarry(chapter, gold){  // overwrite — banks the new
   try { localStorage.setItem(carryKey(chapter), String(Math.max(0, gold|0))); } catch { /* storage unavailable */ }
 }
 
-// hero-carry: the chapter's hero CONTINUES across missions (WC3-style) — its level/items/skills are
-// banked on a mission win and re-applied at the next mission's start. PER-CHAPTER key (same isolation
-// as carry gold); PEEK-not-clear so a Retry re-enters with the same bank; overwritten on the next win.
-const heroKey = chapter => `so_campaign_hero_${chapter || 'human'}_v1`;
-export function campaignHeroSnap(chapter){
-  try { const v = JSON.parse(localStorage.getItem(heroKey(chapter)) || 'null'); return (v && v.level >= 1 && v.heroClass) ? v : null; }
+// hero-carry: a hero CONTINUES across a chapter's missions (WC3-style) — its level/items/skills are
+// banked on a mission win and re-applied at the next mission's start. PER-CHAPTER **PER-CLASS** key:
+// every class keeps its own journey, so winning with a different class never destroys anyone's
+// progress. PEEK-not-clear so a Retry re-enters with the same bank; overwritten on the next win.
+const heroKey = (chapter, cls) => `so_campaign_hero_${chapter || 'human'}_${cls}_v1`;
+export function campaignHeroSnap(chapter, cls){
+  try { const v = JSON.parse(localStorage.getItem(heroKey(chapter, cls)) || 'null');
+    return (v && v.level >= 1 && v.heroClass && +v.maxHp > 0 && +v.dmg > 0) ? v : null; }   // a schema-drifted/tampered bank must not produce an NaN-stat hero
   catch { return null; }
 }
-export function setCampaignHeroSnap(chapter, snap){   // overwrite the chapter's bank; null clears it
-  try { if (snap) localStorage.setItem(heroKey(chapter), JSON.stringify(snap)); else localStorage.removeItem(heroKey(chapter)); }
+export function setCampaignHeroSnap(chapter, cls, snap){   // overwrite that class's bank in the chapter; null clears it
+  try { if (snap) localStorage.setItem(heroKey(chapter, cls), JSON.stringify(snap)); else localStorage.removeItem(heroKey(chapter, cls)); }
   catch { /* storage unavailable (private mode) — the hero just won't persist */ }
 }
 

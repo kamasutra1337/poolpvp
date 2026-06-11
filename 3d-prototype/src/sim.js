@@ -106,7 +106,7 @@ export function useActiveFor(netOwner, key){   // HOST: apply a peer's active-it
 export function queueRespawnFromEntity(e, wait){
   if (!e || !e.isHero || state.respawns.some(r => r.snap && r.snap._netId===e._netId)) return;
   const snap = { level:e.level||1, xp:e.xp||0, maxHp:e.maxHp, dmg:e.dmg, heroClass:e.heroClass, items:e.items?e.items.slice():[],
-    speed:e.speed, range:e.range, lifesteal:e.lifesteal, crit:e.crit, regen:e.regen, reflect:e.reflect, cdMul:e.cdMul, radMul:e.radMul, _tal:e._tal,
+    speed:e.speed, range:e.range, lifesteal:e.lifesteal, crit:e.crit, regen:e.regen, reflect:e.reflect, cdMul:e.cdMul, radMul:e.radMul, _tal:e._tal, aspd:e.aspd||0,
     ult:(e.ult&&e.ult.key)||null, race:e.race, actives:e.actives?e.actives.map(a=>({key:a.key,charges:a.charges,cd:0})):[],
     _isMine:!!e._isMine, _netId:e._netId, _netOwner:e._netOwner||null, _bot:!!e._bot,
     kills:e.kills||0, deaths:Math.max(1,e.deaths||1), assists:e.assists||0, _heroKey:e._heroKey, maxMana:e.maxMana, manaRegen:e.manaRegen,
@@ -390,6 +390,7 @@ export function equipItem(hero, key, silent){
   const it = ITEMS[key]; if (!it || !hero || !hero.alive || !hero.isHero) return false;   // artifacts are hero-only
   hero.items = hero.items || [];
   if (hero.items.length >= ITEM_MAX) return false;
+  if (it.boss && hero.items.includes(key)) return false;   // boss trophies are unique — no stacking a second Riftcrown by re-farming the boss (campaign hero-carry made that a route)
   hero.items.push(key);
   if (it.dmg) hero.dmg += it.dmg;
   if (it.hp){ hero.maxHp += it.hp; hero.hp += it.hp; }
@@ -808,7 +809,7 @@ function die(e, killer){
 
   if (e.isHero){ e.deaths = (e.deaths||0) + 1;                  // KDA death (also drives the escalating respawn timer)
     const snap = { level:e.level, xp:e.xp, maxHp:e.maxHp, dmg:e.dmg, heroClass:e.heroClass, items:e.items?e.items.slice():[],
-      speed:e.speed, range:e.range, lifesteal:e.lifesteal, crit:e.crit, regen:e.regen, reflect:e.reflect, cdMul:e.cdMul, radMul:e.radMul, _tal:e._tal,
+      speed:e.speed, range:e.range, lifesteal:e.lifesteal, crit:e.crit, regen:e.regen, reflect:e.reflect, cdMul:e.cdMul, radMul:e.radMul, _tal:e._tal, aspd:e.aspd||0,
       ult:(e.ult&&e.ult.key)||null, race:e.race, actives:e.actives?e.actives.map(a=>({key:a.key,charges:a.charges,cd:0})):[],
       _isMine:!!e._isMine, _netId:e._netId, _netOwner:e._netOwner||null, _bot:!!e._bot,
       kills:e.kills||0, deaths:e.deaths, assists:e.assists||0, _heroKey:e._heroKey, maxMana:e.maxMana, manaRegen:e.manaRegen,
@@ -1503,6 +1504,7 @@ export function applyHeroSnapshot(h, snap){
   if (snap.speed!=null) h.speed = snap.speed; if (snap.range!=null) h.range = snap.range;
   h.lifesteal = snap.lifesteal||0; h.crit = snap.crit||0; h.regen = snap.regen||0; h.reflect = snap.reflect||0;
   if (snap.cdMul!=null) h.cdMul = snap.cdMul; if (snap.radMul!=null) h.radMul = snap.radMul; if (snap._tal) h._tal = snap._tal;
+  if (snap.aspd!=null) h.aspd = snap.aspd;           // permanent attack-speed from items (was silently dropped before)
   if (snap.ult) setHeroUltimate(h, snap.ult);        // restore the chosen super-ability (e.g. Valor Leap)
   if (snap.actives && snap.actives.length) h.actives = snap.actives.map(a=>({key:a.key,charges:a.charges,cd:0}));  // keep bought consumables
   if (snap._heroKey) h._heroKey = snap._heroKey;
@@ -1518,9 +1520,11 @@ export function heroCarrySnapshot(e){
   return { level:e.level||1, xp:e.xp||0, maxHp:e.maxHp, dmg:e.dmg, heroClass:e.heroClass,
     items:e.items?e.items.slice():[], speed:e.speed, range:e.range,
     lifesteal:e.lifesteal||0, crit:e.crit||0, regen:e.regen||0, reflect:e.reflect||0,
-    cdMul:e.cdMul, radMul:e.radMul, _tal:e._tal||null, ult:e.ult ? (e.ult.key || e.ult) : null,
-    actives:e.actives?e.actives.map(a=>({key:a.key,charges:a.charges,cd:0})):[],
-    maxMana:e.maxMana, manaRegen:e.manaRegen, _heroKey:e._heroKey||null,
+    cdMul:e.cdMul, radMul:e.radMul, _tal:e._tal||null, aspd:e.aspd||0, ult:e.ult ? (e.ult.key || e.ult) : null,
+    // actives carry, but charges are CAPPED at the item's base — an end-of-mission gold dump must not stockpile potions for the whole chapter
+    actives:e.actives?e.actives.map(a=>({key:a.key, charges:Math.min(a.charges||0, (ACTIVES[a.key]&&ACTIVES[a.key].charges)||a.charges||0), cd:0})):[],
+    // NO _heroKey: it's a session-local scoreboard id (++_heroKeySeq) — persisting it across page loads would collide with the fresh sequence
+    maxMana:e.maxMana, manaRegen:e.manaRegen,
     skillLvl:Object.assign({}, e.skillLvl||{}), skillPts:e.skillPts||0 };
 }
 // spawn a hero from a death snapshot at the keep, restoring level/items/perks/ultimate/actives
