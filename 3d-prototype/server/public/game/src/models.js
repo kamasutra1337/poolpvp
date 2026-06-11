@@ -875,10 +875,14 @@ export function makeRallyFlag(){
 
 // selection ring under a unit/building
 export function selectionRing(owner, r=1.1){
-  const ring = new THREE.Mesh(new THREE.RingGeometry(r*0.82, r, 30),
-    new THREE.MeshBasicMaterial({ color: owner===0?'#7fd0ff':'#ff9a6a', transparent:true, opacity:0.95, side:THREE.DoubleSide, depthWrite:false }));
-  ring.rotation.x = -Math.PI/2; ring.position.y = 0.07; ring.visible = false;
-  return ring;
+  const col = owner===0 ? '#9fe0ff' : owner===1 ? '#ffb088' : '#cda6e8';
+  const grp = new THREE.Group();
+  const ring = new THREE.Mesh(new THREE.RingGeometry(r*0.8, r, 40),     // bright crisp inner ring (additive → glows against terrain)
+    new THREE.MeshBasicMaterial({ color:col, transparent:true, opacity:1.0, side:THREE.DoubleSide, depthWrite:false, blending:THREE.AdditiveBlending }));
+  const glow = new THREE.Mesh(new THREE.RingGeometry(r, r*1.28, 40),    // soft outer halo
+    new THREE.MeshBasicMaterial({ color:col, transparent:true, opacity:0.26, side:THREE.DoubleSide, depthWrite:false, blending:THREE.AdditiveBlending }));
+  grp.add(ring, glow); grp.rotation.x = -Math.PI/2; grp.position.y = 0.08; grp.visible = false;
+  return grp;
 }
 
 function meshAt(geo, mat, x, y, z){ const m = new THREE.Mesh(geo, mat); m.position.set(x,y,z); return m; }

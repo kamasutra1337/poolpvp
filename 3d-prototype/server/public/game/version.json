@@ -1,1 +1,1 @@
-{ "version": "1.5.8", "build": 20260722, "notes": "New hero Dominator — Enslave mind-controls an enemy unit to fight for you, then it reverts. Plus Mind Spike & the Dominion ultimate. A control/conversion archetype." }
+{ "version": "1.5.9", "build": 20260723, "notes": "Atmosphere pass — warm, depth-layered ambient dust now drifts over the battlefield (per-particle size/colour with a distance fade so it reads as real volume, not flat speckle), plus brighter team-coloured selection rings with a soft glow halo." }

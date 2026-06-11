@@ -82,6 +82,7 @@ export function renderFrame(){
   if (cloudTex){ cloudTex.offset.x = t*0.0065; cloudTex.offset.y = t*0.004; }   // drifting cloud shadows
   for (let i=0;i<waterMeshes.length;i++){ const n = waterMeshes[i].material.normalMap;   // scroll ripples → moving sun glints
     if (n){ n.offset.x = Math.sin(t*0.3+i)*0.05 + t*0.018; n.offset.y = t*0.022; } }
+  animateMotes(t);                                                              // drifting ambient atmosphere motes
   composer.render();
 }
 
@@ -201,6 +202,55 @@ export const grassUniforms = { uTime: { value: 0 } };
     col.setHSL(0.25+Math.random()*0.07, 0.5+Math.random()*0.22, 0.3+Math.random()*0.16); grass.setColorAt(i, col);
   }
   grass.castShadow = false; grass.receiveShadow = false; grass.frustumCulled = false; scene.add(grass);
+}
+
+// ---- ambient atmosphere motes (slow-drifting warm dust → depth & mood) ----
+// per-particle size/alpha/colour + distance-fade so it reads as a layered volume, not uniform snow
+const MOTE_N = 480;
+const _motePos = new Float32Array(MOTE_N*3), _moteBase = new Float32Array(MOTE_N*3), _moteSeed = new Float32Array(MOTE_N);
+const _moteSize = new Float32Array(MOTE_N), _moteAlpha = new Float32Array(MOTE_N), _moteCol = new Float32Array(MOTE_N*3);
+for (let i=0;i<MOTE_N;i++){
+  // bias XZ toward the centre (sum-of-3 ≈ gaussian) so dust clusters around the action, not empty margins
+  const cx=((Math.random()+Math.random()+Math.random())/3-0.5)*MAP;
+  const cz=((Math.random()+Math.random()+Math.random())/3-0.5)*MAP;
+  const y=1.5+Math.random()*Math.random()*12;                                  // most motes hug the ground, a few drift high
+  _moteBase[i*3]=cx; _moteBase[i*3+1]=y; _moteBase[i*3+2]=cz;
+  _motePos[i*3]=cx; _motePos[i*3+1]=y; _motePos[i*3+2]=cz; _moteSeed[i]=Math.random()*6.283;
+  const big = Math.random()<0.12;                                              // a few soft near-camera bokeh motes
+  _moteSize[i]  = big ? 2.0+Math.random()*1.2 : 0.7+Math.random()*1.1;
+  _moteAlpha[i] = big ? 0.14+Math.random()*0.12 : 0.20+Math.random()*0.26;     // varied → depth, not flat speckle
+  const warm = Math.random()<0.75;                                             // 75% warm amber, 25% cool pale (echoes blue roofs)
+  if (warm){ _moteCol[i*3]=1.0;  _moteCol[i*3+1]=0.80; _moteCol[i*3+2]=0.52; }
+  else     { _moteCol[i*3]=0.68; _moteCol[i*3+1]=0.80; _moteCol[i*3+2]=0.96; }
+}
+const _moteGeo = new THREE.BufferGeometry();
+_moteGeo.setAttribute('position', new THREE.BufferAttribute(_motePos,3));
+_moteGeo.setAttribute('aSize',  new THREE.BufferAttribute(_moteSize,1));
+_moteGeo.setAttribute('aAlpha', new THREE.BufferAttribute(_moteAlpha,1));
+_moteGeo.setAttribute('aColor', new THREE.BufferAttribute(_moteCol,3));
+const _moteTex = (()=>{ const c = document.createElement('canvas'); c.width=c.height=32; const g=c.getContext('2d');
+  const grd=g.createRadialGradient(16,16,0,16,16,16);                          // white sprite; warmth comes from per-particle aColor
+  grd.addColorStop(0,'rgba(255,255,255,1)'); grd.addColorStop(0.5,'rgba(255,255,255,0.42)'); grd.addColorStop(1,'rgba(255,255,255,0)');
+  g.fillStyle=grd; g.fillRect(0,0,32,32); return new THREE.CanvasTexture(c); })();
+const _moteMat = new THREE.ShaderMaterial({
+  uniforms: { map:{value:_moteTex} },
+  transparent:true, depthWrite:false, blending:THREE.AdditiveBlending,
+  vertexShader: `attribute float aSize; attribute float aAlpha; attribute vec3 aColor;
+    varying float vA; varying vec3 vC;
+    void main(){ vec4 mv = modelViewMatrix*vec4(position,1.0);
+      gl_PointSize = aSize * (300.0 / -mv.z);                                  // size attenuates with distance
+      vA = aAlpha * clamp((220.0 - (-mv.z)) / 180.0, 0.12, 1.0);               // far motes dimmer → front-to-back layering
+      vC = aColor; gl_Position = projectionMatrix*mv; }`,
+  fragmentShader: `uniform sampler2D map; varying float vA; varying vec3 vC;
+    void main(){ vec4 tx = texture2D(map, gl_PointCoord); gl_FragColor = vec4(vC,1.0)*tx*vA; }`,
+});
+const _motes = new THREE.Points(_moteGeo, _moteMat); _motes.frustumCulled=false; _motes.renderOrder=4; scene.add(_motes);
+function animateMotes(t){ const p=_moteGeo.attributes.position.array;   // gentle drift on 3 phased sines
+  for (let i=0;i<MOTE_N;i++){ const s=_moteSeed[i];
+    p[i*3]   = _moteBase[i*3]   + Math.sin(t*0.22 + s*3.1)*2.4;
+    p[i*3+1] = _moteBase[i*3+1] + Math.sin(t*0.40 + s*5.0)*1.1;
+    p[i*3+2] = _moteBase[i*3+2] + Math.cos(t*0.18 + s*2.3)*2.4; }
+  _moteGeo.attributes.position.needsUpdate = true;
 }
 
 // ---- fog of war ----
