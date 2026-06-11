@@ -1199,8 +1199,8 @@ const MODE_INFO = { skirmish:{name:'Стратегия · RTS', desc:'Полно
                     moba:{name:'Rift Clash · MOBA', desc:'Как в Доте: один герой, три линии башен, разрушь вражеский Алтарь'},
                     td:{name:'Tower Defense', desc:'Строй башни вдоль дороги и останови 100 волн монстров до твоего Ядра'} };
 const RACE_INFO = { human:'Сбалансированная раса — крепкие универсалы',
-                    orc:'Орки — живучие, больше HP у воинов',
-                    elf:'Эльфы — быстрые и манёвренные' };
+                    orc:'Орки — живучие, больше HP у воинов · уникум: Берсерк (Т2) — ЯРОСТЬ ниже 50% HP',
+                    elf:'Эльфы — быстрые и манёвренные · уникум: Танцор глефы (Т2) — 30% уклонение' };
 // build one self-describing option button (title + one-line description)
 function optBtn(group, on, title, desc, onClick){
   const b = document.createElement('div'); b.className = 'diff-btn' + (on?' on':'');
@@ -1210,6 +1210,7 @@ function optBtn(group, on, title, desc, onClick){
 }
 // rotating gameplay tips on the hero-pick screen — surface deep mechanics players might miss
 const TIPS = [
+  { en:'Each race fields an exclusive T2 unit: the Orc Berserker rages below 50% HP (+40% dmg); the Elf Glaivedancer dodges 30% of physical hits — magic always connects.', ru:'У каждой расы свой уникальный юнит Т2: орочий Берсерк впадает в ярость ниже 50% HP (+40% урона); эльфийский Танцор глефы уклоняется от 30% физических атак — магия попадает всегда.' },
   { en:'RAMPAGE: a kill streak without dying grants escalating damage & attack speed. Snowball it — but one death resets it.', ru:'RAMPAGE: серия убийств без смерти даёт растущий бонус к урону и скорости атаки. Катись комом — но одна смерть обнуляет.' },
   { en:'Click a tower, then 🎯 to set its target: Closest, First, Last or Strongest.', ru:'Нажми на башню и 🎯, чтобы выбрать цель: Ближайший, Первый, Последний или Сильнейший.' },
   { en:'Sniper towers + the "Strongest" target mode snipe bosses from across the map.', ru:'Снайперские башни + режим цели «Сильнейший» снимают боссов через всю карту.' },
@@ -2162,6 +2163,7 @@ if (_test){
     const sd=S.spawnUnit('soldier', ENEMY, PB.x+34, PB.z+22), mg=S.spawnUnit('mage', ENEMY, PB.x+38, PB.z+22);
     const ghp=gd.hp; S.dealDamage(gd, 30, sd); if (gd.hp!==ghp) ok=false;            // physical (normal) → MISS
     S.dealDamage(gd, 30, mg); if (!(gd.hp<ghp)) ok=false;                            // magic always connects
+    const ghp2=gd.hp; S.dealDamage(gd, 30, sd, {spell:true}); if (!(gd.hp<ghp2)) ok=false;   // SPELL damage from a physical attacker is undodgeable (hero abilities pass {spell:true})
     { const bk=S.buildings().find(b=>b.owner===PLAYER&&b.type==='barracks'&&b.alive); // RACE_LOCK: the gate is the RACE, not the tier
       const kp=S.buildings().find(b=>b.owner===PLAYER&&b.type==='keep'&&b.alive);
       if (bk&&kp){ const t0=kp.tier, g0=S.state.res[PLAYER].gold, w0=S.state.res[PLAYER].wood;

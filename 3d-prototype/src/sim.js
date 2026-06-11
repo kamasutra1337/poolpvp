@@ -540,7 +540,7 @@ export function useActive(hero, key){
     const from = hero.mesh.position.clone().setY(hero.mesh.position.y+1.6);
     const to = tgt.mesh.position.clone().setY(tgt.mesh.position.y+1.2);
     FX.projectile(from, to, { kind:'bolt', color:'#b98bff', speed:95, onHit:()=>{ FX.burst(to,'#b98bff',14,2.5,4); } });
-    dealDamage(tgt, a.dmg, hero);   // instant magic burst — the bolt is cosmetic
+    dealDamage(tgt, a.dmg, hero, {spell:true});   // instant magic burst — the bolt is cosmetic
     sfx('zap'); }
   else if (key==='warhorn'){ const R=a.radius||12;                                                // rally: timed dmg + haste aura on self & nearby allies
     for (const o of units()){ if (o.owner!==hero.owner || !o.alive || o.kind!=='unit') continue;
@@ -714,17 +714,18 @@ export function hitReact(t, attacker){
   t._hitDir = (attacker && attacker.mesh)
     ? Math.atan2(t.mesh.position.x - attacker.mesh.position.x, t.mesh.position.z - attacker.mesh.position.z) : null;
 }
-export function dealDamage(t, dmg, attacker){
+export function dealDamage(t, dmg, attacker, opts){
   if (attacker && attacker._invis > 0 && attacker.owner!==t.owner) attacker._invis = 0;   // attacking an enemy breaks Smoke stealth (before any early-return, so it fires even vs shop/invuln/peer targets)
   if (!t.alive || t.isShop) return;     // the Merchant is invulnerable
   if (t._invuln > 0) return;            // Glyph of Sundering — fully immune for its duration
   if (t._netGhost) return;              // peer creep ghost — host owns its HP, local hits are cosmetic only
   if (state.netPeer && (t.kind==='building' || t.isHero)) return;   // peer: towers/keeps AND all hero HP/death are host-authoritative (streamed in)
   if (t.owner===PLAYER && state.alert.age > 6){ state.alert.x=t.mesh.position.x; state.alert.z=t.mesh.position.z; state.alert.age=0; }
-  if (t.kind==='unit' && t.evasion > 0 && attacker){            // Glaivedancer EVASION: sidesteps physical blows; magic & siege always connect
+  if (t.kind==='unit' && t.evasion > 0 && attacker && !(opts && opts.spell)){   // Glaivedancer EVASION: sidesteps physical BASIC hits; spells ({spell:true}), magic & siege always connect
     const eat = attacker.atkType || 'normal';
     if ((eat==='normal' || eat==='pierce') && Math.random() < t.evasion){
-      FX.floatText(t.mesh.position.clone().setY(t.mesh.position.y+2.6), 'MISS', '#9fd86a');
+      if (attacker.owner !== t.owner) t._combatT = COMBAT_COOLDOWN;   // a dodged blow still means "under attack" — keeps the Shrine heal-aura gated mid-fight
+      FX.floatText(t.mesh.position.clone().setY(t.mesh.position.y+2.6), 'MISS', '#9fb4c8');
       return;
     }
   }
@@ -1212,7 +1213,7 @@ export function castAbility(h, id, x, z){
     FX.burst(new THREE.Vector3(x, gy+1.0, z), ab.color, 20, R*0.45, 5);
     spellSignature(id, ab, x, z, gy, R);
     if (ab.kind==='damage' || ab.kind==='storm' || ab.kind==='dash' || ab.kind==='knockback' || ab.kind==='blink'){
-      for (const o of enemiesInRadius()){ dealDamage(o, ab.dmg + lvlBonus, h); if (ab.stun && o.kind==='unit') o.stun = ab.stun;
+      for (const o of enemiesInRadius()){ dealDamage(o, ab.dmg + lvlBonus, h, {spell:true}); if (ab.stun && o.kind==='unit') o.stun = ab.stun;
         if (ab.slow && o.kind==='unit') o.slow = { mul: ab.slow, t: ab.slowT || 3 };       // storms can chill
         if (ab.burn && o.kind==='unit') o.burn = { dps: ab.burn, t: ab.burnT || 4, by: h };  // fire DoT
         if (ab.push && o.kind==='unit'){                                                     // shove enemies off the point
@@ -1238,7 +1239,7 @@ export function castAbility(h, id, x, z){
       let cur = null, bd=R+6; for (const o of enemiesInRadius()){ const d=dxz(o.mesh.position,x,z); if (d<bd){ bd=d; cur=o; } }
       const hit=[]; let dmg=ab.dmg+lvlBonus;
       for (let i=0;i<(ab.chain||1) && cur; i++){
-        dealDamage(cur, dmg, h); hit.push(cur);
+        dealDamage(cur, dmg, h, {spell:true}); hit.push(cur);
         const a=cur.mesh.position.clone().setY(cur.mesh.position.y+1.4); FX.burst(a, ab.color, 8, 1.4, 3);
         const nx = nearestEnemyExcept(cur, 10, hit, h);
         if (nx) FX.beam(a, nx.mesh.position.clone().setY(nx.mesh.position.y+1.4), ab.color, 0.18, 0.13);
@@ -1246,25 +1247,25 @@ export function castAbility(h, id, x, z){
       }
       sfx('zap');
     } else if (ab.kind==='slow'){                           // damage + slow/root enemies
-      for (const o of enemiesInRadius()){ if (ab.dmg) dealDamage(o, ab.dmg + lvlBonus*0.4, h);
+      for (const o of enemiesInRadius()){ if (ab.dmg) dealDamage(o, ab.dmg + lvlBonus*0.4, h, {spell:true});
         if (o.kind==='unit') o.slow = { mul: ab.slow, t: ab.slowT };
         FX.burst(o.mesh.position.clone().setY(o.mesh.position.y+1.2), ab.color, 6, 2, 3); }
       sfx('zap');
     } else if (ab.kind==='bleed'){                           // REND: damage + a DoT scaled to the target's MAX HP (anti-tank; reuses the burn tick)
       for (const o of enemiesInRadius()){ if (o.kind!=='unit') continue;
-        dealDamage(o, ab.dmg + lvlBonus*0.3, h);
+        dealDamage(o, ab.dmg + lvlBonus*0.3, h, {spell:true});
         if (o.alive) applyBurn(o, Math.max(4, Math.round((o.maxHp||100) * (ab.bleedPct||0.04))), h);   // bleed dps = % of max HP
         FX.burst(o.mesh.position.clone().setY(o.mesh.position.y+1.2), ab.color, 6, 2, 3); }
       sfx('hit');
     } else if (ab.kind==='drain'){                           // SOUL SIPHON: damage enemies in radius, heal the caster for a fraction of damage dealt
       let dealt = 0;
-      for (const o of enemiesInRadius()){ const before=o.hp; dealDamage(o, ab.dmg + lvlBonus*0.5, h); dealt += Math.max(0, before - o.hp);
+      for (const o of enemiesInRadius()){ const before=o.hp; dealDamage(o, ab.dmg + lvlBonus*0.5, h, {spell:true}); dealt += Math.max(0, before - o.hp);
         FX.burst(o.mesh.position.clone().setY(o.mesh.position.y+1.2), ab.color, 6, 2, 3); }
       if (h.alive && dealt>0){ h.hp = Math.min(h.maxHp, h.hp + dealt*(ab.drain||0.5));
         FX.burst(h.mesh.position.clone().setY(h.mesh.position.y+1.4), '#7fe0a0', 12, 2.5, 4); }
       sfx('zap');
     } else if (ab.kind==='vortex'){                          // GLACIAL RIFT: drag enemies INWARD to the point + chill (inverse of knockback)
-      for (const o of enemiesInRadius()){ if (ab.dmg) dealDamage(o, ab.dmg + lvlBonus*0.4, h);
+      for (const o of enemiesInRadius()){ if (ab.dmg) dealDamage(o, ab.dmg + lvlBonus*0.4, h, {spell:true});
         if (o.kind==='unit'){ o.slow = { mul: ab.slow||0.5, t: ab.slowT||3 };
           const a = Math.atan2(o.mesh.position.x-x, o.mesh.position.z-z);
           o._knock = { vx: -Math.sin(a)*(ab.pull||10), vz: -Math.cos(a)*(ab.pull||10), t:0, dur:0.3 }; }   // negative dir = pull toward centre
@@ -1852,7 +1853,7 @@ function updateUnit(u, dt){
       const ax=hx + Math.sin(ang)*2.4, az=hz + Math.cos(ang)*2.4;
       u.mesh.position.x += (ax-u.mesh.position.x)*Math.min(1,k); u.mesh.position.z += (az-u.mesh.position.z)*Math.min(1,k);
       u.mesh.position.y = worldHeight(u.mesh.position.x,u.mesh.position.z)+(u.flyH||0); u._moved=true;
-      if (k>=1){ if (u.kind==='unit') u.stun=Math.max(u.stun||0, P.stun); if (P.dmg) dealDamage(u, P.dmg, P.hero);
+      if (k>=1){ if (u.kind==='unit') u.stun=Math.max(u.stun||0, P.stun); if (P.dmg) dealDamage(u, P.dmg, P.hero, {spell:true});
         FX.burst(u.mesh.position.clone().setY(u.mesh.position.y+1.2), P.color, 10, 2, 4); u._pull=null; } }
     return;   // being reeled in: skip normal logic
   }

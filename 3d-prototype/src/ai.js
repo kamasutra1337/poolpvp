@@ -16,7 +16,9 @@ function pickArmy(){
   let dom = null, best = 0; for (const k in comp){ if (comp[k] > best){ best = comp[k]; dom = k; } }
   const tie = vals.length > 1 && vals.every(v => v === vals[0]);
   const uniq = S.state.race[ENEMY]==='orc' ? 'berserker' : S.state.race[ENEMY]==='elf' ? 'glaivedancer' : null;   // the AI fields its race's exclusive unit too (player-mechanic parity)
-  if (!dom || tie){ const r = Math.random(); if (uniq && r < 0.1) return uniq;
+  if (uniq && Math.random() < 0.08) return uniq;            // BEFORE the counter-pick branch — the unique stays in the mix all game, not only pre-dominance
+  if (dom === 'light' && S.state.race[PLAYER]==='elf' && Math.random() < 0.35) return 'mage';   // elf light armies hide dodging Glaivedancers — field the undodgeable magic counter
+  if (!dom || tie){ const r = Math.random();
     return r<0.3?'soldier' : r<0.44?'pikeman' : r<0.55?'raider' : r<0.63?'banneret' : r<0.7?'dreadhorn' : r<0.82?'archer' : r<0.91?'knight' : 'mage'; }
   if (dom === 'light'){ const r = Math.random(); if (r < 0.4) return 'pikeman'; if (r < 0.7) return 'raider'; }  // pierce spear OR fast flanker punishes a light/ranged army
   return COUNTER_PICK[dom] || 'soldier';
