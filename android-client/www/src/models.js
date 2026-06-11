@@ -28,6 +28,24 @@ const fac  = o => new THREE.MeshStandardMaterial({ color: o===0?'#4a90e2':'#e062
 
 function shadowAll(o){ o.traverse(c => { if (c.isMesh){ c.castShadow = true; c.receiveShadow = true; } }); return o; }
 
+// ---- soft contact-shadow / ambient-occlusion disc that grounds a unit or building on the terrain ----
+// real sun shadows can peter-pan (detach from the base) at this scale; a dark radial blob at the feet
+// keeps everything visually planted in the world regardless of sun angle or shadow-frustum coverage.
+const _contactTex = (()=>{ const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d');
+  const grd = g.createRadialGradient(32,32,0, 32,32,32);
+  grd.addColorStop(0,'rgba(0,0,0,0.82)'); grd.addColorStop(0.5,'rgba(0,0,0,0.46)'); grd.addColorStop(1,'rgba(0,0,0,0)');
+  g.fillStyle = grd; g.fillRect(0,0,64,64); return new THREE.CanvasTexture(c); })();
+// shared material (NOT disposed by reskin — only geometries are) so every disc costs one tiny geometry
+const _contactMat = new THREE.MeshBasicMaterial({ map:_contactTex, color:0x000000, transparent:true, opacity:0.32,
+  depthWrite:false, blending:THREE.NormalBlending });
+function addContactShadow(g, r){
+  if (!g) return g;
+  const m = new THREE.Mesh(new THREE.CircleGeometry(r, 26), _contactMat);   // per-instance geometry — safe with reskin's geometry.dispose() sweep
+  m.rotation.x = -Math.PI/2; m.position.y = 0.05;                           // flat on the ground, just above the terrain to avoid z-fight
+  m.castShadow = false; m.receiveShadow = false; m.renderOrder = -1; m.userData.contact = true;   // draw BEFORE the additive selection ring so its glow composites on top (not darkened by this black disc)
+  g.add(m); return g;
+}
+
 const WINGEO = new THREE.BoxGeometry(0.7, 1.1, 0.22);
 function windows(g, w, y, z, n){
   for (let i=0;i<n;i++){ const m = new THREE.Mesh(WINGEO, M.win); m.position.set(-w/2+(i+0.5)*(w/n), y, z); g.add(m); }
@@ -650,7 +668,17 @@ export function makeHumanBuilding(type, owner, branch, tlvl){
 }
 
 // original procedural buildings per race (no third-party model packs)
+function buildingDiscR(type){
+  if (type==='keep') return 7.5;
+  if (type==='wall' || type==='gate') return 2.8;
+  if (type==='tower' || type==='spire' || type==='shrine') return 5.0;
+  return 6.0;                                                // barracks / farm / forge footprints
+}
 export function makeBuilding(type, owner, branch, tlvl, race){
+  const g = buildBuildingMesh(type, owner, branch, tlvl, race);
+  return addContactShadow(g, buildingDiscR(type));
+}
+function buildBuildingMesh(type, owner, branch, tlvl, race){
   if (race==='orc'){ const m = makeOrcBuilding(type, owner, branch, tlvl); if (m) return m; }
   if (race==='elf'){ const m = makeElfBuilding(type, owner, branch, tlvl); if (m) return m; }
   const hm = makeHumanBuilding(type, owner, branch, tlvl); if (hm) return hm;
@@ -675,7 +703,18 @@ export function makeGate(owner){
 }
 
 // ---------------- UNITS ----------------
+function unitDiscR(type){
+  if (type==='catapult' || type==='ballista') return 2.0;
+  if (type==='behemoth' || type==='creep') return 1.6;
+  if (type==='hero') return 1.3;                              // hero rigs are ~1.5× scaled → disc reads proportionally bigger
+  return 1.2;
+}
 export function makeUnit(type, owner, heroClass, race){
+  const g = buildUnitMesh(type, owner, heroClass, race);
+  if (g && type!=='galewing') addContactShadow(g, unitDiscR(type));   // fliers cast their shadow on the ground below, not at the mesh origin
+  return g;
+}
+function buildUnitMesh(type, owner, heroClass, race){
   if (type==='galewing') return shadowAll(galewing(new THREE.Group(), owner, fac(owner)));
   // real animated 3D character for humanoids (falls back to primitives if assets aren't loaded yet)
   if (assetsReady() && HUMANOID.includes(type)) return makeCharacter(type, owner, heroClass, race);
