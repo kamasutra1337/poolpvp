@@ -554,6 +554,12 @@ export function useActive(hero, key){
       FX.burst(b.mesh.position.clone().setY(b.mesh.position.y+3), '#9fd0ff', 8, 3, 4); }
     if (!any) return false;   // nothing in range → don't burn the cooldown
     if (hero.owner===state.myOwner) FX.floatText(hero.mesh.position.clone().setY(hero.barH), 'FORTIFY', '#9fd0ff'); }
+  else if (key==='smoke'){ const R=a.radius||14;   // Smoke of Deceit: stealth + haste for the hero and nearby allied heroes
+    for (const o of units()){ if (o.owner!==hero.owner || !o.isHero || !o.alive) continue;
+      if (dxz(o.mesh.position, hero.mesh.position.x, hero.mesh.position.z) > R) continue;
+      o._invis = a.dur||7; o._smokeSpd = a.haste||0.3;
+      FX.burst(o.mesh.position.clone().setY(o.mesh.position.y+1.4), '#9a9aa8', 16, 3, 4); }
+    if (hero.owner===state.myOwner) FX.floatText(hero.mesh.position.clone().setY(hero.barH), '💨 SMOKE', '#b6b6c4'); }
   else if (a.ward){ spawnWard(hero.owner, hero.mesh.position.x, hero.mesh.position.z, a.ward, a);   // plant a vision / sentry ward here
     if (hero.owner===state.myOwner) FX.floatText(hero.mesh.position.clone().setY(hero.barH), a.ward==='sentry'?'sentry placed':'ward placed', '#9fd0ff'); }
   if (a.charges){ slot.charges--; if (slot.charges<=0) hero.actives = hero.actives.filter(x => x!==slot); }
@@ -671,6 +677,7 @@ export function nearestEnemy(e, sight=40){
   const air = canHitAir(e);
   for (const o of entities){ if (!o.alive || o.owner===e.owner) continue; if (o.kind==='node' || o.isShop || o.inTower) continue;
     if (o.flying && !air) continue;                      // can't reach flyers
+    if (o._invis > 0) continue;                          // Smoke of Deceit — an invisible unit can't be acquired/targeted
     const d = d2(e,o); if (d<bd){ bd=d; best=o; } }
   return best;
 }
@@ -706,6 +713,7 @@ export function dealDamage(t, dmg, attacker){
   if (t._netGhost) return;              // peer creep ghost — host owns its HP, local hits are cosmetic only
   if (state.netPeer && (t.kind==='building' || t.isHero)) return;   // peer: towers/keeps AND all hero HP/death are host-authoritative (streamed in)
   if (t.owner===PLAYER && state.alert.age > 6){ state.alert.x=t.mesh.position.x; state.alert.z=t.mesh.position.z; state.alert.age=0; }
+  if (attacker && attacker._invis > 0) attacker._invis = 0;   // attacking breaks Smoke of Deceit stealth
   const at = (attacker && attacker.atkType) || 'normal';
   const mul = (ARMOR_MUL[at] && ARMOR_MUL[at][t.armor||'fortified']) || 1;
   let eff = dmg * mul;
@@ -1164,6 +1172,7 @@ export function castAbility(h, id, x, z){
   if (!h || !h.alive || !h.isHero) return false;
   const isUlt = !!(h.ult && h.ult.key===id);
   if (!isUlt && h.abilities && !h.abilities.includes(id)) return false;   // can cast a kit ability OR the equipped ultimate
+  if (h._invis > 0) h._invis = 0;   // casting a spell breaks Smoke stealth
   const ab = ABILITIES[id] || ULTIMATES[id]; if (!ab) return false;
   if (ab.self){ x = h.mesh.position.x; z = h.mesh.position.z; }   // self-cast ultimates ignore the aim point
   const rank = abilityRank(h, id); if (rank < 1) return false;    // must spend a skill point on it first
@@ -1354,7 +1363,7 @@ function faceTo(e, x, z){ const dx=x-e.mesh.position.x, dz=z-e.mesh.position.z; 
 function stepTo(e, x, z, stopAt, dt){
   const dx=x-e.mesh.position.x, dz=z-e.mesh.position.z, d=Math.hypot(dx,dz);
   if (d <= stopAt) return true;
-  const spd = e.speed * (e.slow ? e.slow.mul : 1) * (1 + (e.buffHaste||0));   // Bloodthirst/Blink/sprint haste
+  const spd = e.speed * (e.slow ? e.slow.mul : 1) * (1 + (e.buffHaste||0) + (e._invis>0 ? (e._smokeSpd||0) : 0));   // Bloodthirst/Blink/sprint haste + Smoke move speed (only while stealthed)
   const step = Math.min(d-stopAt, spd*dt);
   e.mesh.position.x += dx/d*step; e.mesh.position.z += dz/d*step;
   if (!e.flying && state.obstacles.length) for (const o of state.obstacles){   // slide around impassable MOBA terrain
@@ -1790,6 +1799,10 @@ function updateUnit(u, dt){
     if (u.actives) for (const a of u.actives) if (a.cd>0) a.cd=Math.max(0, a.cd-dt);
     heroAutoCast(u); }
   if (u._invuln > 0){ u._invuln -= dt; if (Math.random()<dt*6) FX.burst(u.mesh.position.clone().setY(u.mesh.position.y+1.5), '#ffe07a', 2, 1.6, 2); }   // Glyph invuln shimmer
+  if (u._invis > 0){ u._invis -= dt;   // Smoke stealth: smoky wisps, and an enemy Sentry ward reveals (breaks) it
+    if (u._invis > 0){ if (Math.random()<dt*3) FX.burst(u.mesh.position.clone().setY(u.mesh.position.y+1), '#8a8a98', 1, 1.6, 2);
+      for (const w of state.wards){ if (w.owner!==u.owner && w.kind==='sentry' && Math.hypot(w.x-u.mesh.position.x, w.z-u.mesh.position.z) <= w.sight){ u._invis = 0; break; } } }
+    else u._invis = 0; }
   if (u.slow){ u.slow.t-=dt; if (u.slow.t<=0) u.slow=null; }
   if (u.buffT){ u.buffT-=dt;
     if (u.buffHeal) u.hp = Math.min(u.maxHp, u.hp + u.buffHeal*dt);                              // Regeneration power rune (HoT)

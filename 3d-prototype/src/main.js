@@ -204,6 +204,7 @@ function botShop(h){
   for (const k of RECIPE_ITEMS){ const rs = S.recipeStatus(h, k); if (rs && rs.owned && rs.afford){ if (S.buyItem(h, k)) return; } }   // combine a recipe if we can
   if (!(h.actives||[]).some(x=>x.key==='observerward') && S.state.res[h.owner].gold > 220 && Math.random()<0.3){ S.buyActive(h, 'observerward'); return; }   // stock a ward
   if (!(h.actives||[]).some(x=>x.key==='fortify') && S.state.res[h.owner].gold > 720 && Math.random()<0.15){ S.buyActive(h, 'fortify'); return; }   // a Glyph to defend a push
+  if (!(h.actives||[]).some(x=>x.key==='smoke') && S.state.res[h.owner].gold > 280 && Math.random()<0.12){ S.buyActive(h, 'smoke'); return; }   // Smoke to gank
   if ((h.items||[]).length >= 6) return;
   const goals = BUILD_GOALS[heroBuildClass(h)];                                        // pursue a build path
   if (!h._buildGoal || !goals.includes(h._buildGoal) || (h.items||[]).includes(h._buildGoal)) h._buildGoal = goals[(Math.random()*goals.length)|0];
@@ -224,6 +225,7 @@ function driveBotHero(h, dt){
     if (ch) S.useActive(h, 'cheese');                                       // eat the Cheese (full heal) instead of dying — keep fighting
     else { S.cmdMove([h], own.x, own.z, false); return; }                   // no Cheese → retreat to the fountain to heal
   }
+  { const sm=(h.actives||[]).find(x=>x.key==='smoke'&&(x.charges||0)>0); if (sm && !(h._invis>0) && h.hp>h.maxHp*0.55 && Math.random()<0.02) S.useActive(h,'smoke'); }   // occasionally smoke up to gank
   { const fy=(h.actives||[]).find(x=>x.key==='fortify'&&(x.cd||0)<=0);      // defend: Glyph the buildings if an enemy is on our Ancient
     if (fy){ for (const o of S.entities){ if (o.alive && o.kind==='unit' && o.owner!==h.owner && o.owner!==NEUTRAL && Math.hypot(o.mesh.position.x-own.x,o.mesh.position.z-own.z)<24){ S.useActive(h,'fortify'); break; } } } }
   if (S.nearMerchant(h)) botShop(h);
@@ -1470,6 +1472,21 @@ if (_test){
     const used = !!bld && S.useActive(fh, 'fortify');
     fortifyOk = used && (bld.shield||0)>0 && bld.hp>h0 && ((fh.actives.find(x=>x.key==='fortify')||{}).cd||0)>0 && (window.__errs||[]).length===_eFo;
     if (fh) fh.alive=false; if (bld) bld.alive=false; }
+  // SMOKE OF DECEIT: hero turns invisible (untargetable), breaks on attack and when an enemy Sentry reveals it
+  let smokeOk=false; { const _eSm=(window.__errs||[]).length;
+    const sh = S.spawnUnit('hero', PLAYER, PB.x-66, PB.z-104, 'warden'); sh.actives=[{key:'smoke',charges:2,cd:0}];
+    const foe = S.spawnUnit('hero', ENEMY, PB.x-60, PB.z-104, 'archon'); foe.stance='hold'; foe.st='idle';
+    const visibleBefore = S.nearestEnemy(foe, 40) === sh;         // before smoke: the foe CAN acquire sh
+    const used = S.useActive(sh, 'smoke');
+    const invisOn = used && (sh._invis||0) > 0;
+    const untargetable = visibleBefore && S.nearestEnemy(foe, 40) !== sh;   // after smoke: invisible → no longer acquired
+    const sh0=sh._invis; S.dealDamage(foe, 5, sh); const brokeOnAttack = sh0>0 && (sh._invis||0)===0;   // attacking reveals
+    foe.alive=false;                                              // remove the foe so only the sentry can break the next smoke
+    S.useActive(sh, 'smoke'); sh.st='hold';                       // 2nd charge → invisible again
+    S.spawnWard(ENEMY, sh.mesh.position.x+2, sh.mesh.position.z, 'sentry', { sight:22, life:90 });
+    S.updateSim(1/30); const sentryBreak = (sh._invis||0)===0;    // an enemy Sentry reveals it
+    smokeOk = invisOn && untargetable && brokeOnAttack && sentryBreak && (window.__errs||[]).length===_eSm;
+    if (sh) sh.alive=false; }
   for (let i=0;i<N;i++){ S.updateSim(1/30); updateAI(1/30); updateFx(1/30); animateCharacters(S.units(), 1/30); if (i%4===0) updateFog(); }
   updateFog();
   const pkeep = S.buildings().find(b=>b.owner===PLAYER && b.type==='keep');   // raise the under-attack alert
@@ -1839,7 +1856,7 @@ if (_test){
     achvOk = ACHIEVEMENTS.length>=6 && getAchievements().has('firstwin'); }
   // TIPS: rotating hero-pick hints — catalog populated & localized lookup returns a real string
   let tipsOk=false; { tipsOk = TIPS.length>=10 && typeof tipText(0)==='string' && tipText(0).length>8 && tipText(TIPS.length)===tipText(0); }   // index wraps
-  document.title = `TEST gold=${Math.floor(S.state.res[0].gold)} pUnits=${pU} status=${S.state.status} heroes=${heroes} fly=${fly} creeps=${creeps} boss=${boss} skmapOk=${skmapOk} tdOk=${tdOk} enemiesOk=${enemiesOk} tdPowersOk=${tdPowersOk} tdSplitOk=${tdSplitOk} tdMenderOk=${tdMenderOk} tdMapsOk=${tdMapsOk} tdEndlessOk=${tdEndlessOk} towerTargetOk=${towerTargetOk} updateOk=${updateOk} settingsOk=${settingsOk} profileOk=${profileOk} achvOk=${achvOk} tipsOk=${tipsOk} abilOk=${abilOk} castOk=${castOk} flyH=${gwFlyH} itemOk=${itemOk} shopOk=${shopOk} obeliskOk=${obeliskOk} spireOk=${spireOk} alertOk=${alertOk} garrisonOk=${garrisonOk} xpDmgOk=${xpDmgOk} vetDmgOk=${vetDmgOk} xpBldOk=${xpBldOk} superOk=${superOk} campOk=${campOk} autoCastOk=${autoCastOk} leadXpOk=${leadXpOk} repairBtnOk=${repairBtnOk} bUpOk=${bUpOk} diffOk=${diffOk} tower5Ok=${tower5Ok} frostTowerOk=${frostTowerOk} sniperTowerOk=${sniperTowerOk} beaconOk=${beaconOk} ballistaOk=${ballistaOk} pikemanOk=${pikemanOk} raiderOk=${raiderOk} bannerOk=${bannerOk} dreadhornOk=${dreadhornOk} shrineOk=${shrineOk} kiteOk=${kiteOk} legibilityOk=${legibilityOk} edgeOk=${edgeOk} braceOk=${braceOk} sanctuaryOk=${sanctuaryOk} recipeOk=${recipeOk} talentOk=${talentOk} activeOk=${activeOk} wardOk=${wardOk} raceOk=${raceOk} championOk=${championOk} patrolOk=${patrolOk} queueOk=${queueOk} stanceOk=${stanceOk} mercCampOk=${mercCampOk} formationOk=${formationOk} qolOk=${qolOk} announceOk=${announceOk} itemsOk=${itemsOk} sellOk=${sellOk} heroSkillsOk=${heroSkillsOk} ultRevivalOk=${ultRevivalOk} autoReviveOk=${autoReviveOk} skillsAllOk=${skillsAllOk}(${castWins}/${castTries}) newHeroOk=${newHeroOk} vortexOk=${vortexOk} drainOk=${drainOk} bleedOk=${bleedOk} rampageOk=${rampageOk} singularityOk=${singularityOk} ultSummonOk=${ultSummonOk} aspdOk=${aspdOk} runeOk=${runeOk} botShopOk=${botShopOk} activeItemOk=${activeItemOk} cheeseOk=${cheeseOk} fortifyOk=${fortifyOk} mobaOk=${mobaOk} riftConduitOk=${riftConduitOk} riftLordOk=${riftLordOk} botConduitOk=${botConduitOk} AI[towers=${eTowers},fighters=${eFighters},moving=${eMoving},heroes=${eHeroes}]${errs}`;
+  document.title = `TEST gold=${Math.floor(S.state.res[0].gold)} pUnits=${pU} status=${S.state.status} heroes=${heroes} fly=${fly} creeps=${creeps} boss=${boss} skmapOk=${skmapOk} tdOk=${tdOk} enemiesOk=${enemiesOk} tdPowersOk=${tdPowersOk} tdSplitOk=${tdSplitOk} tdMenderOk=${tdMenderOk} tdMapsOk=${tdMapsOk} tdEndlessOk=${tdEndlessOk} towerTargetOk=${towerTargetOk} updateOk=${updateOk} settingsOk=${settingsOk} profileOk=${profileOk} achvOk=${achvOk} tipsOk=${tipsOk} abilOk=${abilOk} castOk=${castOk} flyH=${gwFlyH} itemOk=${itemOk} shopOk=${shopOk} obeliskOk=${obeliskOk} spireOk=${spireOk} alertOk=${alertOk} garrisonOk=${garrisonOk} xpDmgOk=${xpDmgOk} vetDmgOk=${vetDmgOk} xpBldOk=${xpBldOk} superOk=${superOk} campOk=${campOk} autoCastOk=${autoCastOk} leadXpOk=${leadXpOk} repairBtnOk=${repairBtnOk} bUpOk=${bUpOk} diffOk=${diffOk} tower5Ok=${tower5Ok} frostTowerOk=${frostTowerOk} sniperTowerOk=${sniperTowerOk} beaconOk=${beaconOk} ballistaOk=${ballistaOk} pikemanOk=${pikemanOk} raiderOk=${raiderOk} bannerOk=${bannerOk} dreadhornOk=${dreadhornOk} shrineOk=${shrineOk} kiteOk=${kiteOk} legibilityOk=${legibilityOk} edgeOk=${edgeOk} braceOk=${braceOk} sanctuaryOk=${sanctuaryOk} recipeOk=${recipeOk} talentOk=${talentOk} activeOk=${activeOk} wardOk=${wardOk} raceOk=${raceOk} championOk=${championOk} patrolOk=${patrolOk} queueOk=${queueOk} stanceOk=${stanceOk} mercCampOk=${mercCampOk} formationOk=${formationOk} qolOk=${qolOk} announceOk=${announceOk} itemsOk=${itemsOk} sellOk=${sellOk} heroSkillsOk=${heroSkillsOk} ultRevivalOk=${ultRevivalOk} autoReviveOk=${autoReviveOk} skillsAllOk=${skillsAllOk}(${castWins}/${castTries}) newHeroOk=${newHeroOk} vortexOk=${vortexOk} drainOk=${drainOk} bleedOk=${bleedOk} rampageOk=${rampageOk} singularityOk=${singularityOk} ultSummonOk=${ultSummonOk} aspdOk=${aspdOk} runeOk=${runeOk} botShopOk=${botShopOk} activeItemOk=${activeItemOk} cheeseOk=${cheeseOk} fortifyOk=${fortifyOk} smokeOk=${smokeOk} mobaOk=${mobaOk} riftConduitOk=${riftConduitOk} riftLordOk=${riftLordOk} botConduitOk=${botConduitOk} AI[towers=${eTowers},fighters=${eFighters},moving=${eMoving},heroes=${eHeroes}]${errs}`;
 }
 // re-apply camera focus last so ?foc wins over the hero-pick's auto-focus (debug screenshots)
 if (_foc){ const [fx,fz] = _foc.split(',').map(Number); if (!isNaN(fx)&&!isNaN(fz)) focusOn(fx, fz); }
