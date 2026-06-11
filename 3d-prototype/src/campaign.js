@@ -28,6 +28,7 @@ export const CAMPAIGN = [
     ],
     fail: [{ id: 'base', text: 'Твоя Ратуша пала', kind: 'keepLost' }],
     triggers: [
+      { at: 2,  kind: 'dialogue', who: 'Капитан Аэлин', color: '#7fd0ff', text: 'Командир, орки уже за рекой. Подними воинов и поставь башню на гребне — а потом мы вышибем их с заставы.' },
       { at: 25, kind: 'announce', text: '⚔ Орочьи налётчики приближаются с востока', color: '#ff9a6a' },
       { at: 26, kind: 'spawnEnemy', units: [{ type: 'raider', n: 3 }], front: 0.5 },
       { at: 90, kind: 'announce', text: '⚔ Подходит вторая волна орков', color: '#ff9a6a' },
@@ -43,11 +44,13 @@ export const CAMPAIGN = [
     ],
     player: { gold: 700, wood: 400, units: [{ type: 'soldier', n: 4 }, { type: 'archer', n: 2 }, { type: 'worker', n: 2 }] },
     enemy:  { units: [{ type: 'soldier', n: 3 }] },
+    protect: [{ type: 'cleric', label: 'Беженцы', dx: -6, dz: -6 }],   // a column of refugees sheltering at your keep — keep them alive
     objectives: [
       { id: 'hold', text: 'Удержать перевал 180 секунд', kind: 'survive', sec: 180 },
     ],
     fail: [{ id: 'base', text: 'Твоя Ратуша пала', kind: 'keepLost' }],
     triggers: [
+      { at: 2,   kind: 'dialogue', who: 'Старейшина Бром', color: '#cda6e8', text: 'Беженцы за твоей спиной, командир. Если орда прорвётся к ним — всё было зря. Держись три минуты, конница уже в пути.' },
       { at: 20,  kind: 'spawnEnemy', units: [{ type: 'raider', n: 3 }], front: 0.6 },
       { at: 55,  kind: 'announce', text: '⚔ Накатывает новая волна', color: '#ff9a6a' },
       { at: 56,  kind: 'spawnEnemy', units: [{ type: 'raider', n: 4 }, { type: 'soldier', n: 2 }], front: 0.6 },
@@ -69,9 +72,11 @@ export const CAMPAIGN = [
     objectives: [
       { id: 'gold', text: 'Накопи 1500 золота', kind: 'collectGold', n: 1500 },
       { id: 'raze', text: 'Снеси эльфийскую Ратушу', kind: 'razeEnemyKeep' },
+      { id: 'farms', text: 'Отстрой 2 фермы', kind: 'buildN', type: 'farm', n: 2, optional: true, reward: { gold: 300 } },
     ],
     fail: [{ id: 'base', text: 'Твоя Ратуша пала', kind: 'keepLost' }],
     triggers: [
+      { at: 2,   kind: 'dialogue', who: 'Казначей Орин', color: '#ffd24a', text: 'Золото решает эту войну, командир. Качай экономику — и отстрой пару ферм, казна потом отблагодарит.' },
       { at: 45,  kind: 'announce', text: '🏹 Эльфийские лучники щиплют твои фланги', color: '#ffb088' },
       { at: 46,  kind: 'spawnEnemy', units: [{ type: 'archer', n: 3 }], front: 0.45 },
       { at: 120, kind: 'spawnEnemy', units: [{ type: 'archer', n: 3 }, { type: 'raider', n: 2 }], front: 0.45 },
@@ -89,9 +94,11 @@ export const CAMPAIGN = [
     objectives: [
       { id: 'cull', text: 'Уничтожь 25 орков', kind: 'killN', n: 25 },
       { id: 'raze', text: 'Разрушь орочью цитадель (Ратушу)', kind: 'razeEnemyKeep' },
+      { id: 'purge', text: 'Перебей 40 орков (бонус)', kind: 'killN', n: 40, optional: true, reward: { gold: 400 } },
     ],
     fail: [{ id: 'base', text: 'Твоя Ратуша пала', kind: 'keepLost' }],
     triggers: [
+      { at: 2,   kind: 'dialogue', who: 'Вождь Гром', color: '#ff7a4a', text: 'Жалкий человечишка! Ты приполз к МОЕЙ цитадели? Мои бегемоты сотрут твою армию в пыль. Подходи и умри!' },
       { at: 35,  kind: 'spawnEnemy', units: [{ type: 'raider', n: 3 }], front: 0.55 },
       { at: 80,  kind: 'announce', text: '⚔ Орки идут в контратаку', color: '#ff9a6a' },
       { at: 81,  kind: 'spawnEnemy', units: [{ type: 'soldier', n: 3 }, { type: 'behemoth', n: 1 }], front: 0.55 },
@@ -113,13 +120,15 @@ export const CAMPAIGN = [
     ],
     fail: [{ id: 'base', text: 'Твоя Ратуша пала', kind: 'keepLost' }],
     triggers: [
+      { at: 2,   kind: 'dialogue', who: 'Капитан Аэлин', color: '#7fd0ff', text: 'Это конец пути, командир. За этим валом — сердце Разлома. Выстоим три вала орды и обрушим их Ратушу — или падём здесь все.' },
       { at: 30,  kind: 'announce', text: '☠ Первый вал орды', color: '#ff6a6a' },
       { at: 31,  kind: 'spawnEnemy', units: [{ type: 'raider', n: 4 }, { type: 'soldier', n: 2 }], front: 0.6 },
       { at: 85,  kind: 'announce', text: '☠ Второй вал — ведёт бегемот', color: '#ff6a6a' },
       { at: 86,  kind: 'spawnEnemy', units: [{ type: 'soldier', n: 4 }, { type: 'behemoth', n: 1 }], front: 0.6 },
       { at: 100, kind: 'reinforce', text: '🐎 Королевская конница прибыла', units: [{ type: 'knight', n: 3 }] },
-      { at: 150, kind: 'announce', text: '☠ Третий вал — всё или ничего!', color: '#ff6a6a' },
-      { at: 151, kind: 'spawnEnemy', units: [{ type: 'raider', n: 5 }, { type: 'pikeman', n: 3 }, { type: 'behemoth', n: 1 }], front: 0.6 },
+      { at: 150, kind: 'dialogue', who: 'Вождь Гром', color: '#ff7a4a', text: 'НЕВОЗМОЖНО! Вся орда — на этого одного человека! РАЗОРВИТЕ ЕГО!' },
+      { at: 151, kind: 'announce', text: '☠ Третий вал — всё или ничего!', color: '#ff6a6a' },
+      { at: 152, kind: 'spawnEnemy', units: [{ type: 'raider', n: 5 }, { type: 'pikeman', n: 3 }, { type: 'behemoth', n: 1 }], front: 0.6 },
     ],
   },
 ];
@@ -141,6 +150,15 @@ export function isMissionUnlocked(idx, done){
   if (idx <= 0) return true;
   const prev = CAMPAIGN[idx - 1];
   return !!prev && done.includes(prev.id);
+}
+
+// carry-over bonus gold: optional objectives bank gold on a mission win, spent at the next mission's start
+const CARRY_KEY = 'so_campaign_carry_v1';
+export function campaignCarryGold(){            // PEEK only — applied at mission start; cleared/overwritten when the mission is won
+  try { return Math.max(0, (+localStorage.getItem(CARRY_KEY)) || 0); } catch { return 0; }
+}
+export function setCampaignCarry(gold){         // overwrite — banks the new bonus AND consumes the spent carry (call with 0 to clear)
+  try { localStorage.setItem(CARRY_KEY, String(Math.max(0, gold|0))); } catch { /* storage unavailable */ }
 }
 
 // ---- objectives HUD markup (pure: takes the evaluated objective snapshots) ---------------
