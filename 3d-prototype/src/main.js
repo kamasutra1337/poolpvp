@@ -2148,6 +2148,31 @@ if (_test){
     setCampaignHeroSnap('elf', 'warden', null); if (campaignHeroSnap('elf','warden')) ok=false;   // clear works
     h1.alive=false; h2.alive=false;                                                  // despawn the fixtures
     heroCarryOk = ok && (window.__errs||[]).length===_eHk; }
+  // RACE UNITS: Berserker (orc-only, RAGE below 40% hp) + Glaivedancer (elf-only, EVASION vs physical) + RACE_LOCK gate
+  let raceUnitOk=false; { const _eRu=(window.__errs||[]).length; let ok=true;
+    S.setRace(PLAYER,'orc');
+    const bz=S.spawnUnit('berserker', PLAYER, PB.x+30, PB.z+18); S.linkPick(bz);
+    const k1=S.spawnUnit('knight', ENEMY, PB.x+34, PB.z+18), k2=S.spawnUnit('knight', ENEMY, PB.x+38, PB.z+18);
+    const hp1=k1.hp; S.dealDamage(k1, bz.dmg, bz); const dFull=hp1-k1.hp;            // healthy berserker hit
+    bz.hp = bz.maxHp*0.3;                                                            // drop below the 40% rage threshold
+    const hp2=k2.hp; S.dealDamage(k2, bz.dmg, bz); const dRage=hp2-k2.hp;            // enraged hit on an identical knight
+    if (!(dRage > dFull)) ok=false;
+    S.setRace(PLAYER,'elf');
+    const gd=S.spawnUnit('glaivedancer', PLAYER, PB.x+30, PB.z+22); gd.evasion=1;    // force the dodge roll for determinism
+    const sd=S.spawnUnit('soldier', ENEMY, PB.x+34, PB.z+22), mg=S.spawnUnit('mage', ENEMY, PB.x+38, PB.z+22);
+    const ghp=gd.hp; S.dealDamage(gd, 30, sd); if (gd.hp!==ghp) ok=false;            // physical (normal) → MISS
+    S.dealDamage(gd, 30, mg); if (!(gd.hp<ghp)) ok=false;                            // magic always connects
+    { const bk=S.buildings().find(b=>b.owner===PLAYER&&b.type==='barracks'&&b.alive); // RACE_LOCK: the gate is the RACE, not the tier
+      const kp=S.buildings().find(b=>b.owner===PLAYER&&b.type==='keep'&&b.alive);
+      if (bk&&kp){ const t0=kp.tier, g0=S.state.res[PLAYER].gold, w0=S.state.res[PLAYER].wood;
+        kp.tier=2; S.state.res[PLAYER].gold=9999; S.state.res[PLAYER].wood=9999;
+        if (S.queueTrain(bk,'berserker')!==false) ok=false;                          // an elf player cannot queue the orc unique
+        if (S.queueTrain(bk,'glaivedancer')!==true) ok=false;                        // but CAN queue its own
+        bk.queue.length=0; kp.tier=t0; S.state.res[PLAYER].gold=g0; S.state.res[PLAYER].wood=w0; S.recomputeFood(); }
+      else ok=false; }
+    S.setRace(PLAYER,'human');
+    bz.alive=false; k1.alive=false; k2.alive=false; gd.alive=false; sd.alive=false; mg.alive=false;
+    raceUnitOk = ok && (window.__errs||[]).length===_eRu; }
   // TOWER DEFENSE: map builds with a Core, a wave spawns marchers, a marcher at the Core costs a life, a kill pays gold
   let tdOk=false; { const _eTd=(window.__errs||[]).length;
     S.state.mode='td'; S.resetWorld(); resetAI(); buildTdMap();
@@ -2276,7 +2301,7 @@ if (_test){
     achvOk = ACHIEVEMENTS.length>=6 && getAchievements().has('firstwin'); }
   // TIPS: rotating hero-pick hints — catalog populated & localized lookup returns a real string
   let tipsOk=false; { tipsOk = TIPS.length>=10 && typeof tipText(0)==='string' && tipText(0).length>8 && tipText(TIPS.length)===tipText(0); }   // index wraps
-  document.title = `TEST gold=${Math.floor(S.state.res[0].gold)} pUnits=${pU} status=${S.state.status} heroes=${heroes} fly=${fly} creeps=${creeps} boss=${boss} skmapOk=${skmapOk} campaignOk=${campaignOk} heroCarryOk=${heroCarryOk} tdOk=${tdOk} enemiesOk=${enemiesOk} tdPowersOk=${tdPowersOk} tdSplitOk=${tdSplitOk} tdMenderOk=${tdMenderOk} tdMapsOk=${tdMapsOk} tdEndlessOk=${tdEndlessOk} towerTargetOk=${towerTargetOk} updateOk=${updateOk} settingsOk=${settingsOk} profileOk=${profileOk} achvOk=${achvOk} tipsOk=${tipsOk} abilOk=${abilOk} castOk=${castOk} flyH=${gwFlyH} itemOk=${itemOk} shopOk=${shopOk} obeliskOk=${obeliskOk} spireOk=${spireOk} alertOk=${alertOk} garrisonOk=${garrisonOk} xpDmgOk=${xpDmgOk} vetDmgOk=${vetDmgOk} xpBldOk=${xpBldOk} superOk=${superOk} campOk=${campOk} autoCastOk=${autoCastOk} leadXpOk=${leadXpOk} repairBtnOk=${repairBtnOk} bUpOk=${bUpOk} diffOk=${diffOk} tower5Ok=${tower5Ok} frostTowerOk=${frostTowerOk} sniperTowerOk=${sniperTowerOk} beaconOk=${beaconOk} ballistaOk=${ballistaOk} pikemanOk=${pikemanOk} raiderOk=${raiderOk} bannerOk=${bannerOk} dreadhornOk=${dreadhornOk} shrineOk=${shrineOk} kiteOk=${kiteOk} legibilityOk=${legibilityOk} edgeOk=${edgeOk} braceOk=${braceOk} sanctuaryOk=${sanctuaryOk} recipeOk=${recipeOk} talentOk=${talentOk} activeOk=${activeOk} wardOk=${wardOk} raceOk=${raceOk} championOk=${championOk} patrolOk=${patrolOk} queueOk=${queueOk} stanceOk=${stanceOk} mercCampOk=${mercCampOk} formationOk=${formationOk} qolOk=${qolOk} announceOk=${announceOk} itemsOk=${itemsOk} sellOk=${sellOk} heroSkillsOk=${heroSkillsOk} ultRevivalOk=${ultRevivalOk} autoReviveOk=${autoReviveOk} skillsAllOk=${skillsAllOk}(${castWins}/${castTries}) newHeroOk=${newHeroOk} dominatorOk=${dominatorOk} vortexOk=${vortexOk} drainOk=${drainOk} bleedOk=${bleedOk} rampageOk=${rampageOk} singularityOk=${singularityOk} ultSummonOk=${ultSummonOk} aspdOk=${aspdOk} runeOk=${runeOk} botShopOk=${botShopOk} activeItemOk=${activeItemOk} cheeseOk=${cheeseOk} fortifyOk=${fortifyOk} smokeOk=${smokeOk} activeRelayOk=${activeRelayOk} mobaOk=${mobaOk} riftConduitOk=${riftConduitOk} riftLordOk=${riftLordOk} botConduitOk=${botConduitOk} AI[towers=${eTowers},fighters=${eFighters},moving=${eMoving},heroes=${eHeroes}]${errs}`;
+  document.title = `TEST gold=${Math.floor(S.state.res[0].gold)} pUnits=${pU} status=${S.state.status} heroes=${heroes} fly=${fly} creeps=${creeps} boss=${boss} skmapOk=${skmapOk} campaignOk=${campaignOk} heroCarryOk=${heroCarryOk} raceUnitOk=${raceUnitOk} tdOk=${tdOk} enemiesOk=${enemiesOk} tdPowersOk=${tdPowersOk} tdSplitOk=${tdSplitOk} tdMenderOk=${tdMenderOk} tdMapsOk=${tdMapsOk} tdEndlessOk=${tdEndlessOk} towerTargetOk=${towerTargetOk} updateOk=${updateOk} settingsOk=${settingsOk} profileOk=${profileOk} achvOk=${achvOk} tipsOk=${tipsOk} abilOk=${abilOk} castOk=${castOk} flyH=${gwFlyH} itemOk=${itemOk} shopOk=${shopOk} obeliskOk=${obeliskOk} spireOk=${spireOk} alertOk=${alertOk} garrisonOk=${garrisonOk} xpDmgOk=${xpDmgOk} vetDmgOk=${vetDmgOk} xpBldOk=${xpBldOk} superOk=${superOk} campOk=${campOk} autoCastOk=${autoCastOk} leadXpOk=${leadXpOk} repairBtnOk=${repairBtnOk} bUpOk=${bUpOk} diffOk=${diffOk} tower5Ok=${tower5Ok} frostTowerOk=${frostTowerOk} sniperTowerOk=${sniperTowerOk} beaconOk=${beaconOk} ballistaOk=${ballistaOk} pikemanOk=${pikemanOk} raiderOk=${raiderOk} bannerOk=${bannerOk} dreadhornOk=${dreadhornOk} shrineOk=${shrineOk} kiteOk=${kiteOk} legibilityOk=${legibilityOk} edgeOk=${edgeOk} braceOk=${braceOk} sanctuaryOk=${sanctuaryOk} recipeOk=${recipeOk} talentOk=${talentOk} activeOk=${activeOk} wardOk=${wardOk} raceOk=${raceOk} championOk=${championOk} patrolOk=${patrolOk} queueOk=${queueOk} stanceOk=${stanceOk} mercCampOk=${mercCampOk} formationOk=${formationOk} qolOk=${qolOk} announceOk=${announceOk} itemsOk=${itemsOk} sellOk=${sellOk} heroSkillsOk=${heroSkillsOk} ultRevivalOk=${ultRevivalOk} autoReviveOk=${autoReviveOk} skillsAllOk=${skillsAllOk}(${castWins}/${castTries}) newHeroOk=${newHeroOk} dominatorOk=${dominatorOk} vortexOk=${vortexOk} drainOk=${drainOk} bleedOk=${bleedOk} rampageOk=${rampageOk} singularityOk=${singularityOk} ultSummonOk=${ultSummonOk} aspdOk=${aspdOk} runeOk=${runeOk} botShopOk=${botShopOk} activeItemOk=${activeItemOk} cheeseOk=${cheeseOk} fortifyOk=${fortifyOk} smokeOk=${smokeOk} activeRelayOk=${activeRelayOk} mobaOk=${mobaOk} riftConduitOk=${riftConduitOk} riftLordOk=${riftLordOk} botConduitOk=${botConduitOk} AI[towers=${eTowers},fighters=${eFighters},moving=${eMoving},heroes=${eHeroes}]${errs}`;
 }
 // re-apply camera focus last so ?foc wins over the hero-pick's auto-focus (debug screenshots)
 if (_foc){ const [fx,fz] = _foc.split(',').map(Number); if (!isNaN(fx)&&!isNaN(fz)) focusOn(fx, fz); }
