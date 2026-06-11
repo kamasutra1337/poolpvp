@@ -1,6 +1,6 @@
 // main.js — wires the modules, builds the two bases + map, runs the game loop.
 import { THREE, scene, camera, cam, updateCamera, renderer, renderFrame, buildDecoration, focusOn, MAP, worldHeight,
-  fogClearVisible, fogReveal, fogIsVisible, fogIsExplored, fogCommit, tickCamShake, setWeather, getWeather } from './engine.js';
+  fogClearVisible, fogReveal, fogIsVisible, fogIsExplored, fogCommit, tickCamShake, setWeather, getWeather, getWaterMood } from './engine.js';
 import * as S from './sim.js';
 import { PLAYER, ENEMY, NEUTRAL, UNIT, BUILDING, HERO_CLASSES, HERO_PICKS, HERO_ABILITIES, ABILITIES, ULTIMATES, ULTIMATE_PICKS, DIFFICULTY, DIFF_PICKS, TALENTS, RACES, RACE_PICKS, ITEMS, RECIPE_ITEMS, GAME_MODES, ECON } from './data.js';
 import { skillIconURL, heroIconURL } from './icons.js';
@@ -2198,6 +2198,8 @@ if (_test){
   // WEATHER: setWeather round-trips every preset without throwing, unknown falls back to clear, then restore
   let weatherOk=false; { const _eWx=(window.__errs||[]).length; let ok=true;
     for (const w of ['rain','snow','overcast','clear']){ setWeather(w); if (getWeather()!==w) ok=false; }
+    setWeather('rain'); if (getWaterMood().rain!==1) ok=false;                     // water dimples in the rain
+    setWeather('clear'); if (getWaterMood().rain!==0) ok=false;                    // calm water otherwise
     setWeather('nonsense'); if (getWeather()!=='clear') ok=false;                  // unknown preset → clear
     setWeather('clear');
     weatherOk = ok && (window.__errs||[]).length===_eWx; }
