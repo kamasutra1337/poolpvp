@@ -206,8 +206,10 @@ function emitter(g, branch, x, y, z){
   if (branch==='cannon'){ put(g, new THREE.CylinderGeometry(0.42,0.48,2.4,8), ORC.iron, x,y,z+0.8, 1.0); }
   else if (branch==='tesla'){ put(g, new THREE.SphereGeometry(0.6,12,10), MATS.crystal, x,y,z); }
   else if (branch==='flame'){ put(g, new THREE.ConeGeometry(0.5,1.3,10), MATS.ember, x,y,z); }
+  else if (branch==='beacon'){ const cr = put(g, new THREE.OctahedronGeometry(0.75,0), new THREE.MeshStandardMaterial({ color:'#bfffd8', emissive:'#3ce07a', emissiveIntensity:2.4, metalness:0.3, roughness:0.18 }), x,y+0.4,z); cr.castShadow=false;
+    for (let i=0;i<3;i++){ const a=i/3*Math.PI*2; put(g, new THREE.TorusGeometry(0.5+i*0.16,0.04,6,18), MATS.gold, x,y+0.4,z, Math.PI/2,a*0.3,0); } }   // support pylon: glowing crystal + gold rings
 }
-const branchCol = b => b==='tesla'?'#9fe8ff' : b==='flame'?'#ff6a2a' : b==='cannon'?'#ffb070' : '#ffe6a0';
+const branchCol = b => b==='tesla'?'#9fe8ff' : b==='flame'?'#ff6a2a' : b==='cannon'?'#ffb070' : b==='beacon'?'#7affb0' : '#ffe6a0';
 // floating branch-colored gems above a tower, one per level — reads the tower level at a glance
 function levelGems(g, branch, lvl, y, r=1.5){
   const col=branchCol(branch), mat=new THREE.MeshStandardMaterial({ color:col, emissive:col, emissiveIntensity:1.9, metalness:.5, roughness:.2 });

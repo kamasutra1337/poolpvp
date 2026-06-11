@@ -320,11 +320,19 @@ export function spawnBuilding(type, owner, x, z, instant=false){
   scene.add(mesh); entities.push(e); return e;
 }
 function applyTowerStats(b){ const st = (TOWER[b.branch]||TOWER.dart)[b.tlvl] || TOWER.dart[1];
-  b.dmg=st.dmg; b.range=st.range; b.atkCd=st.atkCd; b.proj=st.proj; b.splash=st.splash||0; b.chain=st.chain||0; b.burn=st.burn||0; b.slow=st.slow||0; b.slowT=st.slowT||0; b.tcolor=st.color; b.atkType=TOWER_ATK[b.branch]||'pierce'; }
+  b.dmg=st.dmg; b.range=st.range; b.atkCd=st.atkCd; b.proj=st.proj; b.splash=st.splash||0; b.chain=st.chain||0; b.burn=st.burn||0; b.slow=st.slow||0; b.slowT=st.slowT||0; b.tcolor=st.color; b.atkType=TOWER_ATK[b.branch]||'pierce'; b.amp=st.amp||0; }
+// Beacon amplifier: the strongest friendly Beacon whose aura covers this tower → +amp% damage to its shots
+export function towerAmp(b){
+  let amp = 0;
+  if (b.branch==='beacon') return 0;
+  for (const o of buildings()){ if (o.owner!==b.owner || o.branch!=='beacon' || o.state!=='done' || !(o.amp>0)) continue;
+    if (dxz(o.mesh.position, b.mesh.position.x, b.mesh.position.z) <= o.range && o.amp > amp) amp = o.amp; }
+  return amp;
+}
 export function towerUpgrades(b){
   // returns the list of available upgrades {branch, lvl, cost, label}
   if (b.type!=='tower' || b.state!=='done') return [];
-  if (b.branch==='dart') return ['cannon','tesla','flame','frost','sniper'].map(br => ({ branch:br, lvl:2, cost:TOWER[br][2].cost, label:br[0].toUpperCase()+br.slice(1) }));
+  if (b.branch==='dart') return ['cannon','tesla','flame','frost','sniper','beacon'].map(br => ({ branch:br, lvl:2, cost:TOWER[br][2].cost, label:br[0].toUpperCase()+br.slice(1) }));
   const next = TOWER[b.branch][b.tlvl+1];
   return next ? [{ branch:b.branch, lvl:b.tlvl+1, cost:next.cost, label:'Upgrade Lv'+(b.tlvl+1) }] : [];
 }
@@ -1928,7 +1936,7 @@ function updateBuilding(b, dt){
     if (t){
       b.cool = b.atkCd * ((state.tdOvercharge>0 && b.owner===PLAYER) ? (state.tdOverMul||0.4) : 1);   // Overcharge power: faster reload
 
-      const fdmg = b.dmg + (b.garrison ? b.garrison.length : 0) * GARRISON_DMG;   // garrisoned units boost the tower
+      const fdmg = (b.dmg + (b.garrison ? b.garrison.length : 0) * GARRISON_DMG) * (1 + towerAmp(b));   // garrison + nearby Beacon amplifier
       const from=b.mesh.position.clone().setY(b.mesh.position.y+11);
       const to=t.mesh.position.clone().setY(t.mesh.position.y+1.2);
       const col=b.tcolor||'#ffe6a0';

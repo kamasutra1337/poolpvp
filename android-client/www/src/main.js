@@ -407,6 +407,7 @@ const TD_ENEMIES = {
   splitter:{ type:'knight',  hp:1.6,  speed:0.95, scale:1.1,  bounty:1.3,  glow:0x7fffd0, icon:'🔱', label:'SPLITTERS — split when slain!', split:{ arch:'shard', count:2 } },
   shard:   { type:'soldier', hp:0.3,  speed:1.7,  scale:0.6,  bounty:0.4,  glow:0x7fffd0, icon:'🔹', label:null },
   mender:  { type:'cleric',  hp:1.5,  speed:0.95, scale:1.0,  bounty:1.6,  glow:0x7fe0a0, icon:'✚', label:'MENDERS — heal the horde, kill them first!', heal:30, healR:16 },
+  shieldbearer:{ type:'knight', hp:1.3, speed:0.82, scale:1.22, bounty:1.6, glow:0x6ad0ff, icon:'💠', label:'SHIELDBEARERS — an energy shield soaks chip damage; BURST them down!', shield:0.7 },
 };
 function tintEnemy(u, color){ try { u.mesh.traverse(o=>{ if (o.isMesh && o.material && !o._tdTint){
   o.material = o.material.clone(); if (o.material.emissive){ o.material.emissive.setHex(color); o.material.emissiveIntensity = 0.7; } o._tdTint = true; } }); } catch(e){} }
@@ -421,6 +422,7 @@ function tdWaveComposition(w){
     if (w>=6){ const b=Math.floor(n*0.20); counts.push({ arch:'brute',  count:b }); grunts-=b; }
     if (w>=5){ const sp=Math.max(1, Math.floor(n*0.15)); counts.push({ arch:'splitter', count:sp }); grunts-=sp; }   // splitters from w5
     if (w>=8){ counts.push({ arch:'mender', count:Math.min(3, 1+Math.floor(w/22)) }); }                              // menders from w8 (extra support)
+    if (w>=9){ const sb=Math.max(1, Math.floor(n*0.14)); counts.push({ arch:'shieldbearer', count:sb }); grunts-=sb; }  // shieldbearers from w9 — force burst towers
     counts.push({ arch:'grunt', count:Math.max(1, grunts) });
   }
   if (w>=8 && w%4===0) counts.push({ arch:'wraith', count:Math.min(10, 3+Math.floor(w/8)) });
@@ -459,6 +461,7 @@ function spawnTdEnemy(spec, at){
   u._tdHpMul = spec.hpMul||1; if (A.split) u._tdSplit = A.split;                              // splitter: spawns shards when slain
   if (A.heal){ u._tdHeal = A.heal; u._tdHealR = A.healR||14; }                                 // mender: heals nearby marchers each tick
   u.maxHp = Math.round(u.maxHp * (spec.hpMul||1) * A.hp); u.hp = u.maxHp;
+  if (A.shield) u.shield = Math.round(u.maxHp * A.shield);   // Shieldbearer: an absorb-shield that forces burst damage (chip/DoT towers waste on it)
   u.speed = (u.speed || 9) * A.speed;
   let sc = A.scale;
   if (spec.boss){ sc *= (spec.boss==='mega' ? 3.0 : spec.boss==='big' ? 2.2 : 1.6); u._tdBoss = spec.boss; }
@@ -1730,8 +1733,20 @@ if (_test){
   let enemiesOk=false; { const _eE=(window.__errs||[]).length;
     S.state.mode='td'; S.resetWorld(); resetAI(); buildTdMap();
     const spawn=(arch)=>{ const pre=new Set(S.units()); spawnTdEnemy({arch, hpMul:1, bounty:1}); return S.units().find(u=>!pre.has(u)); };
-    const g=spawn('grunt'), r=spawn('runner'), b=spawn('brute'), wr=spawn('wraith');
-    enemiesOk = !!(g&&r&&b&&wr) && r.speed>g.speed && b.maxHp>g.maxHp && wr.flying===true && (window.__errs||[]).length===_eE;
+    const g=spawn('grunt'), r=spawn('runner'), b=spawn('brute'), wr=spawn('wraith'), sb=spawn('shieldbearer');
+    const shieldOk = !!sb && (sb.shield||0) > 0;   // Shieldbearer carries an absorb-shield
+    enemiesOk = !!(g&&r&&b&&wr) && r.speed>g.speed && b.maxHp>g.maxHp && wr.flying===true && shieldOk && (window.__errs||[]).length===_eE;
+    tdActive=false; S.state.mode='skirmish'; }
+  // BEACON tower: a support pylon that amplifies the damage of friendly towers within its aura (and doesn't shoot itself)
+  let beaconOk=false; { const _eBc=(window.__errs||[]).length;
+    S.state.mode='td'; S.resetWorld(); resetAI(); buildTdMap(); S.state.res[PLAYER].gold=99999; S.state.res[PLAYER].wood=99999;
+    const cannon = S.placeBuilding('tower', PLAYER, tdCore.x+30, tdCore.z); if (cannon) S.upgradeTower(cannon, 'cannon', 2);
+    const far    = S.placeBuilding('tower', PLAYER, tdCore.x-30, tdCore.z); if (far) S.upgradeTower(far, 'cannon', 2);
+    const beacon = S.placeBuilding('tower', PLAYER, tdCore.x+33, tdCore.z); if (beacon) S.upgradeTower(beacon, 'beacon', 2);
+    const ampNear = cannon ? S.towerAmp(cannon) : 0;     // cannon is within the beacon aura → amplified
+    const ampFar  = far ? S.towerAmp(far) : 0;           // far cannon is out of range → no amp
+    const beaconSilent = !!beacon && beacon.dmg===0 && beacon.amp>0;   // the beacon itself doesn't shoot
+    beaconOk = ampNear>0 && ampFar===0 && beaconSilent && (window.__errs||[]).length===_eBc;
     tdActive=false; S.state.mode='skirmish'; }
   // TD player powers: Meteor damages the cluster nearest the Core, Freeze slows everyone — both go on cooldown
   let tdPowersOk=false; { const _eP=(window.__errs||[]).length;
@@ -1821,7 +1836,7 @@ if (_test){
     achvOk = ACHIEVEMENTS.length>=6 && getAchievements().has('firstwin'); }
   // TIPS: rotating hero-pick hints — catalog populated & localized lookup returns a real string
   let tipsOk=false; { tipsOk = TIPS.length>=10 && typeof tipText(0)==='string' && tipText(0).length>8 && tipText(TIPS.length)===tipText(0); }   // index wraps
-  document.title = `TEST gold=${Math.floor(S.state.res[0].gold)} pUnits=${pU} status=${S.state.status} heroes=${heroes} fly=${fly} creeps=${creeps} boss=${boss} skmapOk=${skmapOk} tdOk=${tdOk} enemiesOk=${enemiesOk} tdPowersOk=${tdPowersOk} tdSplitOk=${tdSplitOk} tdMenderOk=${tdMenderOk} tdMapsOk=${tdMapsOk} tdEndlessOk=${tdEndlessOk} towerTargetOk=${towerTargetOk} updateOk=${updateOk} settingsOk=${settingsOk} profileOk=${profileOk} achvOk=${achvOk} tipsOk=${tipsOk} abilOk=${abilOk} castOk=${castOk} flyH=${gwFlyH} itemOk=${itemOk} shopOk=${shopOk} obeliskOk=${obeliskOk} spireOk=${spireOk} alertOk=${alertOk} garrisonOk=${garrisonOk} xpDmgOk=${xpDmgOk} vetDmgOk=${vetDmgOk} xpBldOk=${xpBldOk} superOk=${superOk} campOk=${campOk} autoCastOk=${autoCastOk} leadXpOk=${leadXpOk} repairBtnOk=${repairBtnOk} bUpOk=${bUpOk} diffOk=${diffOk} tower5Ok=${tower5Ok} frostTowerOk=${frostTowerOk} sniperTowerOk=${sniperTowerOk} ballistaOk=${ballistaOk} pikemanOk=${pikemanOk} raiderOk=${raiderOk} bannerOk=${bannerOk} dreadhornOk=${dreadhornOk} shrineOk=${shrineOk} kiteOk=${kiteOk} legibilityOk=${legibilityOk} edgeOk=${edgeOk} braceOk=${braceOk} sanctuaryOk=${sanctuaryOk} recipeOk=${recipeOk} talentOk=${talentOk} activeOk=${activeOk} wardOk=${wardOk} raceOk=${raceOk} championOk=${championOk} patrolOk=${patrolOk} queueOk=${queueOk} stanceOk=${stanceOk} mercCampOk=${mercCampOk} formationOk=${formationOk} qolOk=${qolOk} announceOk=${announceOk} itemsOk=${itemsOk} sellOk=${sellOk} heroSkillsOk=${heroSkillsOk} ultRevivalOk=${ultRevivalOk} autoReviveOk=${autoReviveOk} skillsAllOk=${skillsAllOk}(${castWins}/${castTries}) newHeroOk=${newHeroOk} vortexOk=${vortexOk} drainOk=${drainOk} bleedOk=${bleedOk} rampageOk=${rampageOk} singularityOk=${singularityOk} ultSummonOk=${ultSummonOk} aspdOk=${aspdOk} runeOk=${runeOk} botShopOk=${botShopOk} activeItemOk=${activeItemOk} cheeseOk=${cheeseOk} fortifyOk=${fortifyOk} mobaOk=${mobaOk} riftConduitOk=${riftConduitOk} riftLordOk=${riftLordOk} botConduitOk=${botConduitOk} AI[towers=${eTowers},fighters=${eFighters},moving=${eMoving},heroes=${eHeroes}]${errs}`;
+  document.title = `TEST gold=${Math.floor(S.state.res[0].gold)} pUnits=${pU} status=${S.state.status} heroes=${heroes} fly=${fly} creeps=${creeps} boss=${boss} skmapOk=${skmapOk} tdOk=${tdOk} enemiesOk=${enemiesOk} tdPowersOk=${tdPowersOk} tdSplitOk=${tdSplitOk} tdMenderOk=${tdMenderOk} tdMapsOk=${tdMapsOk} tdEndlessOk=${tdEndlessOk} towerTargetOk=${towerTargetOk} updateOk=${updateOk} settingsOk=${settingsOk} profileOk=${profileOk} achvOk=${achvOk} tipsOk=${tipsOk} abilOk=${abilOk} castOk=${castOk} flyH=${gwFlyH} itemOk=${itemOk} shopOk=${shopOk} obeliskOk=${obeliskOk} spireOk=${spireOk} alertOk=${alertOk} garrisonOk=${garrisonOk} xpDmgOk=${xpDmgOk} vetDmgOk=${vetDmgOk} xpBldOk=${xpBldOk} superOk=${superOk} campOk=${campOk} autoCastOk=${autoCastOk} leadXpOk=${leadXpOk} repairBtnOk=${repairBtnOk} bUpOk=${bUpOk} diffOk=${diffOk} tower5Ok=${tower5Ok} frostTowerOk=${frostTowerOk} sniperTowerOk=${sniperTowerOk} beaconOk=${beaconOk} ballistaOk=${ballistaOk} pikemanOk=${pikemanOk} raiderOk=${raiderOk} bannerOk=${bannerOk} dreadhornOk=${dreadhornOk} shrineOk=${shrineOk} kiteOk=${kiteOk} legibilityOk=${legibilityOk} edgeOk=${edgeOk} braceOk=${braceOk} sanctuaryOk=${sanctuaryOk} recipeOk=${recipeOk} talentOk=${talentOk} activeOk=${activeOk} wardOk=${wardOk} raceOk=${raceOk} championOk=${championOk} patrolOk=${patrolOk} queueOk=${queueOk} stanceOk=${stanceOk} mercCampOk=${mercCampOk} formationOk=${formationOk} qolOk=${qolOk} announceOk=${announceOk} itemsOk=${itemsOk} sellOk=${sellOk} heroSkillsOk=${heroSkillsOk} ultRevivalOk=${ultRevivalOk} autoReviveOk=${autoReviveOk} skillsAllOk=${skillsAllOk}(${castWins}/${castTries}) newHeroOk=${newHeroOk} vortexOk=${vortexOk} drainOk=${drainOk} bleedOk=${bleedOk} rampageOk=${rampageOk} singularityOk=${singularityOk} ultSummonOk=${ultSummonOk} aspdOk=${aspdOk} runeOk=${runeOk} botShopOk=${botShopOk} activeItemOk=${activeItemOk} cheeseOk=${cheeseOk} fortifyOk=${fortifyOk} mobaOk=${mobaOk} riftConduitOk=${riftConduitOk} riftLordOk=${riftLordOk} botConduitOk=${botConduitOk} AI[towers=${eTowers},fighters=${eFighters},moving=${eMoving},heroes=${eHeroes}]${errs}`;
 }
 // re-apply camera focus last so ?foc wins over the hero-pick's auto-focus (debug screenshots)
 if (_foc){ const [fx,fz] = _foc.split(',').map(Number); if (!isNaN(fx)&&!isNaN(fz)) focusOn(fx, fz); }

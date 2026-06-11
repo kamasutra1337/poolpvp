@@ -296,8 +296,13 @@ export const TOWER = {
            8:{ dmg:640, range:38, atkCd:1.5, proj:'arrow', color:'#eeffd0', cost:{gold:920,wood:510} },
            9:{ dmg:840, range:39, atkCd:1.45,proj:'arrow', color:'#f6ffe0', cost:{gold:1200,wood:660} },
           10:{ dmg:1100,range:41, atkCd:1.4, proj:'arrow', color:'#ffffff', cost:{gold:1550,wood:860} } },
+  // BEACON — a support pylon: does NOT shoot (dmg 0), instead AMPLIFIES the damage of nearby friendly towers. Place at the heart of a tower cluster.
+  beacon: { 2:{ dmg:0, range:16, atkCd:1, amp:0.20, color:'#7affb0', cost:{gold:120,wood:70} },
+            3:{ dmg:0, range:18, atkCd:1, amp:0.30, color:'#8affbc', cost:{gold:180,wood:110} },
+            4:{ dmg:0, range:20, atkCd:1, amp:0.42, color:'#9affc8', cost:{gold:260,wood:160} },
+            5:{ dmg:0, range:22, atkCd:1, amp:0.55, color:'#aaffd4', cost:{gold:380,wood:230} } },
 };
-export const TOWER_BRANCHES = ['cannon','tesla','flame','frost','sniper'];
+export const TOWER_BRANCHES = ['cannon','tesla','flame','frost','sniper','beacon'];
 // garrison: shelter combat units inside a tower — each adds damage to the tower's shots
 export const TOWER_GARRISON = 3;     // max units inside a tower
 export const GARRISON_DMG = 9;       // +damage per garrisoned unit
@@ -358,7 +363,7 @@ export const ARMOR_MUL = {
   magic:  { light:1.25, medium:1.0,  heavy:1.4,  fortified:0.5 },
   siege:  { light:0.7,  medium:0.85, heavy:0.8,  fortified:1.6 },
 };
-export const TOWER_ATK = { dart:'pierce', cannon:'siege', tesla:'magic', flame:'magic', frost:'magic', sniper:'pierce' };
+export const TOWER_ATK = { dart:'pierce', cannon:'siege', tesla:'magic', flame:'magic', frost:'magic', sniper:'pierce', beacon:'magic' };
 
 // ---- tech tiers: keep → Fortress → Castle (gates higher units) ----
 export const TIER_REQ = { worker:1, soldier:1, pikeman:1, archer:1, hero:1, raider:2, banneret:2, dreadhorn:2, knight:2, mage:2, cleric:2, galewing:2, catapult:3, ballista:3, champion:3 };
