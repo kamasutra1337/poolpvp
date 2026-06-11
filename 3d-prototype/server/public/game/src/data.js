@@ -11,6 +11,7 @@ export const UNIT = {
   dreadhorn:{ hp:200, dmg:12, range:2.6, speed:7,   atkCd:1.2,  food:3, gold:150, wood:40, build:16, atk:'melee', aura:{ range:11, debuff:0.13 } },   // dark herald — DEBUFF aura: nearby ENEMIES take +13% damage (offensive complement to the Banneret)
   berserker:{ hp:200, dmg:16, range:2.4, speed:9,   atkCd:0.95, food:3, gold:110, wood:15, build:15, atk:'melee', rage:{ below:0.5, dmg:0.4, aspd:0.25 } },   // ORC-ONLY (RACE_LOCK): RAGE below 50% hp → +40% dmg +25% atk speed. Sidegrade to the knight: cheaper glass-bruiser with a real rage window (audit BAL-2 — the 40% band was a trap pick vs the knight)
   glaivedancer:{ hp:130, dmg:15, range:3.0, speed:11, atkCd:0.95, food:2, gold:110, wood:15, build:14, atk:'melee', evasion:0.3 },   // ELF-ONLY (RACE_LOCK): dodges 30% of physical (normal/pierce) hits; magic & siege always connect
+  legionnaire:{ hp:170, dmg:14, range:2.5, speed:7.5, atkCd:1.1, food:2, gold:105, wood:20, build:14, atk:'melee', formation:{ range:6, dr:0.08, cap:3 } },   // HUMAN-ONLY (RACE_LOCK): FORMATION — -8% damage taken per nearby legionnaire (max 3 = -24%); rewards tight disciplined lines
   knight:   { hp:300, dmg:20, range:2.6, speed:7,   atkCd:1.15, food:3, gold:130, wood:20, build:15, atk:'melee'  },
   champion: { hp:560, dmg:52, range:2.9, speed:7.6, atkCd:1.1,  food:4, gold:210, wood:70, build:22, atk:'melee'  },   // tier-3 elite polearm
   archer:   { hp:90,  dmg:16, range:16,  speed:8,   atkCd:1.0,  food:2, gold:95,  wood:15, build:10, atk:'ranged' },
@@ -336,7 +337,7 @@ export const BUILDING = {
 // what each producer can train / build
 export const TRAINS = {
   keep:     ['worker'],
-  barracks: ['soldier','pikeman','raider','banneret','dreadhorn','berserker','glaivedancer','archer','knight','catapult','ballista','champion'],
+  barracks: ['soldier','pikeman','raider','banneret','dreadhorn','berserker','glaivedancer','legionnaire','archer','knight','catapult','ballista','champion'],
   spire:    ['mage','cleric','galewing'],
 };
 export const BUILDS = ['keep','barracks','farm','forge','tower','spire','shrine','wall','gate'];
@@ -359,7 +360,7 @@ export const DIFFICULTY = {
 };
 export const DIFF_PICKS = ['skirmish','captain','warlord'];
 // race-exclusive units: trainable ONLY by this race (queueTrain gate + hud filters the button away)
-export const RACE_LOCK = { berserker:'orc', glaivedancer:'elf' };
+export const RACE_LOCK = { berserker:'orc', glaivedancer:'elf', legionnaire:'human' };
 
 // adaptive AI: counter the player's dominant armour type (per ARMOR_MUL), + defensive tower limits
 export const COUNTER_PICK = { heavy:'mage', light:'archer', medium:'knight', fortified:'catapult' };
@@ -370,8 +371,8 @@ export const NODE_AMOUNT = { gold: 6000, wood: 1500 };
 export const GATHER = { amount: 10, time: 1.4, capDist: 3.5 };
 
 // ---- counter system: attack type vs armour type multipliers (WC3-flavoured) ----
-export const ATK_TYPE = { worker:'normal', soldier:'normal', pikeman:'pierce', raider:'normal', berserker:'normal', glaivedancer:'normal', banneret:'normal', dreadhorn:'normal', knight:'normal', champion:'normal', archer:'pierce', mage:'magic', catapult:'siege', ballista:'siege', cleric:'magic', galewing:'pierce', hero:'normal', creep:'normal', behemoth:'siege' };
-export const ARMOR    = { worker:'light',  soldier:'medium', pikeman:'medium', raider:'light',  berserker:'medium', glaivedancer:'light',  banneret:'heavy', dreadhorn:'medium', knight:'heavy',  champion:'heavy', archer:'light',  mage:'light', catapult:'medium', ballista:'medium', cleric:'light', galewing:'light', hero:'heavy', creep:'medium', behemoth:'heavy' };
+export const ATK_TYPE = { worker:'normal', soldier:'normal', pikeman:'pierce', raider:'normal', berserker:'normal', glaivedancer:'normal', legionnaire:'normal', banneret:'normal', dreadhorn:'normal', knight:'normal', champion:'normal', archer:'pierce', mage:'magic', catapult:'siege', ballista:'siege', cleric:'magic', galewing:'pierce', hero:'normal', creep:'normal', behemoth:'siege' };
+export const ARMOR    = { worker:'light',  soldier:'medium', pikeman:'medium', raider:'light',  berserker:'medium', glaivedancer:'light',  legionnaire:'medium',  banneret:'heavy', dreadhorn:'medium', knight:'heavy',  champion:'heavy', archer:'light',  mage:'light', catapult:'medium', ballista:'medium', cleric:'light', galewing:'light', hero:'heavy', creep:'medium', behemoth:'heavy' };
 export const ARMOR_MUL = {
   normal: { light:1.0,  medium:1.0,  heavy:1.0,  fortified:0.7 },
   pierce: { light:1.5,  medium:1.0,  heavy:0.65, fortified:0.5 },
@@ -381,7 +382,7 @@ export const ARMOR_MUL = {
 export const TOWER_ATK = { dart:'pierce', cannon:'siege', tesla:'magic', flame:'magic', frost:'magic', sniper:'pierce', beacon:'magic' };
 
 // ---- tech tiers: keep → Fortress → Castle (gates higher units) ----
-export const TIER_REQ = { worker:1, soldier:1, pikeman:1, archer:1, hero:1, raider:2, berserker:2, glaivedancer:2, banneret:2, dreadhorn:2, knight:2, mage:2, cleric:2, galewing:2, catapult:3, ballista:3, champion:3 };
+export const TIER_REQ = { worker:1, soldier:1, pikeman:1, archer:1, hero:1, raider:2, berserker:2, glaivedancer:2, legionnaire:2, banneret:2, dreadhorn:2, knight:2, mage:2, cleric:2, galewing:2, catapult:3, ballista:3, champion:3 };
 export const KEEP_UP  = { 2:{ gold:220, wood:120, time:28, label:'Fortress' }, 3:{ gold:380, wood:240, time:42, label:'Castle' } };
 
 // ---- forge research: weapon/armour upgrades applied army-wide ----
