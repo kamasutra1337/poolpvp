@@ -26,6 +26,8 @@ const RU = {
   'Worker':'Воркер','Soldier':'Солдат','Knight':'Рыцарь','Archer':'Лучник','Mage':'Маг','Cleric':'Жрец',
   'Galewing':'Вихрекрыл','Catapult':'Катапульта','Town Hall':'Ратуша','Barracks':'Бараки','Farm':'Ферма',
   'Forge':'Кузница','Tower':'Башня','Arcane Spire':'Шпиль','Wall':'Стена','Gate':'Ворота',
+  'Pikeman':'Пикинёр','Raider':'Налётчик','Banneret':'Знаменосец','Dreadhorn':'Жуткорог','Ballista':'Баллиста','Behemoth':'Бегемот',
+  'Shrine of Vigor':'Святилище','Sanctuary':'Обитель',
   'Mystic Merchant':'Торговец','Gold Mine':'Золотая шахта','Super Gold Mine':'Супер-шахта','Forest':'Лес','gold':'золото',
   // ---- hero classes ----
   'Warden':'Страж','Archon':'Архонт','Nightshade':'Тень',

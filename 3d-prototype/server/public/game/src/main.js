@@ -830,7 +830,7 @@ let chosenMission = 0;
 // live-entity counters used by objective/fail evaluation (read S.entities directly — robust to any creation path)
 const enemyKeepCount   = () => S.entities.filter(e => e.kind==='building' && e.owner===ENEMY  && e.type==='keep' && e.alive).length;
 const playerKeepCount  = () => S.entities.filter(e => e.kind==='building' && e.owner===PLAYER && e.type==='keep' && e.alive).length;
-const playerBuildingN  = ty => S.entities.filter(e => e.kind==='building' && e.owner===PLAYER && e.type===ty && e.alive).length;
+const playerBuildingN  = ty => S.entities.filter(e => e.kind==='building' && e.owner===PLAYER && e.type===ty && e.alive && e.state==='done').length;   // buildN counts FINISHED buildings — a just-placed 10%-hp foundation must not check the objective
 const playerUnitN      = ty => S.entities.filter(e => e.kind==='unit' && e.owner===PLAYER && e.type===ty && e.alive).length;
 
 // spawn a list of [{type,n}] for `owner` clustered near a base point, nudged by `dir` (-1 player side / +1 enemy side)
@@ -912,7 +912,7 @@ function tickCampaign(dt){
   }
   if (allDone && c.objs.length){
     c.result = 'won'; S.state.status = 'won'; markMissionComplete(c.id);
-    if (!c.last) setCampaignCarry(c.def.chapter, c.bonusGold || 0);   // overwrite this CHAPTER's carry: banks the bonus AND consumes what we spent on entry (0 = none)
+    setCampaignCarry(c.def.chapter, c.last ? 0 : (c.bonusGold || 0));   // overwrite this CHAPTER's carry: banks the bonus AND consumes what we spent on entry; the finale CLEARS it so replaying the last mission can't re-grant a stale bonus forever
   }
 }
 function evalObjective(spec, c){
@@ -1169,7 +1169,7 @@ function startFromRoom(roster, hostId, reconnect){
 }
 // short RU blurbs so each option button explains itself at a glance
 const MODE_INFO = { skirmish:{name:'Стратегия · RTS', desc:'Полноценная RTS: строй базу, обучай армию, снеси вражескую Ратушу'},
-                    campaign:{name:'Кампания · 📜', desc:'Сюжетные миссии: брифинги, цели и скриптовые события — пять битв подряд'},
+                    campaign:{name:'Кампания · 📜', desc:'Сюжетные миссии: три кампании по пять битв — люди, орда и эльфы'},
                     moba:{name:'Rift Clash · MOBA', desc:'Как в Доте: один герой, три линии башен, разрушь вражеский Алтарь'},
                     td:{name:'Tower Defense', desc:'Строй башни вдоль дороги и останови 100 волн монстров до твоего Ядра'} };
 const RACE_INFO = { human:'Сбалансированная раса — крепкие универсалы',
@@ -1230,7 +1230,7 @@ function showHeroPick(){
   const cpRow = $sec('hp-campaign');
   if (cpRow){ cpRow.innerHTML = '';
     const done = campaignProgress();
-    for (const ch of CHAPTERS){                                       // two independent campaigns, each grouped under a header
+    for (const ch of CHAPTERS){                                       // independent campaigns (one per race), each grouped under a header
       const list = chapterMissions(ch.id);
       const doneCount = list.filter(x => done.includes(x.mission.id)).length;
       const head = document.createElement('div'); head.className = 'cp-chapter';
@@ -2041,8 +2041,8 @@ if (_test){
       fireTrigger({ kind:'spawnEnemy', units:[{type:'raider',n:1}], front:fr });
       const e = S.units().filter(u=>u.owner===ENEMY).sort((a,b)=>b.id-a.id)[0];
       if (!(e && Math.abs(e.mesh.position.x-fx)<8 && Math.abs(e.mesh.position.z-fz)<8)) ok=false; }
-    // CHAPTERS: two independent campaigns; orc chapter unlocks on its own and an orc mission builds + reports its chapter position
-    if (CHAPTERS.length !== 2) ok=false;
+    // CHAPTERS: three independent campaigns; orc chapter unlocks on its own and an orc mission builds + reports its chapter position
+    if (CHAPTERS.length !== 3) ok=false;
     { const orcList = chapterMissions('orc');
       if (orcList.length !== 5) ok=false;
       else {
@@ -2059,12 +2059,34 @@ if (_test){
         if (oc.total!==5 || oc.last!==false || oc.objs.length!==odef.objectives.length) ok=false;
       }
     }
+    // ELF CHAPTER («Песнь Эльдары»): unlocks independently of BOTH other chapters; an elf mission builds cleanly
+    { const elfList = chapterMissions('elf');
+      if (elfList.length !== 5) ok=false;
+      else {
+        const elf0 = elfList[0].idx, elf1 = elfList[1].idx;
+        if (isMissionUnlocked(elf0, []) !== true) ok=false;                          // elf ch.1 available from the start
+        if (isMissionUnlocked(elf1, []) !== false) ok=false;                         // elf ch.2 locked until ch.1 done
+        // completing OTHER chapters must NOT unlock elf ch.2 — only the elf chapter's own progress does
+        const otherDone = CAMPAIGN.filter(m=>m.chapter!=='elf').map(m=>m.id);
+        if (isMissionUnlocked(elf1, otherDone) !== false) ok=false;
+        if (isMissionUnlocked(elf1, [CAMPAIGN[elf0].id]) !== true) ok=false;
+        const ep = missionPosition(elf0);
+        if (!(ep.pos===0 && ep.total===5 && ep.chapterName && ep.nextIdx===elf1)) ok=false;
+        const edef = CAMPAIGN[elf0], emb = SKIRMISH_MAPS[edef.map];                  // an elf mission builds cleanly with the elf race applied
+        S.state.mode='campaign'; S.resetWorld(); resetAI(); buildSkirmishMap(emb);
+        S.setRace(PLAYER, edef.race); S.setRace(ENEMY, edef.enemyRace);
+        const ec = S.state.campaign = initCampaignRuntime(edef, elf0);
+        if (ec.total!==5 || ec.last!==false || ec.objs.length!==edef.objectives.length) ok=false;
+        if (S.state.race[PLAYER]!=='elf') ok=false;
+      }
+    }
     // CARRY ISOLATION (regression guard): bonus gold is keyed per-chapter — it must NOT bleed between campaigns
     setCampaignCarry('human', 500);
-    if (campaignCarryGold('human') !== 500 || campaignCarryGold('orc') !== 0) ok=false;
-    setCampaignCarry('human', 0); setCampaignCarry('orc', 0);   // cleanup so it doesn't affect a real session
+    if (campaignCarryGold('human') !== 500 || campaignCarryGold('orc') !== 0 || campaignCarryGold('elf') !== 0) ok=false;
+    setCampaignCarry('human', 0); setCampaignCarry('orc', 0); setCampaignCarry('elf', 0);   // cleanup so it doesn't affect a real session
     campaignOk = ok && (window.__errs||[]).length===_eCp;
-    window.__noBrief=false; tdActive=false; S.state.status='play'; S.state.mode='skirmish'; S.state.campaign=null; }
+    window.__noBrief=false; tdActive=false; S.state.status='play'; S.state.mode='skirmish'; S.state.campaign=null;
+    S.setRace(PLAYER,'human'); S.setRace(ENEMY,'human'); }   // the chapter sub-blocks set orc/elf races — restore the baseline so later harness sections aren't race-dependent
   // TOWER DEFENSE: map builds with a Core, a wave spawns marchers, a marcher at the Core costs a life, a kill pays gold
   let tdOk=false; { const _eTd=(window.__errs||[]).length;
     S.state.mode='td'; S.resetWorld(); resetAI(); buildTdMap();

@@ -248,14 +248,138 @@ export const CAMPAIGN = [
       { at: 152, kind: 'spawnEnemy', units: [{ type: 'soldier', n: 5 }, { type: 'knight', n: 3 }, { type: 'pikeman', n: 2 }], front: 0.6 },
     ],
   },
+  // ============ CHAPTER 3 — «Песнь Эльдары» (Elf) ============
+  {
+    id: 'eldara-whisper', chapter: 'elf', name: 'Шёпот листвы', subtitle: 'Опушка Эльдары',
+    map: 'valley', race: 'elf', enemyRace: 'orc', diff: 'recruit',
+    briefing: [
+      'Орда жжёт опушку древнего леса Эльдары. Дым стоит над кронами, что помнят рождение мира.',
+      'Подними стражей леса: обучи лучников и сотри орочью заставу — пусть пепел падёт на тех, кто его принёс.',
+    ],
+    player: { gold: 450, wood: 250, units: [{ type: 'archer', n: 2 }] },
+    enemy:  { units: [{ type: 'soldier', n: 2 }] },
+    objectives: [
+      // archer is T1 (TIER_REQ) so the barracks can train it from the start, BUT the mission opens
+      // near the 22-food cap (base kit 12 + hero 5 + preset 4 = 21): the muster expects an early
+      // farm, and Лиэль's t=2 line tells the player so. Don't add preset units without re-doing this math.
+      { id: 'wardens', text: 'Собери 6 лучников', kind: 'haveN', type: 'archer', n: 6 },
+      { id: 'raze',    text: 'Снеси Ратушу орочьей заставы', kind: 'razeEnemyKeep' },
+    ],
+    fail: [{ id: 'base', text: 'Древо Эльдары пало', kind: 'keepLost' }],
+    triggers: [
+      { at: 2,  kind: 'dialogue', who: 'Страж Лиэль', color: '#8fe8a8', text: 'Командир, лес кричит от боли. Ставь ферму и поднимай лучников — каждый страж на счету, и мы вернём опушке тишину.' },
+      { at: 28, kind: 'announce', text: '🪓 Орочьи поджигатели идут через реку', color: '#ff9a6a' },
+      { at: 29, kind: 'spawnEnemy', units: [{ type: 'soldier', n: 3 }], front: 0.5 },
+      { at: 95, kind: 'announce', text: '🪓 Вторая стая налётчиков', color: '#ff9a6a' },
+      { at: 96, kind: 'spawnEnemy', units: [{ type: 'raider', n: 3 }, { type: 'soldier', n: 2 }], front: 0.5 },
+    ],
+  },
+  {
+    id: 'eldara-grove', chapter: 'elf', name: 'Священная роща', subtitle: 'Золотые жилы',
+    map: 'goldrush', race: 'elf', enemyRace: 'human', diff: 'captain',
+    briefing: [
+      'Старатели лорда Стормгарда пришли за золотом предков — в самое сердце священной рощи.',
+      'Защити Хранителя Рощи, пока он будит корни: продержись, и лес сам сомкнётся над пришельцами.',
+    ],
+    player: { gold: 700, wood: 400, units: [{ type: 'archer', n: 4 }, { type: 'soldier', n: 2 }, { type: 'worker', n: 2 }] },
+    enemy:  { units: [{ type: 'soldier', n: 3 }] },
+    protect: [{ type: 'cleric', label: 'Хранитель Рощи', dx: -6, dz: -6 }],
+    objectives: [
+      { id: 'ritual', text: 'Защити обряд Хранителя 160 секунд', kind: 'survive', sec: 160 },
+      { id: 'thin',   text: 'Перебей 18 старателей (трофеи)', kind: 'killN', n: 18, optional: true, reward: { gold: 300 } },
+    ],
+    fail: [{ id: 'base', text: 'Древо Эльдары пало', kind: 'keepLost' }],
+    triggers: [
+      { at: 2,   kind: 'dialogue', who: 'Хранитель Рощи', color: '#cda6e8', text: 'Корни просыпаются медленно, командир… Людям нужна лишь жила под рощей. Не подпусти их ко мне — и роща встанет сама.' },
+      { at: 22,  kind: 'spawnEnemy', units: [{ type: 'soldier', n: 3 }], front: 0.6 },
+      { at: 60,  kind: 'announce', text: '🛡 Стормгард шлёт латников', color: '#9fc2ea' },
+      { at: 61,  kind: 'spawnEnemy', units: [{ type: 'soldier', n: 3 }, { type: 'knight', n: 2 }], front: 0.6 },
+      { at: 105, kind: 'reinforce', text: '🏹 Из чащи выходят стражи леса', units: [{ type: 'archer', n: 3 }], gold: 150 },
+      { at: 135, kind: 'announce', text: '☠ Люди бросают всё на Хранителя!', color: '#ff6a6a' },
+      { at: 136, kind: 'spawnEnemy', units: [{ type: 'soldier', n: 4 }, { type: 'pikeman', n: 2 }], front: 0.65 },
+    ],
+  },
+  {
+    id: 'eldara-roots', chapter: 'elf', name: 'Золото корней', subtitle: 'Рубеж Фронтира',
+    map: 'frontier', race: 'elf', enemyRace: 'orc', diff: 'captain',
+    briefing: [
+      'Война опустошила казну Эльдары. Под Фронтиром спят жилы, что питали лес тысячу лет.',
+      'Накопи 1400 золота, воздвигни Святилище — и выжги орочий лагерь, что засел над жилами.',
+    ],
+    player: { gold: 500, wood: 300, units: [{ type: 'worker', n: 3 }, { type: 'archer', n: 2 }] },
+    enemy:  { units: [{ type: 'raider', n: 2 }, { type: 'soldier', n: 1 }] },
+    objectives: [
+      { id: 'gold',   text: 'Накопи 1400 золота', kind: 'collectGold', n: 1400 },
+      { id: 'shrine', text: 'Воздвигни Святилище', kind: 'buildN', type: 'shrine', n: 1 },
+      { id: 'raze',   text: 'Сожги Ратушу орочьего лагеря', kind: 'razeEnemyKeep' },
+      { id: 'farms',  text: 'Отстрой 2 фермы (бонус)', kind: 'buildN', type: 'farm', n: 2, optional: true, reward: { gold: 300 } },
+    ],
+    fail: [{ id: 'base', text: 'Древо Эльдары пало', kind: 'keepLost' }],
+    triggers: [
+      { at: 2,   kind: 'dialogue', who: 'Страж Лиэль', color: '#8fe8a8', text: 'Святилище исцелит стражей у самых стен, командир. Золото — корням, Святилище — живым: так Эльдара переживала любые войны.' },
+      { at: 45,  kind: 'spawnEnemy', units: [{ type: 'raider', n: 3 }], front: 0.45 },
+      { at: 120, kind: 'announce', text: '🪓 Орки чуют золото', color: '#ff9a6a' },
+      { at: 121, kind: 'spawnEnemy', units: [{ type: 'raider', n: 3 }, { type: 'soldier', n: 2 }], front: 0.45 },
+    ],
+  },
+  {
+    id: 'eldara-reckoning', chapter: 'elf', name: 'Расплата', subtitle: 'Поля Стормгарда',
+    map: 'duel', race: 'elf', enemyRace: 'human', diff: 'veteran',
+    briefing: [
+      'Лорд Стормгард не остановится, пока стоит его войско. Эльдара выносит приговор.',
+      'Перебей 25 захватчиков и обрушь их Ратушу. Пусть люди запомнят: лес не прощает дважды.',
+    ],
+    player: { gold: 800, wood: 450, units: [{ type: 'archer', n: 4 }, { type: 'knight', n: 2 }, { type: 'cleric', n: 1 }, { type: 'worker', n: 2 }] },
+    enemy:  { units: [{ type: 'soldier', n: 4 }, { type: 'archer', n: 2 }] },
+    objectives: [
+      { id: 'cull',  text: 'Перебей 25 захватчиков', kind: 'killN', n: 25 },
+      { id: 'raze',  text: 'Обрушь Ратушу Стормгарда', kind: 'razeEnemyKeep' },
+      { id: 'mages', text: 'Обучи 3 магов (бонус)', kind: 'haveN', type: 'mage', n: 3, optional: true, reward: { gold: 550 } },
+    ],
+    fail: [{ id: 'base', text: 'Древо Эльдары пало', kind: 'keepLost' }],
+    triggers: [
+      { at: 2,   kind: 'dialogue', who: 'Лорд Стормгард', color: '#9fc2ea', text: 'Остроухие вышли из своего леса? Смело. Глупо, но смело. Мои стены видели орду — увидят и вас.' },
+      { at: 35,  kind: 'spawnEnemy', units: [{ type: 'soldier', n: 3 }], front: 0.55 },
+      { at: 85,  kind: 'announce', text: '🛡 Контратака латников', color: '#9fc2ea' },
+      { at: 86,  kind: 'spawnEnemy', units: [{ type: 'knight', n: 2 }, { type: 'pikeman', n: 2 }], front: 0.55 },
+      { at: 150, kind: 'reinforce', text: '🏹 Эльдара шлёт стражей', units: [{ type: 'archer', n: 2 }, { type: 'cleric', n: 1 }] },
+    ],
+  },
+  {
+    id: 'eldara-song', chapter: 'elf', name: 'Песнь Разлома', subtitle: 'Железный проход',
+    map: 'ironpass', race: 'elf', enemyRace: 'orc', diff: 'warlord',
+    briefing: [
+      'Всё сошлось у Железного прохода: за ним Разлом, и Орда рвётся к его сердцу.',
+      'Выстой против трёх валов орды и сокруши её последнее логово — и песнь Эльдары запечатает Разлом.',
+    ],
+    player: { gold: 900, wood: 500, units: [{ type: 'archer', n: 4 }, { type: 'soldier', n: 3 }, { type: 'knight', n: 2 }, { type: 'cleric', n: 1 }, { type: 'worker', n: 2 }] },
+    enemy:  { units: [{ type: 'raider', n: 4 }, { type: 'soldier', n: 3 }, { type: 'pikeman', n: 2 }] },
+    objectives: [
+      { id: 'waves', text: 'Сокруши 35 воинов орды', kind: 'killN', n: 35 },
+      { id: 'raze',  text: 'Сокруши последнее логово Орды', kind: 'razeEnemyKeep' },
+    ],
+    fail: [{ id: 'base', text: 'Древо Эльдары пало', kind: 'keepLost' }],
+    triggers: [
+      { at: 2,   kind: 'dialogue', who: 'Королева Аэриэль', color: '#caffd8', text: 'Слушай, командир: лес поёт в последний раз. Выстоим три вала — и я завершу песнь над самим Разломом. Иного шанса не будет.' },
+      { at: 30,  kind: 'announce', text: '🪓 Первый вал орды', color: '#ff9a6a' },
+      { at: 31,  kind: 'spawnEnemy', units: [{ type: 'raider', n: 4 }, { type: 'soldier', n: 2 }], front: 0.6 },
+      { at: 85,  kind: 'announce', text: '☠ Второй вал — ведёт бегемот', color: '#ff6a6a' },
+      { at: 86,  kind: 'spawnEnemy', units: [{ type: 'soldier', n: 4 }, { type: 'behemoth', n: 1 }], front: 0.6 },
+      { at: 100, kind: 'reinforce', text: '🏹 Последние стражи Эльдары с тобой', units: [{ type: 'knight', n: 2 }, { type: 'archer', n: 2 }, { type: 'cleric', n: 1 }] },
+      { at: 150, kind: 'dialogue', who: 'Вождь Гром', color: '#ff7a4a', text: 'Лесные крысы встали между Ордой и Разломом?! РАЗДАВИТЕ ИХ — И ПУСТЬ ИХ ПЕСНЯ ЗАХЛЕБНЁТСЯ!' },
+      { at: 151, kind: 'announce', text: '☠ Третий вал — всё или ничего!', color: '#ff6a6a' },
+      { at: 152, kind: 'spawnEnemy', units: [{ type: 'raider', n: 5 }, { type: 'pikeman', n: 3 }, { type: 'behemoth', n: 1 }], front: 0.6 },
+    ],
+  },
 ];
 // missions without an explicit chapter belong to the first (human) chapter
 for (const m of CAMPAIGN) if (!m.chapter) m.chapter = 'human';
 
 // chapters group the flat mission list into separate campaigns (each unlocks independently, in order)
 export const CHAPTERS = [
-  { id: 'human', name: 'Война Разлома', sub: 'Кампания людей', icon: '🛡' },
-  { id: 'orc',   name: 'Восход Орды',  sub: 'Кампания орков',  icon: '🪓' },
+  { id: 'human', name: 'Война Разлома', sub: 'Кампания людей',  icon: '🛡' },
+  { id: 'orc',   name: 'Восход Орды',  sub: 'Кампания орков',   icon: '🪓' },
+  { id: 'elf',   name: 'Песнь Эльдары', sub: 'Кампания эльфов', icon: '🏹' },
 ];
 
 // ---- progress persistence ----------------------------------------------------------------
