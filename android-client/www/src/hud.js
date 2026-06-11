@@ -1,7 +1,7 @@
 // hud.js — top resource bar, contextual command card, minimap, win/lose overlay.
 import { MAP, cam, focusOn, fogIsExplored, fogIsVisible } from './engine.js';
 import * as S from './sim.js';
-import { UNIT, BUILDING, TRAINS, BUILDS, PLAYER, ENEMY } from './data.js';
+import { UNIT, BUILDING, TRAINS, BUILDS, PLAYER, ENEMY, RACE_LOCK } from './data.js';
 import { selection, enterPlacement, armAttackMove, armPatrol, armAbility, armRepair, selectAllArmy, selectIdleWorkers, setCamFollow } from './controls.js';
 import { t, getLang } from './i18n.js';
 import { sfx, stopAmbient } from './audio.js';
@@ -14,7 +14,7 @@ const unlockedBanner = (ru) => { if (!lastUnlock || !lastUnlock.length) return '
   const names = lastUnlock.map(id => { const a = ACHIEVEMENTS.find(x=>x.id===id); return a ? `${a.icon} ${a.name}` : id; }).join(' · ');
   return `<br><span style="color:#ffd24a;font-size:13px">🏆 ${ru?'Получено':'Unlocked'}: ${names}</span>`; };
 
-const ICON = { worker:'⛏', soldier:'⚔', pikeman:'🔱', raider:'🗡', banneret:'🚩', dreadhorn:'📯', knight:'⛨', champion:'⚜', archer:'➶', mage:'✨', catapult:'◎', ballista:'🎯', cleric:'✚', galewing:'🦅', hero:'★',
+const ICON = { worker:'⛏', soldier:'⚔', pikeman:'🔱', raider:'🗡', banneret:'🚩', dreadhorn:'📯', berserker:'🪓', glaivedancer:'🌙', knight:'⛨', champion:'⚜', archer:'➶', mage:'✨', catapult:'◎', ballista:'🎯', cleric:'✚', galewing:'🦅', hero:'★',
   keep:'⌂', barracks:'⚔', farm:'≋', forge:'⚒', tower:'♜', spire:'✦', shrine:'⛩', wall:'▮', gate:'╫' };
 const heroAlive = () => S.units().some(u => u.owner===PLAYER && u.isHero);
 const $ = id => document.getElementById(id);
@@ -192,6 +192,8 @@ export function updateCard(){
     }
     if (sel._auraDmg>0) d += ` · ⚑ +${Math.round(sel._auraDmg*100)}% dmg`;                         // under a Banneret command aura
     if (sel._vuln>0)    d += ` · ☠ +${Math.round(sel._vuln*100)}% dmg taken`;                       // under a Dreadhorn vulnerability aura
+    if (sel.rage) d += sel._raged ? ` · 😡 RAGE +${Math.round(sel.rage.dmg*100)}% dmg` : ` · 🪓 rage <${Math.round(sel.rage.below*100)}% hp`;   // Berserker: show the threshold, then the live buff
+    if (sel.evasion>0) d += ` · 💨 dodge ${Math.round(sel.evasion*100)}%`;                          // Glaivedancer evasion
     if (sel.kind==='building' && BUILDING[sel.type] && BUILDING[sel.type].healAura){ const ha = sel.healAura || BUILDING[sel.type].healAura; d += ` · ❤ +${ha.hps} hp/s aura`; }   // Shrine of Vigor (Sanctuary shows the boosted value)
     $('cdesc').textContent = d;
   }
@@ -202,8 +204,9 @@ export function updateCard(){
   if (selection.length===1 && sel.kind==='building'){
     if (sel.state!=='done'){ if (sel.type==='keep') $('cdesc').textContent += ' · Tier '+(sel.tier||1); return renderCmds(specs); }
     const tier = S.ownerTier(0);
-    const ELITE = { human:'Champion', orc:'Berserker', elf:'Warden' };
+    const ELITE = { human:'Champion', orc:'Warbringer', elf:'Warden' };   // orc elite renamed: 'Berserker' is now the orc-exclusive T2 unit
     for (const t of (TRAINS[sel.type] || [])){
+      if (RACE_LOCK[t] && RACE_LOCK[t] !== S.state.race[sel.owner]) continue;   // race-exclusive units don't show on other races' cards
       const need = TIER_REQ[t]||1, ok = S.canAfford(0,t) && need<=tier;
       const lbl = t==='champion' ? (ELITE[S.state.race[0]] || 'Champion') : t[0].toUpperCase()+t.slice(1);
       add('tr:'+t, lbl, ICON[t], ok, need>tier?`needs T${need}`:costStr(t), ()=> S.queueTrain(sel, t));

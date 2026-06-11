@@ -1,7 +1,7 @@
 // sim.js — game state & entity simulation: economy, production, movement, combat, food, win/lose.
 import { THREE, scene, worldHeight, MAP, onWater, addShake } from './engine.js';
 import { UNIT, BUILDING, START, DIFFICULTY, NODE_AMOUNT, GATHER, PLAYER, ENEMY, NEUTRAL, HERO, HERO_CLASSES, HERO_ABILITIES, ULTIMATES, RACES, ABILITIES, TALENTS, TOWER, VET, TRAINS,
-  ATK_TYPE, ARMOR, ARMOR_MUL, TOWER_ATK, TOWER_BRANCHES, TIER_REQ, KEEP_UP, FORGE_UP, SPIRE_UP, SELL_REFUND, BUILDING_UP,
+  ATK_TYPE, ARMOR, ARMOR_MUL, RACE_LOCK, TOWER_ATK, TOWER_BRANCHES, TIER_REQ, KEEP_UP, FORGE_UP, SPIRE_UP, SELL_REFUND, BUILDING_UP,
   TOWER_GARRISON, GARRISON_DMG,
   ITEMS, ITEM_DROPS, ITEM_DROP_CHANCE, ITEM_MAX, SHOP_MERCS, SHOP_RANGE, ACTIVES,
   OBELISK, OBELISK_CAP_TIME, OBELISK_RANGE, CAMP_RESPAWN, ECON } from './data.js';
@@ -153,7 +153,8 @@ export function spawnUnit(type, owner, x, z, heroClass){
     barH:3.2, st:'idle', tx:0, tz:0, target:null, node:null, carry:0, carryType:null, gtimer:0,
     cool:0, attackMove:false, bob:Math.random()*6, kills:0, vet:0, heal:s.heal||0,
     flying:!!s.flying, flyH, shield:0, stance:'aggressive', guard:null,
-    atkType:ATK_TYPE[type]||'normal', armor:ARMOR[type]||'medium' };
+    atkType:ATK_TYPE[type]||'normal', armor:ARMOR[type]||'medium',
+    evasion:s.evasion||0, rage:s.rage||null };   // race-unit mechanics: Glaivedancer dodge / Berserker low-hp fury
   if (e.flying) e.barH = 4.0;
   if (s.hero){
     const HC = HERO_CLASSES[heroClass] || HERO_CLASSES.warden;
@@ -539,7 +540,7 @@ export function useActive(hero, key){
     const from = hero.mesh.position.clone().setY(hero.mesh.position.y+1.6);
     const to = tgt.mesh.position.clone().setY(tgt.mesh.position.y+1.2);
     FX.projectile(from, to, { kind:'bolt', color:'#b98bff', speed:95, onHit:()=>{ FX.burst(to,'#b98bff',14,2.5,4); } });
-    dealDamage(tgt, a.dmg, hero);   // instant magic burst — the bolt is cosmetic
+    dealDamage(tgt, a.dmg, hero, {spell:true});   // instant magic burst — the bolt is cosmetic
     sfx('zap'); }
   else if (key==='warhorn'){ const R=a.radius||12;                                                // rally: timed dmg + haste aura on self & nearby allies
     for (const o of units()){ if (o.owner!==hero.owner || !o.alive || o.kind!=='unit') continue;
@@ -713,13 +714,21 @@ export function hitReact(t, attacker){
   t._hitDir = (attacker && attacker.mesh)
     ? Math.atan2(t.mesh.position.x - attacker.mesh.position.x, t.mesh.position.z - attacker.mesh.position.z) : null;
 }
-export function dealDamage(t, dmg, attacker){
+export function dealDamage(t, dmg, attacker, opts){
   if (attacker && attacker._invis > 0 && attacker.owner!==t.owner) attacker._invis = 0;   // attacking an enemy breaks Smoke stealth (before any early-return, so it fires even vs shop/invuln/peer targets)
   if (!t.alive || t.isShop) return;     // the Merchant is invulnerable
   if (t._invuln > 0) return;            // Glyph of Sundering — fully immune for its duration
   if (t._netGhost) return;              // peer creep ghost — host owns its HP, local hits are cosmetic only
   if (state.netPeer && (t.kind==='building' || t.isHero)) return;   // peer: towers/keeps AND all hero HP/death are host-authoritative (streamed in)
   if (t.owner===PLAYER && state.alert.age > 6){ state.alert.x=t.mesh.position.x; state.alert.z=t.mesh.position.z; state.alert.age=0; }
+  if (t.kind==='unit' && t.evasion > 0 && attacker && !(opts && opts.spell)){   // Glaivedancer EVASION: sidesteps physical BASIC hits; spells ({spell:true}), magic & siege always connect
+    const eat = attacker.atkType || 'normal';
+    if ((eat==='normal' || eat==='pierce') && Math.random() < t.evasion){
+      if (attacker.owner !== t.owner) t._combatT = COMBAT_COOLDOWN;   // a dodged blow still means "under attack" — keeps the Shrine heal-aura gated mid-fight
+      FX.floatText(t.mesh.position.clone().setY(t.mesh.position.y+2.6), 'MISS', '#9fb4c8');
+      return;
+    }
+  }
   const at = (attacker && attacker.atkType) || 'normal';
   const mul = (ARMOR_MUL[at] && ARMOR_MUL[at][t.armor||'fortified']) || 1;
   let eff = dmg * mul;
@@ -732,6 +741,7 @@ export function dealDamage(t, dmg, attacker){
     pct += (attacker.buffDmg || 0);                                       // Double Damage power rune
     pct += (attacker._auraDmg || 0);                                      // Banneret command aura
     if (mul > 1.1) pct += ((state.upg[attacker.owner] && state.upg[attacker.owner].edge) || 0) * FORGE_UP.edgeBonus;   // Sharpened Edge doctrine: extra damage on counter hits
+    if (attacker.rage && attacker.maxHp > 0 && attacker.hp / attacker.maxHp < attacker.rage.below) pct += attacker.rage.dmg;   // Berserker RAGE: a wounded berserker hits harder
     if (pct) eff *= (1 + pct);
   }
   if (attacker && attacker.owner!==t.owner) t._combatT = COMBAT_COOLDOWN;   // mark the victim "in combat" → Shrine heal-aura won't sustain it mid-fight
@@ -1203,7 +1213,7 @@ export function castAbility(h, id, x, z){
     FX.burst(new THREE.Vector3(x, gy+1.0, z), ab.color, 20, R*0.45, 5);
     spellSignature(id, ab, x, z, gy, R);
     if (ab.kind==='damage' || ab.kind==='storm' || ab.kind==='dash' || ab.kind==='knockback' || ab.kind==='blink'){
-      for (const o of enemiesInRadius()){ dealDamage(o, ab.dmg + lvlBonus, h); if (ab.stun && o.kind==='unit') o.stun = ab.stun;
+      for (const o of enemiesInRadius()){ dealDamage(o, ab.dmg + lvlBonus, h, {spell:true}); if (ab.stun && o.kind==='unit') o.stun = ab.stun;
         if (ab.slow && o.kind==='unit') o.slow = { mul: ab.slow, t: ab.slowT || 3 };       // storms can chill
         if (ab.burn && o.kind==='unit') o.burn = { dps: ab.burn, t: ab.burnT || 4, by: h };  // fire DoT
         if (ab.push && o.kind==='unit'){                                                     // shove enemies off the point
@@ -1229,7 +1239,7 @@ export function castAbility(h, id, x, z){
       let cur = null, bd=R+6; for (const o of enemiesInRadius()){ const d=dxz(o.mesh.position,x,z); if (d<bd){ bd=d; cur=o; } }
       const hit=[]; let dmg=ab.dmg+lvlBonus;
       for (let i=0;i<(ab.chain||1) && cur; i++){
-        dealDamage(cur, dmg, h); hit.push(cur);
+        dealDamage(cur, dmg, h, {spell:true}); hit.push(cur);
         const a=cur.mesh.position.clone().setY(cur.mesh.position.y+1.4); FX.burst(a, ab.color, 8, 1.4, 3);
         const nx = nearestEnemyExcept(cur, 10, hit, h);
         if (nx) FX.beam(a, nx.mesh.position.clone().setY(nx.mesh.position.y+1.4), ab.color, 0.18, 0.13);
@@ -1237,25 +1247,25 @@ export function castAbility(h, id, x, z){
       }
       sfx('zap');
     } else if (ab.kind==='slow'){                           // damage + slow/root enemies
-      for (const o of enemiesInRadius()){ if (ab.dmg) dealDamage(o, ab.dmg + lvlBonus*0.4, h);
+      for (const o of enemiesInRadius()){ if (ab.dmg) dealDamage(o, ab.dmg + lvlBonus*0.4, h, {spell:true});
         if (o.kind==='unit') o.slow = { mul: ab.slow, t: ab.slowT };
         FX.burst(o.mesh.position.clone().setY(o.mesh.position.y+1.2), ab.color, 6, 2, 3); }
       sfx('zap');
     } else if (ab.kind==='bleed'){                           // REND: damage + a DoT scaled to the target's MAX HP (anti-tank; reuses the burn tick)
       for (const o of enemiesInRadius()){ if (o.kind!=='unit') continue;
-        dealDamage(o, ab.dmg + lvlBonus*0.3, h);
+        dealDamage(o, ab.dmg + lvlBonus*0.3, h, {spell:true});
         if (o.alive) applyBurn(o, Math.max(4, Math.round((o.maxHp||100) * (ab.bleedPct||0.04))), h);   // bleed dps = % of max HP
         FX.burst(o.mesh.position.clone().setY(o.mesh.position.y+1.2), ab.color, 6, 2, 3); }
       sfx('hit');
     } else if (ab.kind==='drain'){                           // SOUL SIPHON: damage enemies in radius, heal the caster for a fraction of damage dealt
       let dealt = 0;
-      for (const o of enemiesInRadius()){ const before=o.hp; dealDamage(o, ab.dmg + lvlBonus*0.5, h); dealt += Math.max(0, before - o.hp);
+      for (const o of enemiesInRadius()){ const before=o.hp; dealDamage(o, ab.dmg + lvlBonus*0.5, h, {spell:true}); dealt += Math.max(0, before - o.hp);
         FX.burst(o.mesh.position.clone().setY(o.mesh.position.y+1.2), ab.color, 6, 2, 3); }
       if (h.alive && dealt>0){ h.hp = Math.min(h.maxHp, h.hp + dealt*(ab.drain||0.5));
         FX.burst(h.mesh.position.clone().setY(h.mesh.position.y+1.4), '#7fe0a0', 12, 2.5, 4); }
       sfx('zap');
     } else if (ab.kind==='vortex'){                          // GLACIAL RIFT: drag enemies INWARD to the point + chill (inverse of knockback)
-      for (const o of enemiesInRadius()){ if (ab.dmg) dealDamage(o, ab.dmg + lvlBonus*0.4, h);
+      for (const o of enemiesInRadius()){ if (ab.dmg) dealDamage(o, ab.dmg + lvlBonus*0.4, h, {spell:true});
         if (o.kind==='unit'){ o.slow = { mul: ab.slow||0.5, t: ab.slowT||3 };
           const a = Math.atan2(o.mesh.position.x-x, o.mesh.position.z-z);
           o._knock = { vx: -Math.sin(a)*(ab.pull||10), vz: -Math.cos(a)*(ab.pull||10), t:0, dur:0.3 }; }   // negative dir = pull toward centre
@@ -1344,7 +1354,7 @@ function attackTargetOf(e, dt){
   if (d2(e,t) > reach){ const tx=t.mesh.position.x, tz=t.mesh.position.z; faceTo(e,tx,tz); stepTo(e, tx, tz, reach*0.7, dt); return; }
   faceTo(e, t.mesh.position.x, t.mesh.position.z);
   if (e.cool>0) return;
-  e.cool = e.atkCd / (1 + (e.buffHaste||0) + (e.aspd||0));   // attack speed: buff (temp) + aspd (items, permanent)
+  e.cool = e.atkCd / (1 + (e.buffHaste||0) + (e.aspd||0) + (e.rage && e.maxHp>0 && e.hp/e.maxHp < e.rage.below ? e.rage.aspd : 0));   // attack speed: buff (temp) + aspd (items) + Berserker rage
   const from = e.mesh.position.clone().setY(e.mesh.position.y+1.6);
   const to = t.mesh.position.clone().setY(t.mesh.position.y+1.2);
   if (e.atk==='melee'){ swing(e); dealDamage(t, e.dmg, e); sfx('hit'); }
@@ -1488,6 +1498,7 @@ export const tierOk = (owner, type) => (TIER_REQ[type]||1) <= ownerTier(owner);
 export function queueTrain(b, type, heroClass){
   if (type!=='hero' && TRAINS[b.type] && !TRAINS[b.type].includes(type)) return false;   // building must be able to train it
   if (!tierOk(b.owner, type)) return false;
+  if (RACE_LOCK[type] && state.race[b.owner] !== RACE_LOCK[type]) return false;   // race-exclusive unit (Berserker=orc, Glaivedancer=elf)
   if (!canAfford(b.owner, type)) return false;
   if (type==='hero'){ if (heroAlive(b.owner) || state.deadHero[b.owner] || b.queue.includes('hero')) return false; b.heroClass = heroClass || 'warden'; }
   pay(b.owner, type); b.queue.push(type); recomputeFood(); if (b.owner===PLAYER) sfx('click'); return true;
@@ -1805,6 +1816,9 @@ function separateUnits(){
 function updateUnit(u, dt){
   u._moved = false;   // set true by stepTo only when the unit actually advances → drives the walk cycle (not separation jitter)
   if (u._combatT>0) u._combatT -= dt;   // tick down the in-combat timer (gates the Shrine heal-aura)
+  if (u.rage){ const low = u.maxHp>0 && u.hp/u.maxHp < u.rage.below;   // Berserker RAGE: announce the threshold crossing (the buff itself is computed live in dealDamage/cool)
+    if (low && !u._raged){ u._raged = true; FX.floatText(u.mesh.position.clone().setY(u.mesh.position.y+2.8), 'RAGE!', '#ff5a3a'); FX.burst(u.mesh.position.clone().setY(u.mesh.position.y+1.4), '#ff5a3a', 10, 2, 3); }
+    else if (!low) u._raged = false; }
   if (u._mcT>0){ u._mcT -= dt;          // ENSLAVE mind-control: fights for the caster, then reverts to its original owner
     if (u._mcT<=0){ u._mcT=0; u.owner=u._origOwner; u.target=null; u.st='idle'; recomputeFood(); reskinUnit(u, u.race); FX.burst(u.mesh.position.clone().setY(u.mesh.position.y+1.4), '#a06ad0', 10, 2, 3); }
     else if (Math.random()<dt*2) FX.burst(u.mesh.position.clone().setY(u.mesh.position.y+1.2), '#b98be0', 1, 1.4, 2); }
@@ -1839,7 +1853,7 @@ function updateUnit(u, dt){
       const ax=hx + Math.sin(ang)*2.4, az=hz + Math.cos(ang)*2.4;
       u.mesh.position.x += (ax-u.mesh.position.x)*Math.min(1,k); u.mesh.position.z += (az-u.mesh.position.z)*Math.min(1,k);
       u.mesh.position.y = worldHeight(u.mesh.position.x,u.mesh.position.z)+(u.flyH||0); u._moved=true;
-      if (k>=1){ if (u.kind==='unit') u.stun=Math.max(u.stun||0, P.stun); if (P.dmg) dealDamage(u, P.dmg, P.hero);
+      if (k>=1){ if (u.kind==='unit') u.stun=Math.max(u.stun||0, P.stun); if (P.dmg) dealDamage(u, P.dmg, P.hero, {spell:true});
         FX.burst(u.mesh.position.clone().setY(u.mesh.position.y+1.2), P.color, 10, 2, 4); u._pull=null; } }
     return;   // being reeled in: skip normal logic
   }

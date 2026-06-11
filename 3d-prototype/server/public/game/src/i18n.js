@@ -27,6 +27,7 @@ const RU = {
   'Galewing':'Вихрекрыл','Catapult':'Катапульта','Town Hall':'Ратуша','Barracks':'Бараки','Farm':'Ферма',
   'Forge':'Кузница','Tower':'Башня','Arcane Spire':'Шпиль','Wall':'Стена','Gate':'Ворота',
   'Pikeman':'Пикинёр','Raider':'Налётчик','Banneret':'Знаменосец','Dreadhorn':'Жуткорог','Ballista':'Баллиста','Behemoth':'Бегемот',
+  'Berserker':'Берсерк','Glaivedancer':'Танцор глефы','Warbringer':'Вестник войны',
   'Shrine of Vigor':'Святилище','Sanctuary':'Обитель',
   'Mystic Merchant':'Торговец','Gold Mine':'Золотая шахта','Super Gold Mine':'Супер-шахта','Forest':'Лес','gold':'золото',
   // ---- hero classes ----
@@ -52,7 +53,8 @@ const RU = {
   'Brutal — +24% HP, +8% dmg, units regenerate HP, but slower':'Жестокость — +24% HP, +8% урон, реген, но медленнее',
   'Agile — +18% move speed, +2 ranged range, but fragile':'Ловкость — +18% скорость, +2 дальность, но хрупкие',
   // ---- difficulty ----
-  'Skirmish':'Стычка','Captain':'Капитан','Warlord':'Военачальник',
+  'Skirmish':'Стычка','Captain':'Капитан','Warlord':'Военачальник','Recruit':'Новобранец','Veteran':'Ветеран',
+  'Gentle — a green, slow enemy':'Мягко — зелёный, медленный враг','Hard — a richer, quicker enemy':'Тяжело — богаче и быстрее',
   'Relaxed — a weaker, slower enemy':'Расслабленно — слабый, медленный враг',
   'A balanced, fair challenge':'Сбалансированный вызов','Brutal — richer, faster, relentless':'Жёстко — богаче, быстрее, безжалостно',
   // ---- talents ----

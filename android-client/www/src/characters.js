@@ -11,14 +11,14 @@ const MM = (color, r=0.9, m=0, e=null, ei=0) => new THREE.MeshStandardMaterial({
 const SKIN = { human:'#e7be93', orc:'#7c9a4c', elf:'#ecdcc0' };
 const HAIR = { human:'#5a3f25', orc:'#2f2a1e', elf:'#d8c98a' };
 // role base cloth colour (gets blended toward the faction tint so sides still read)
-const CLOTH = { worker:'#9a7340', soldier:'#5f6770', pikeman:'#6b5f48', raider:'#6e4434', banneret:'#6a6f7e', dreadhorn:'#3a2f3e', knight:'#7c8290', champion:'#6f7a8c', archer:'#3f5a36',
+const CLOTH = { worker:'#9a7340', soldier:'#5f6770', pikeman:'#6b5f48', raider:'#6e4434', banneret:'#6a6f7e', dreadhorn:'#3a2f3e', berserker:'#5a3a26', glaivedancer:'#2a5a44', knight:'#7c8290', champion:'#6f7a8c', archer:'#3f5a36',
   mage:'#3b3f86', cleric:'#e6ddc4', hero:'#7b6f9a', creep:'#6a5238', behemoth:'#574634' };
 const STEEL = '#b3bcca', IRON = '#5b626e', WOOD = '#6b4a2a', GOLD = '#d8b44a';
 // per-type canonical map height (× race scale); matches the old tuning so bars/rings line up
 const TARGET = { behemoth:5.6, hero:3.7, champion:3.35, knight:3.1, worker:2.5, creep:2.9 };
 const RANGED = { archer:1, mage:1, cleric:1 };
 // melee weapon-bearers rest with the weapon SHOULDERED (raised right arm) so blades never drag on the floor
-const RESTARM = { soldier:-1.15, pikeman:-1.15, raider:-1.1, banneret:-1.2, dreadhorn:-1.15, knight:-1.2, champion:-1.2, hero:-1.25, creep:-1.0, behemoth:-1.05 };
+const RESTARM = { soldier:-1.15, pikeman:-1.15, raider:-1.1, banneret:-1.2, dreadhorn:-1.15, berserker:-1.1, glaivedancer:-1.15, knight:-1.2, champion:-1.2, hero:-1.25, creep:-1.0, behemoth:-1.05 };
 const NH = 2.55;   // nominal built height (feet at 0) before scaling to TARGET
 
 // metal/wood materials are colour-constant → share one instance across every unit
@@ -170,6 +170,29 @@ function roleKit(type, k){
       add(rArm, new THREE.TorusGeometry(0.12,0.025,6,12,Math.PI), gold, 0,handL-0.12,0.06, 0,0,Math.PI*0.5);  // knuckle guard
       addS(rArm, new THREE.BoxGeometry(0.08,1.15,0.04), steel, 0.12,handL-0.66,0.06, 0,0,0.28);         // swept sabre blade
       addS(lArm, new THREE.CylinderGeometry(0.2,0.2,0.05,16), MM('#3a2a1e',1), 0,handL+0.1,0.14, Math.PI/2,0,0);  // tiny target shield
+      break; }
+    case 'berserker': {                                                                                 // ORC-ONLY — bare-chested fury: crossed straps, twin axes, war paint
+      add(body, new THREE.BoxGeometry(0.14,0.7,0.5), MM('#3a2418',1), -0.16,1.5,0.0, 0,0,0.5);          // crossed leather strap
+      add(body, new THREE.BoxGeometry(0.14,0.7,0.5), MM('#3a2418',1), 0.16,1.5,0.0, 0,0,-0.5);          // crossed leather strap
+      add(body, new THREE.BoxGeometry(0.52,0.18,0.42), MM('#2c2018',1), 0,1.24,0.0);                    // heavy belt
+      addS(body, new THREE.ConeGeometry(0.1,0.26,5), steel, 0.3*bulk,1.95,0, 0,0,-0.7);                 // shoulder spike
+      addS(body, new THREE.ConeGeometry(0.08,0.2,5), steel, 0.36*bulk,1.85,0.1, 0,0,-1.0);              // second spike
+      add(head, new THREE.BoxGeometry(0.52,0.1,0.46), MM('#b8231f',0.9), 0,0.02,0.02);                  // red war-paint band across the eyes
+      for (const arm of [rArm, lArm]){                                                                  // TWIN war axes — rage fantasy reads at a glance
+        add(arm, new THREE.CylinderGeometry(0.045,0.055,0.95,6), MM('#4a3326',1), 0,handL-0.3,0.08);    // haft
+        addS(arm, new THREE.BoxGeometry(0.3,0.26,0.05), steel, arm===rArm?0.16:-0.16,handL-0.66,0.08, 0,0,arm===rArm?0.5:-0.5);   // axe head
+        add(arm, new THREE.ConeGeometry(0.04,0.12,5), steel, 0,handL-0.82,0.08, Math.PI);               // butt spike
+      }
+      break; }
+    case 'glaivedancer': {                                                                              // ELF-ONLY — flowing duelist with a long moon-bladed glaive
+      addS(body, new THREE.CylinderGeometry(0.27*bulk,0.3*bulk,0.66,8), MM('#1f4a3a',1), 0,1.52,0);     // deep-green wrap
+      add(body, new THREE.BoxGeometry(0.16,0.66,0.4), MM('#d8c878',1,0,'#d8c878',0.25), 0,1.5,0.0);     // gold sash, faint glow
+      addS(body, new THREE.BoxGeometry(0.46,1.0,0.04), MM('#2a6a4e',0.8), 0.1,1.2,-0.24, 0.18,0,0.1);   // flowing scarf trailing behind
+      add(head, new THREE.TorusGeometry(0.26,0.025,6,16), MM('#d8c878',0.6,0,'#d8c878',0.5), 0,0.18,0, Math.PI/2);  // elven circlet
+      add(rArm, new THREE.CylinderGeometry(0.04,0.045,1.9,6), MM('#3a4a40',1), 0,handL+0.25,0.08);      // tall glaive haft
+      addS(rArm, new THREE.BoxGeometry(0.07,0.62,0.04), MM('#cfeefe',0.3,0,'#cfeefe',0.4), 0.14,handL+1.1,0.08, 0,0,0.45);  // curved gleaming blade
+      addS(rArm, new THREE.BoxGeometry(0.05,0.3,0.04), MM('#cfeefe',0.3), 0.24,handL+1.34,0.08, 0,0,0.9);  // blade tip sweep
+      add(rArm, new THREE.SphereGeometry(0.06,6,6), MM('#d8c878',0.6), 0,handL-0.68,0.08);              // counterweight orb
       break; }
     case 'banneret': {
       addS(body, new THREE.CylinderGeometry(0.35*bulk,0.37*bulk,0.72,8), steel, 0,1.5,0);              // officer's cuirass
