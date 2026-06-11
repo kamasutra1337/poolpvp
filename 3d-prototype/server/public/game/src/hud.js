@@ -430,8 +430,8 @@ export function checkOverlay(){
     $('ov-title').style.color = won ? '#7fe0a0' : '#ff7a6a';
     $('ov-sub').textContent = `${c.name} · ${ru?'убито':'kills'} ${missionKills} · ${Math.floor(S.state.time)}s`;
     const guide = won
-      ? (c.last ? (ru?'🏆 Кампания пройдена! Война выиграна.':'🏆 Campaign complete! The war is won.')
-                : (ru?`Открыта миссия ${c.idx+2}.`:`Mission ${c.idx+2} unlocked.`))
+      ? (c.last ? (ru?`🏆 «${c.chapterName||'Кампания'}» пройдена!`:'🏆 Campaign complete!')
+                : (ru?`Открыта миссия ${(c.pos||0)+2}.`:`Mission ${(c.pos||0)+2} unlocked.`))
       : (ru?'Перегруппируйся и попробуй снова.':'Regroup and try again.');
     const action = won
       ? (c.last ? '' : `<button class="cp-btn cp-go" onclick="window.__cpNext&&window.__cpNext()">${ru?'Следующая миссия ⚔':'Next mission ⚔'}</button>`)

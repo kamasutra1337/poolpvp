@@ -18,7 +18,7 @@ import { t, getLang, toggleLang, setLang } from './i18n.js';
 import { updateFx, updateHealthBars, burst as fxBurst, shockwave as fxShock, floatText as fxFloat } from './fx.js';
 import { startAudio, startAmbient, toggleMute, isMuted, sfx, getVolume, setVolume } from './audio.js';
 import { loadAssets, animateCharacters, randTree, randRock } from './assets.js';
-import { CAMPAIGN, campaignProgress, markMissionComplete, isMissionUnlocked, objectivesHTML, campaignCarryGold, setCampaignCarry } from './campaign.js';
+import { CAMPAIGN, CHAPTERS, chapterMissions, missionPosition, campaignProgress, markMissionComplete, isMissionUnlocked, objectivesHTML, campaignCarryGold, setCampaignCarry } from './campaign.js';
 
 controls.onSelect = updateCard;
 
@@ -847,8 +847,9 @@ function initCampaignRuntime(def, idx){
     const label = def.protect.map(p=>p.label).join(', ');
     fails.push({ spec:{ kind:'protectDead', text:`Защити: ${label}` }, failed:false });
   }
-  return { idx, id:def.id, def, t:0, startKills:S.state.stats.kills, total:CAMPAIGN.length,
-    name:def.name, last:(idx >= CAMPAIGN.length-1),
+  const mp = missionPosition(idx);   // position WITHIN this mission's chapter (campaigns are independent)
+  return { idx, id:def.id, def, t:0, startKills:S.state.stats.kills, total:mp.total,
+    name:def.name, pos:mp.pos, last:mp.last, chapterName:mp.chapterName, nextIdx:mp.nextIdx,
     objs:(def.objectives||[]).map(o=>({ spec:o, done:false })),
     fails, protectees:[], bonusGold:0, fired:{}, result:null };
 }
@@ -871,7 +872,7 @@ function chooseMission(idx){
   const h = S.spawnUnit('hero', PLAYER, cpb.x + 2, cpb.z - 8, selectedHero); S.linkPick(h); S.setHeroUltimate(h, chosenUlt);
   spawnForce(def.player.units, PLAYER, cpb, -1);
   spawnForce(def.enemy.units,  ENEMY,  ceb,  1);
-  const carry = campaignCarryGold();                                 // bonus gold earned from optional objectives in the previous mission
+  const carry = campaignCarryGold(def.chapter);                      // bonus gold from optional objectives in the previous mission OF THIS CHAPTER
   if (carry > 0) S.state.res[PLAYER].gold += carry;
   S.state.campaign = initCampaignRuntime(def, idx);
   S.state.campaign.carried = carry;
@@ -881,7 +882,7 @@ function chooseMission(idx){
   }
   // post-mission overlay buttons (wired here so they capture this mission's index)
   window.__cpRetry = () => chooseMission(idx);
-  window.__cpNext  = () => chooseMission(Math.min(idx + 1, CAMPAIGN.length - 1));
+  window.__cpNext  = () => chooseMission(missionPosition(idx).nextIdx);   // next mission IN THE SAME CHAPTER
   focusOn(cpb.x, cpb.z);
   const dl = $id('dialogue'); if (dl){ dl.classList.remove('show'); dl.innerHTML = ''; } if (_dlgTimer){ clearTimeout(_dlgTimer); _dlgTimer = null; }   // no stale dialogue from a previous mission
   const ov = $id('overlay'); if (ov) ov.style.display = 'none';   // clear any leftover victory/defeat card from the previous mission
@@ -911,7 +912,7 @@ function tickCampaign(dt){
   }
   if (allDone && c.objs.length){
     c.result = 'won'; S.state.status = 'won'; markMissionComplete(c.id);
-    if (!c.last) setCampaignCarry(c.bonusGold || 0);   // overwrite the carry: banks this mission's bonus AND consumes the carry we spent on entry (0 = none)
+    if (!c.last) setCampaignCarry(c.def.chapter, c.bonusGold || 0);   // overwrite this CHAPTER's carry: banks the bonus AND consumes what we spent on entry (0 = none)
   }
 }
 function evalObjective(spec, c){
@@ -1005,8 +1006,9 @@ function showBriefing(def){
   for (const p of (def.protect||[])) objRows.push({ text:`🛡 Защити: ${p.label}`, state:'active' });
   const carry = (S.state.campaign && S.state.campaign.carried) || 0;
   const carryLine = carry > 0 ? `<div class="brf-carry">💰 Бонус с прошлой миссии: +${carry} золота</div>` : '';
+  const mp = missionPosition(idx);
   el.innerHTML = `<div class="brf-card">
-    <div class="brf-no">МИССИЯ ${idx+1} / ${CAMPAIGN.length}</div>
+    <div class="brf-no">${mp.chapterName} · МИССИЯ ${mp.pos+1} / ${mp.total}</div>
     <h2 class="brf-name">${def.name}</h2>
     <div class="brf-sub">${def.subtitle}</div>
     <div class="brf-body">${def.briefing.map(p=>`<p>${p}</p>`).join('')}</div>
@@ -1228,13 +1230,21 @@ function showHeroPick(){
   const cpRow = $sec('hp-campaign');
   if (cpRow){ cpRow.innerHTML = '';
     const done = campaignProgress();
-    CAMPAIGN.forEach((m, i) => {
-      const unlocked = isMissionUnlocked(i, done), complete = done.includes(m.id);
-      const label = `${complete ? '✓ ' : ''}${i+1}. ${m.name}`;
-      const desc  = unlocked ? m.subtitle : '🔒 Сначала пройди предыдущую миссию';
-      const b = optBtn(cpRow, i===chosenMission, label, desc, () => { if (unlocked){ chosenMission = i; } else { showHeroPick(); } });
-      if (!unlocked && b){ b.classList.add('locked'); b.style.opacity = '0.5'; }
-    });
+    for (const ch of CHAPTERS){                                       // two independent campaigns, each grouped under a header
+      const list = chapterMissions(ch.id);
+      const doneCount = list.filter(x => done.includes(x.mission.id)).length;
+      const head = document.createElement('div'); head.className = 'cp-chapter';
+      head.innerHTML = `<span class="cp-ch-ic">${ch.icon}</span> ${ch.name} <span class="cp-ch-sub">${ch.sub} · ${doneCount}/${list.length}</span>`;
+      cpRow.appendChild(head);
+      list.forEach((x, j) => {
+        const m = x.mission, i = x.idx;
+        const unlocked = isMissionUnlocked(i, done), complete = done.includes(m.id);
+        const label = `${complete ? '✓ ' : ''}${j+1}. ${m.name}`;
+        const desc  = unlocked ? m.subtitle : '🔒 Сначала пройди предыдущую миссию';
+        const b = optBtn(cpRow, i===chosenMission, label, desc, () => { if (unlocked){ chosenMission = i; } else { showHeroPick(); } });
+        if (!unlocked && b){ b.classList.add('locked'); b.style.opacity = '0.5'; }
+      });
+    }
   }
   const skRow = $sec('hp-skmap');
   if (skRow){ skRow.innerHTML = '';
@@ -1977,7 +1987,7 @@ if (_test){
     buildSkirmishMap(SKIRMISH_MAPS[CAMPAIGN[0].map] || SKIRMISH_MAPS.valley);
     S.setRace(PLAYER, CAMPAIGN[0].race); S.setRace(ENEMY, CAMPAIGN[0].enemyRace);
     const c = S.state.campaign = initCampaignRuntime(CAMPAIGN[0], 0);
-    if (c.objs.length !== CAMPAIGN[0].objectives.length || c.t!==0 || c.total!==CAMPAIGN.length || c.last!==false) ok=false;
+    if (c.objs.length !== CAMPAIGN[0].objectives.length || c.t!==0 || c.total!==missionPosition(0).total || c.last!==false) ok=false;   // total is per-CHAPTER now (human=5), not the full campaign
     // checkKeeps must NOT auto-decide a campaign (objective-driven): razing the enemy keep keeps status 'play'
     for (const b of S.buildings().filter(b=>b.owner===ENEMY&&b.type==='keep')) S.dealDamage(b, 1e7, { owner:PLAYER, atkType:'siege' });
     if (S.state.status!=='play') ok=false;                                   // campaign owns win/lose, not checkKeeps
@@ -2031,6 +2041,28 @@ if (_test){
       fireTrigger({ kind:'spawnEnemy', units:[{type:'raider',n:1}], front:fr });
       const e = S.units().filter(u=>u.owner===ENEMY).sort((a,b)=>b.id-a.id)[0];
       if (!(e && Math.abs(e.mesh.position.x-fx)<8 && Math.abs(e.mesh.position.z-fz)<8)) ok=false; }
+    // CHAPTERS: two independent campaigns; orc chapter unlocks on its own and an orc mission builds + reports its chapter position
+    if (CHAPTERS.length !== 2) ok=false;
+    { const orcList = chapterMissions('orc');
+      if (orcList.length !== 5) ok=false;
+      else {
+        const orc0 = orcList[0].idx, orc1 = orcList[1].idx;
+        if (isMissionUnlocked(orc0, []) !== true) ok=false;                          // orc ch.1 available regardless of the human chapter
+        if (isMissionUnlocked(orc1, []) !== false) ok=false;                         // orc ch.2 locked until ch.1 done
+        if (isMissionUnlocked(orc1, [CAMPAIGN[orc0].id]) !== true) ok=false;
+        const op = missionPosition(orc0);
+        if (!(op.pos===0 && op.total===5 && op.chapterName && op.nextIdx===orc1)) ok=false;
+        const odef = CAMPAIGN[orc0], omb = SKIRMISH_MAPS[odef.map];                  // an orc mission builds cleanly + reports chapter-relative total/last
+        S.state.mode='campaign'; S.resetWorld(); resetAI(); buildSkirmishMap(omb);
+        S.setRace(PLAYER, odef.race); S.setRace(ENEMY, odef.enemyRace);
+        const oc = S.state.campaign = initCampaignRuntime(odef, orc0);
+        if (oc.total!==5 || oc.last!==false || oc.objs.length!==odef.objectives.length) ok=false;
+      }
+    }
+    // CARRY ISOLATION (regression guard): bonus gold is keyed per-chapter — it must NOT bleed between campaigns
+    setCampaignCarry('human', 500);
+    if (campaignCarryGold('human') !== 500 || campaignCarryGold('orc') !== 0) ok=false;
+    setCampaignCarry('human', 0); setCampaignCarry('orc', 0);   // cleanup so it doesn't affect a real session
     campaignOk = ok && (window.__errs||[]).length===_eCp;
     window.__noBrief=false; tdActive=false; S.state.status='play'; S.state.mode='skirmish'; S.state.campaign=null; }
   // TOWER DEFENSE: map builds with a Core, a wave spawns marchers, a marcher at the Core costs a life, a kill pays gold

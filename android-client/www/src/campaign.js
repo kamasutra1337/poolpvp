@@ -131,6 +131,131 @@ export const CAMPAIGN = [
       { at: 152, kind: 'spawnEnemy', units: [{ type: 'raider', n: 5 }, { type: 'pikeman', n: 3 }, { type: 'behemoth', n: 1 }], front: 0.6 },
     ],
   },
+
+  // ============ CHAPTER 2 — «Восход Орды» (Orc) ============
+  {
+    id: 'horde-blood', chapter: 'orc', name: 'Кровь и пепел', subtitle: 'Пепельные пустоши',
+    map: 'duel', race: 'orc', enemyRace: 'human', diff: 'recruit',
+    briefing: [
+      'Люди жгут священные курганы Орды и гонят наш народ за Разлом.',
+      'Собери боевую орду, напои топоры кровью и сровняй человеческую заставу с землёй.',
+    ],
+    player: { gold: 450, wood: 250, units: [{ type: 'worker', n: 1 }] },
+    enemy:  { units: [{ type: 'soldier', n: 2 }] },
+    objectives: [
+      // NB: raiders are Tier-2-gated (need a Fortress) — too much friction for the intro mission, so the
+      // muster objective uses T1 grunts (orc-skinned 'soldier', trainable immediately). Raiders arrive as
+      // preset forces in later orc missions.
+      { id: 'warband', text: 'Собери орду из 6 воинов', kind: 'haveN', type: 'soldier', n: 6 },
+      { id: 'blood',   text: 'Перебей 10 людей', kind: 'killN', n: 10 },
+      { id: 'raze',    text: 'Сожги человеческую Ратушу', kind: 'razeEnemyKeep' },
+    ],
+    fail: [{ id: 'base', text: 'Логово Орды пало', kind: 'keepLost' }],
+    triggers: [
+      { at: 2,  kind: 'dialogue', who: 'Вождь Гром', color: '#ff7a4a', text: 'Кровь за кровь, Воевода! Собери налётчиков и покажи людишкам, чья это земля. ПУСТЬ ГОРИТ ВСЁ.' },
+      { at: 30, kind: 'announce', text: '⚔ Люди высылают дозор', color: '#9fc2ea' },
+      { at: 31, kind: 'spawnEnemy', units: [{ type: 'soldier', n: 3 }], front: 0.5 },
+      { at: 95, kind: 'spawnEnemy', units: [{ type: 'soldier', n: 3 }, { type: 'knight', n: 1 }], front: 0.5 },
+    ],
+  },
+  {
+    id: 'horde-warcry', chapter: 'orc', name: 'Зов войны', subtitle: 'Кровавый кряж',
+    map: 'frontier', race: 'orc', enemyRace: 'human', diff: 'captain',
+    briefing: [
+      'Шаман Орды читает руны Разлома — его песнь призовёт всю орду к войне.',
+      'Защити шамана и продержись, пока обряд не завершится. Если он падёт — Орда останется без пророка.',
+    ],
+    player: { gold: 700, wood: 400, units: [{ type: 'raider', n: 3 }, { type: 'soldier', n: 3 }, { type: 'worker', n: 2 }] },
+    enemy:  { units: [{ type: 'soldier', n: 3 }] },
+    protect: [{ type: 'cleric', label: 'Шаман Орды', dx: -6, dz: -6 }],
+    objectives: [
+      { id: 'ritual', text: 'Защити обряд шамана 150 секунд', kind: 'survive', sec: 150 },
+    ],
+    fail: [{ id: 'base', text: 'Логово Орды пало', kind: 'keepLost' }],
+    triggers: [
+      { at: 2,   kind: 'dialogue', who: 'Шаман Дрек', color: '#cda6e8', text: 'Духи Разлома слышат меня, Воевода… но людям не по нраву наша песнь. Прикрой меня, пока руны не вспыхнут.' },
+      { at: 22,  kind: 'spawnEnemy', units: [{ type: 'soldier', n: 3 }], front: 0.6 },
+      { at: 60,  kind: 'spawnEnemy', units: [{ type: 'soldier', n: 3 }, { type: 'knight', n: 2 }], front: 0.6 },
+      { at: 100, kind: 'reinforce', text: '🪓 Орда отвечает на зов: бегемот!', units: [{ type: 'behemoth', n: 1 }, { type: 'raider', n: 2 }] },
+      { at: 130, kind: 'announce', text: '☠ Люди бросают всё на шамана!', color: '#ff6a6a' },
+      { at: 131, kind: 'spawnEnemy', units: [{ type: 'soldier', n: 4 }, { type: 'knight', n: 2 }], front: 0.65 },
+    ],
+  },
+  {
+    id: 'horde-plunder', chapter: 'orc', name: 'Костяной курган', subtitle: 'Эльфийские прииски',
+    map: 'goldrush', race: 'orc', enemyRace: 'elf', diff: 'captain',
+    briefing: [
+      'Эльфы стерегут золото предков на Костяном кургане. Орде нужна военная казна.',
+      'Награбь 1500 золота и сожги эльфийский оплот. Чем больше эльфов падёт — тем богаче трофеи.',
+    ],
+    player: { gold: 500, wood: 300, units: [{ type: 'worker', n: 3 }, { type: 'raider', n: 2 }] },
+    enemy:  { units: [{ type: 'archer', n: 3 }] },
+    objectives: [
+      { id: 'loot', text: 'Награбь 1500 золота', kind: 'collectGold', n: 1500 },
+      { id: 'raze', text: 'Сожги эльфийский оплот', kind: 'razeEnemyKeep' },
+      { id: 'slay', text: 'Перебей 25 эльфов (трофеи)', kind: 'killN', n: 25, optional: true, reward: { gold: 300 } },
+    ],
+    fail: [{ id: 'base', text: 'Логово Орды пало', kind: 'keepLost' }],
+    triggers: [
+      { at: 2,   kind: 'dialogue', who: 'Вождь Гром', color: '#ff7a4a', text: 'Остроухие зарылись в золоте, Воевода. Выкопай их вместе с их сокровищами — и пусть курган станет костяным.' },
+      { at: 45,  kind: 'spawnEnemy', units: [{ type: 'archer', n: 3 }], front: 0.45 },
+      { at: 120, kind: 'spawnEnemy', units: [{ type: 'archer', n: 3 }, { type: 'knight', n: 1 }], front: 0.45 },
+    ],
+  },
+  {
+    id: 'horde-gates', chapter: 'orc', name: 'Ворота Стормгарда', subtitle: 'Стена людей',
+    map: 'ironpass', race: 'orc', enemyRace: 'human', diff: 'veteran',
+    briefing: [
+      'Последняя крепость людей — Стормгард — преграждает Орде путь к Разлому.',
+      'Проломи их строй: перемели 25 защитников и обрушь ворота их цитадели.',
+    ],
+    player: { gold: 800, wood: 450, units: [{ type: 'raider', n: 4 }, { type: 'soldier', n: 2 }, { type: 'behemoth', n: 1 }, { type: 'worker', n: 2 }] },
+    enemy:  { units: [{ type: 'soldier', n: 4 }, { type: 'knight', n: 2 }] },
+    objectives: [
+      { id: 'break', text: 'Перебей 25 защитников', kind: 'killN', n: 25 },
+      { id: 'raze',  text: 'Обрушь цитадель Стормгарда', kind: 'razeEnemyKeep' },
+      { id: 'siege', text: 'Поставь 4 осадные башни (трофеи)', kind: 'buildN', type: 'tower', n: 4, optional: true, reward: { gold: 400 } },
+    ],
+    fail: [{ id: 'base', text: 'Логово Орды пало', kind: 'keepLost' }],
+    triggers: [
+      { at: 2,   kind: 'dialogue', who: 'Лорд Стормгард', color: '#9fc2ea', text: 'Зеленокожая мразь! Стены Стормгарда стоят тысячу лет и переживут твою орду. Разбейся об них!' },
+      { at: 40,  kind: 'spawnEnemy', units: [{ type: 'soldier', n: 3 }], front: 0.55 },
+      { at: 90,  kind: 'spawnEnemy', units: [{ type: 'knight', n: 2 }, { type: 'pikeman', n: 2 }], front: 0.55 },
+      { at: 150, kind: 'reinforce', text: '🪓 Свежая стая налётчиков', units: [{ type: 'raider', n: 3 }] },
+    ],
+  },
+  {
+    id: 'horde-rift', chapter: 'orc', name: 'Воля Разлома', subtitle: 'Сердце бури',
+    map: 'valley', race: 'orc', enemyRace: 'human', diff: 'warlord',
+    briefing: [
+      'У самого Разлома собралось всё, что осталось от людских королевств. Это последняя битва.',
+      'Выстой против трёх валов людей и сокруши их последнюю Ратушу — и Орда станет хозяином Разлома.',
+    ],
+    player: { gold: 900, wood: 500, units: [{ type: 'behemoth', n: 1 }, { type: 'raider', n: 4 }, { type: 'soldier', n: 3 }, { type: 'worker', n: 2 }] },
+    enemy:  { units: [{ type: 'soldier', n: 4 }, { type: 'knight', n: 3 }, { type: 'archer', n: 2 }] },
+    objectives: [
+      { id: 'waves', text: 'Сокруши 35 людей', kind: 'killN', n: 35 },
+      { id: 'raze',  text: 'Сокруши последнюю Ратушу людей', kind: 'razeEnemyKeep' },
+    ],
+    fail: [{ id: 'base', text: 'Логово Орды пало', kind: 'keepLost' }],
+    triggers: [
+      { at: 2,   kind: 'dialogue', who: 'Вождь Гром', color: '#ff7a4a', text: 'Это конец, Воевода. За людьми — Разлом. Сломаем их здесь — и весь мир склонится перед Ордой. ЗА КРОВЬ!' },
+      { at: 30,  kind: 'announce', text: '🛡 Первый вал людей', color: '#9fc2ea' },
+      { at: 31,  kind: 'spawnEnemy', units: [{ type: 'soldier', n: 4 }, { type: 'archer', n: 2 }], front: 0.6 },
+      { at: 85,  kind: 'spawnEnemy', units: [{ type: 'knight', n: 3 }, { type: 'soldier', n: 2 }], front: 0.6 },
+      { at: 100, kind: 'reinforce', text: '🪓 Орда шлёт бегемота', units: [{ type: 'behemoth', n: 1 }, { type: 'raider', n: 2 }] },
+      { at: 150, kind: 'dialogue', who: 'Лорд Стормгард', color: '#9fc2ea', text: 'Во имя всех людских королевств… В АТАКУ! Не дайте зверю дойти до Разлома!' },
+      { at: 152, kind: 'spawnEnemy', units: [{ type: 'soldier', n: 5 }, { type: 'knight', n: 3 }, { type: 'pikeman', n: 2 }], front: 0.6 },
+    ],
+  },
+];
+// missions without an explicit chapter belong to the first (human) chapter
+for (const m of CAMPAIGN) if (!m.chapter) m.chapter = 'human';
+
+// chapters group the flat mission list into separate campaigns (each unlocks independently, in order)
+export const CHAPTERS = [
+  { id: 'human', name: 'Война Разлома', sub: 'Кампания людей', icon: '🛡' },
+  { id: 'orc',   name: 'Восход Орды',  sub: 'Кампания орков',  icon: '🪓' },
 ];
 
 // ---- progress persistence ----------------------------------------------------------------
@@ -145,20 +270,36 @@ export function markMissionComplete(id){
     if (!done.includes(id)){ done.push(id); localStorage.setItem(LS_KEY, JSON.stringify({ done })); }
   } catch { /* storage may be unavailable (private mode) — progress just won't persist */ }
 }
-// a mission is unlocked if it's the first, or the previous mission is marked complete
+// missions of a chapter, preserving their GLOBAL indices: [{ mission, idx }]
+export function chapterMissions(chapterId){
+  return CAMPAIGN.map((m, idx) => ({ mission:m, idx })).filter(x => x.mission.chapter === chapterId);
+}
+// a mission is unlocked if it's the FIRST of its chapter, or the previous mission IN THE SAME CHAPTER is complete
 export function isMissionUnlocked(idx, done){
-  if (idx <= 0) return true;
-  const prev = CAMPAIGN[idx - 1];
-  return !!prev && done.includes(prev.id);
+  const m = CAMPAIGN[idx]; if (!m) return false;
+  const list = chapterMissions(m.chapter);
+  const pos = list.findIndex(x => x.idx === idx);
+  if (pos <= 0) return true;
+  return done.includes(list[pos - 1].mission.id);
+}
+// position of a mission within its chapter (for "Mission X / Y", last-mission detection, and Next)
+export function missionPosition(idx){
+  const m = CAMPAIGN[idx]; if (!m) return { pos:0, total:0, last:true, chapterName:'', nextIdx:idx };
+  const list = chapterMissions(m.chapter);
+  const pos = list.findIndex(x => x.idx === idx);
+  const ch = CHAPTERS.find(c => c.id === m.chapter);
+  const last = pos >= list.length - 1;
+  return { pos, total:list.length, last, chapterName: ch ? ch.name : '', nextIdx: last ? idx : list[pos + 1].idx };
 }
 
-// carry-over bonus gold: optional objectives bank gold on a mission win, spent at the next mission's start
-const CARRY_KEY = 'so_campaign_carry_v1';
-export function campaignCarryGold(){            // PEEK only — applied at mission start; cleared/overwritten when the mission is won
-  try { return Math.max(0, (+localStorage.getItem(CARRY_KEY)) || 0); } catch { return 0; }
+// carry-over bonus gold: optional objectives bank gold on a mission win, spent at the next mission's start.
+// PER-CHAPTER key so a bonus earned in one campaign never bleeds into the other (chapters are independent).
+const carryKey = chapter => `so_campaign_carry_${chapter || 'human'}_v1`;
+export function campaignCarryGold(chapter){     // PEEK only — applied at mission start; cleared/overwritten when the mission is won
+  try { return Math.max(0, (+localStorage.getItem(carryKey(chapter))) || 0); } catch { return 0; }
 }
-export function setCampaignCarry(gold){         // overwrite — banks the new bonus AND consumes the spent carry (call with 0 to clear)
-  try { localStorage.setItem(CARRY_KEY, String(Math.max(0, gold|0))); } catch { /* storage unavailable */ }
+export function setCampaignCarry(chapter, gold){  // overwrite — banks the new bonus AND consumes the spent carry (call with 0 to clear)
+  try { localStorage.setItem(carryKey(chapter), String(Math.max(0, gold|0))); } catch { /* storage unavailable */ }
 }
 
 // ---- objectives HUD markup (pure: takes the evaluated objective snapshots) ---------------
