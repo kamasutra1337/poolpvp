@@ -1,6 +1,6 @@
 // main.js — wires the modules, builds the two bases + map, runs the game loop.
-import { THREE, scene, camera, cam, updateCamera, renderer, renderFrame, buildDecoration, focusOn, MAP, worldHeight,
-  fogClearVisible, fogReveal, fogIsVisible, fogIsExplored, fogCommit, tickCamShake, setWeather, getWeather, getWaterMood } from './engine.js';
+import { THREE, scene, camera, cam, updateCamera, renderer, renderFrame, buildDecoration, focusOn, MAP, worldHeight, sun,
+  fogClearVisible, fogReveal, fogIsVisible, fogIsExplored, fogCommit, tickCamShake, setWeather, getWeather, getWaterMood, setTimeOfDay, getTimeOfDay } from './engine.js';
 import * as S from './sim.js';
 import { PLAYER, ENEMY, NEUTRAL, UNIT, BUILDING, HERO_CLASSES, HERO_PICKS, HERO_ABILITIES, ABILITIES, ULTIMATES, ULTIMATE_PICKS, DIFFICULTY, DIFF_PICKS, TALENTS, RACES, RACE_PICKS, ITEMS, RECIPE_ITEMS, GAME_MODES, ECON } from './data.js';
 import { skillIconURL, heroIconURL } from './icons.js';
@@ -80,6 +80,8 @@ const SKIRMISH_MAPS = {
 let chosenSkirmishMap = 'valley', _builtSkirmishMap = null;
 let chosenWeather = 'clear';   // skirmish weather pick (campaign weather is per-mission; TD/MOBA stay clear)
 const WEATHER_OPTS = [ { k:'clear', icon:'☀', label:'Clear' }, { k:'rain', icon:'🌧', label:'Rain' }, { k:'snow', icon:'❄', label:'Snow' }, { k:'overcast', icon:'🌫', label:'Overcast' } ];
+let chosenTOD = 'day';   // skirmish time-of-day pick (campaign is per-mission; TD/MOBA stay day)
+const TOD_OPTS = [ { k:'day', icon:'🌞', label:'Day' }, { k:'dawn', icon:'🌅', label:'Dawn' }, { k:'dusk', icon:'🌇', label:'Dusk' }, { k:'night', icon:'🌙', label:'Night' } ];
 function buildSkirmishBase(o, B, mirror){
   const m = mirror ? -1 : 1;
   S.spawnBuilding('keep', o, B.x, B.z, true);
@@ -801,7 +803,8 @@ function chooseHero(ck){
     const h = S.spawnUnit('hero', PLAYER, smb.pb.x + 2, smb.pb.z - 8, ck); S.linkPick(h); S.setHeroUltimate(h, chosenUlt);
     focusOn(smb.pb.x, smb.pb.z);
   }
-  setWeather(chosenMode==='skirmish' ? chosenWeather : 'clear');   // skirmish honours the picker; MOBA/TD reset to clear
+  setTimeOfDay(chosenMode==='skirmish' ? chosenTOD : 'day');        // skirmish honours the pickers; other modes reset to clear day
+  setWeather(chosenMode==='skirmish' ? chosenWeather : 'clear');
   const hp = document.getElementById('heropick'); if (hp) hp.style.display = 'none';
   startAmbient();           // soft atmospheric drone under the match
   setMobilePlaying(true);   // show joystick + skill bar (touch only)
@@ -904,6 +907,7 @@ function chooseMission(idx){
   const dl = $id('dialogue'); if (dl){ dl.classList.remove('show'); dl.innerHTML = ''; } if (_dlgTimer){ clearTimeout(_dlgTimer); _dlgTimer = null; }   // no stale dialogue from a previous mission
   const ov = $id('overlay'); if (ov) ov.style.display = 'none';   // clear any leftover victory/defeat card from the previous mission
   const hp = $id('heropick'); if (hp) hp.style.display = 'none';
+  setTimeOfDay(def.tod || 'day');        // per-mission time-of-day (dawn assaults, the night before the Rift)
   setWeather(def.weather || 'clear');   // per-mission atmosphere (ashen wastes, misty groves, the storm at the Rift)
   startAmbient(); setMobilePlaying(true); clearSel(); updateCard();
   renderObjectives();
@@ -1244,6 +1248,7 @@ function showHeroPick(){
     const cs = $sec('hp-campaign-sec'); if (cs) cs.style.display = camp ? 'flex' : 'none';
     $sec('hp-skmap-sec').style.display = sk ? 'flex' : 'none';
     { const ws = $sec('hp-weather-sec'); if (ws) ws.style.display = sk ? 'flex' : 'none'; }   // weather picker — skirmish only (campaign weather is scripted per mission)
+    { const ts = $sec('hp-tod-sec'); if (ts) ts.style.display = sk ? 'flex' : 'none'; }   // time-of-day picker — skirmish only
     $sec('hp-tdmap-sec').style.display = td ? 'flex' : 'none';
     $sec('hp-race-sec').style.display  = (td || camp) ? 'none' : 'flex';   // campaign fixes race + difficulty per mission
     $sec('hp-diff-sec').style.display  = (td || camp) ? 'none' : 'flex';
@@ -1285,6 +1290,9 @@ function showHeroPick(){
   const wxRow = $sec('hp-weather');
   if (wxRow){ wxRow.innerHTML = '';
     for (const w of WEATHER_OPTS) optBtn(wxRow, w.k===chosenWeather, `${w.icon} ${t(w.label)}`, '', () => { chosenWeather = w.k; }); }
+  const todRow = $sec('hp-tod');
+  if (todRow){ todRow.innerHTML = '';
+    for (const w of TOD_OPTS) optBtn(todRow, w.k===chosenTOD, `${w.icon} ${t(w.label)}`, '', () => { chosenTOD = w.k; }); }
   const tdRow = $sec('hp-tdmap');
   if (tdRow){ tdRow.innerHTML = '';
     for (const mk of ['serpent','switchback','longmarch','spiral','crossroads','maw']){ const M = TD_MAPS[mk];
@@ -2203,6 +2211,15 @@ if (_test){
     setWeather('nonsense'); if (getWeather()!=='clear') ok=false;                  // unknown preset → clear
     setWeather('clear');
     weatherOk = ok && (window.__errs||[]).length===_eWx; }
+  // TIME OF DAY: composes with weather (night dims the sun vs day under the SAME weather); unknown→day; restore
+  let todOk=false; { const _eTd=(window.__errs||[]).length; let ok=true;
+    setTimeOfDay('day'); setWeather('clear'); const dayI = sun.intensity;
+    setTimeOfDay('night'); if (getTimeOfDay()!=='night') ok=false;
+    const nightI = sun.intensity;
+    if (!(nightI < dayI)) ok=false;                                                // night is dimmer than day at the same (clear) weather
+    setTimeOfDay('nonsense'); if (getTimeOfDay()!=='day') ok=false;                // unknown → day
+    setTimeOfDay('day'); setWeather('clear');
+    todOk = ok && (window.__errs||[]).length===_eTd; }
   // TOWER DEFENSE: map builds with a Core, a wave spawns marchers, a marcher at the Core costs a life, a kill pays gold
   let tdOk=false; { const _eTd=(window.__errs||[]).length;
     S.state.mode='td'; S.resetWorld(); resetAI(); buildTdMap();
@@ -2331,7 +2348,7 @@ if (_test){
     achvOk = ACHIEVEMENTS.length>=6 && getAchievements().has('firstwin'); }
   // TIPS: rotating hero-pick hints — catalog populated & localized lookup returns a real string
   let tipsOk=false; { tipsOk = TIPS.length>=10 && typeof tipText(0)==='string' && tipText(0).length>8 && tipText(TIPS.length)===tipText(0); }   // index wraps
-  document.title = `TEST gold=${Math.floor(S.state.res[0].gold)} pUnits=${pU} status=${S.state.status} heroes=${heroes} fly=${fly} creeps=${creeps} boss=${boss} skmapOk=${skmapOk} campaignOk=${campaignOk} heroCarryOk=${heroCarryOk} raceUnitOk=${raceUnitOk} weatherOk=${weatherOk} tdOk=${tdOk} enemiesOk=${enemiesOk} tdPowersOk=${tdPowersOk} tdSplitOk=${tdSplitOk} tdMenderOk=${tdMenderOk} tdMapsOk=${tdMapsOk} tdEndlessOk=${tdEndlessOk} towerTargetOk=${towerTargetOk} updateOk=${updateOk} settingsOk=${settingsOk} profileOk=${profileOk} achvOk=${achvOk} tipsOk=${tipsOk} abilOk=${abilOk} castOk=${castOk} flyH=${gwFlyH} itemOk=${itemOk} shopOk=${shopOk} obeliskOk=${obeliskOk} spireOk=${spireOk} alertOk=${alertOk} garrisonOk=${garrisonOk} xpDmgOk=${xpDmgOk} vetDmgOk=${vetDmgOk} xpBldOk=${xpBldOk} superOk=${superOk} campOk=${campOk} autoCastOk=${autoCastOk} leadXpOk=${leadXpOk} repairBtnOk=${repairBtnOk} bUpOk=${bUpOk} diffOk=${diffOk} tower5Ok=${tower5Ok} frostTowerOk=${frostTowerOk} sniperTowerOk=${sniperTowerOk} beaconOk=${beaconOk} ballistaOk=${ballistaOk} pikemanOk=${pikemanOk} raiderOk=${raiderOk} bannerOk=${bannerOk} dreadhornOk=${dreadhornOk} shrineOk=${shrineOk} kiteOk=${kiteOk} legibilityOk=${legibilityOk} edgeOk=${edgeOk} braceOk=${braceOk} sanctuaryOk=${sanctuaryOk} recipeOk=${recipeOk} talentOk=${talentOk} activeOk=${activeOk} wardOk=${wardOk} raceOk=${raceOk} championOk=${championOk} patrolOk=${patrolOk} queueOk=${queueOk} stanceOk=${stanceOk} mercCampOk=${mercCampOk} formationOk=${formationOk} qolOk=${qolOk} announceOk=${announceOk} itemsOk=${itemsOk} sellOk=${sellOk} heroSkillsOk=${heroSkillsOk} ultRevivalOk=${ultRevivalOk} autoReviveOk=${autoReviveOk} skillsAllOk=${skillsAllOk}(${castWins}/${castTries}) newHeroOk=${newHeroOk} dominatorOk=${dominatorOk} vortexOk=${vortexOk} drainOk=${drainOk} bleedOk=${bleedOk} rampageOk=${rampageOk} singularityOk=${singularityOk} ultSummonOk=${ultSummonOk} aspdOk=${aspdOk} runeOk=${runeOk} botShopOk=${botShopOk} activeItemOk=${activeItemOk} cheeseOk=${cheeseOk} fortifyOk=${fortifyOk} smokeOk=${smokeOk} activeRelayOk=${activeRelayOk} mobaOk=${mobaOk} riftConduitOk=${riftConduitOk} riftLordOk=${riftLordOk} botConduitOk=${botConduitOk} AI[towers=${eTowers},fighters=${eFighters},moving=${eMoving},heroes=${eHeroes}]${errs}`;
+  document.title = `TEST gold=${Math.floor(S.state.res[0].gold)} pUnits=${pU} status=${S.state.status} heroes=${heroes} fly=${fly} creeps=${creeps} boss=${boss} skmapOk=${skmapOk} campaignOk=${campaignOk} heroCarryOk=${heroCarryOk} raceUnitOk=${raceUnitOk} weatherOk=${weatherOk} todOk=${todOk} tdOk=${tdOk} enemiesOk=${enemiesOk} tdPowersOk=${tdPowersOk} tdSplitOk=${tdSplitOk} tdMenderOk=${tdMenderOk} tdMapsOk=${tdMapsOk} tdEndlessOk=${tdEndlessOk} towerTargetOk=${towerTargetOk} updateOk=${updateOk} settingsOk=${settingsOk} profileOk=${profileOk} achvOk=${achvOk} tipsOk=${tipsOk} abilOk=${abilOk} castOk=${castOk} flyH=${gwFlyH} itemOk=${itemOk} shopOk=${shopOk} obeliskOk=${obeliskOk} spireOk=${spireOk} alertOk=${alertOk} garrisonOk=${garrisonOk} xpDmgOk=${xpDmgOk} vetDmgOk=${vetDmgOk} xpBldOk=${xpBldOk} superOk=${superOk} campOk=${campOk} autoCastOk=${autoCastOk} leadXpOk=${leadXpOk} repairBtnOk=${repairBtnOk} bUpOk=${bUpOk} diffOk=${diffOk} tower5Ok=${tower5Ok} frostTowerOk=${frostTowerOk} sniperTowerOk=${sniperTowerOk} beaconOk=${beaconOk} ballistaOk=${ballistaOk} pikemanOk=${pikemanOk} raiderOk=${raiderOk} bannerOk=${bannerOk} dreadhornOk=${dreadhornOk} shrineOk=${shrineOk} kiteOk=${kiteOk} legibilityOk=${legibilityOk} edgeOk=${edgeOk} braceOk=${braceOk} sanctuaryOk=${sanctuaryOk} recipeOk=${recipeOk} talentOk=${talentOk} activeOk=${activeOk} wardOk=${wardOk} raceOk=${raceOk} championOk=${championOk} patrolOk=${patrolOk} queueOk=${queueOk} stanceOk=${stanceOk} mercCampOk=${mercCampOk} formationOk=${formationOk} qolOk=${qolOk} announceOk=${announceOk} itemsOk=${itemsOk} sellOk=${sellOk} heroSkillsOk=${heroSkillsOk} ultRevivalOk=${ultRevivalOk} autoReviveOk=${autoReviveOk} skillsAllOk=${skillsAllOk}(${castWins}/${castTries}) newHeroOk=${newHeroOk} dominatorOk=${dominatorOk} vortexOk=${vortexOk} drainOk=${drainOk} bleedOk=${bleedOk} rampageOk=${rampageOk} singularityOk=${singularityOk} ultSummonOk=${ultSummonOk} aspdOk=${aspdOk} runeOk=${runeOk} botShopOk=${botShopOk} activeItemOk=${activeItemOk} cheeseOk=${cheeseOk} fortifyOk=${fortifyOk} smokeOk=${smokeOk} activeRelayOk=${activeRelayOk} mobaOk=${mobaOk} riftConduitOk=${riftConduitOk} riftLordOk=${riftLordOk} botConduitOk=${botConduitOk} AI[towers=${eTowers},fighters=${eFighters},moving=${eMoving},heroes=${eHeroes}]${errs}`;
 }
 // re-apply camera focus last so ?foc wins over the hero-pick's auto-focus (debug screenshots)
 if (_foc){ const [fx,fz] = _foc.split(',').map(Number); if (!isNaN(fx)&&!isNaN(fz)) focusOn(fx, fz); }

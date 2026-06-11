@@ -107,7 +107,7 @@ export const CAMPAIGN = [
   },
   {
     id: 'riftfall', name: 'Падение Разлома', subtitle: 'Последний рубеж',
-    map: 'duel', race: 'human', enemyRace: 'orc', diff: 'warlord', weather: 'rain',
+    map: 'duel', race: 'human', enemyRace: 'orc', diff: 'warlord', weather: 'rain', tod: 'night',
     briefing: [
       'Разлом вот-вот поглотит королевство. Орда стоит между тобой и его сердцем.',
       'Выстой против трёх валов орды и обрушь вражескую Ратушу. Это решит исход войны.',
@@ -135,7 +135,7 @@ export const CAMPAIGN = [
   // ============ CHAPTER 2 — «Восход Орды» (Orc) ============
   {
     id: 'horde-blood', chapter: 'orc', name: 'Кровь и пепел', subtitle: 'Пепельные пустоши',
-    map: 'duel', race: 'orc', enemyRace: 'human', diff: 'recruit', weather: 'overcast',
+    map: 'duel', race: 'orc', enemyRace: 'human', diff: 'recruit', weather: 'overcast', tod: 'dawn',
     briefing: [
       'Люди жгут священные курганы Орды и гонят наш народ за Разлом.',
       'Собери боевую орду, напои топоры кровью и сровняй человеческую заставу с землёй.',
@@ -226,7 +226,7 @@ export const CAMPAIGN = [
   },
   {
     id: 'horde-rift', chapter: 'orc', name: 'Воля Разлома', subtitle: 'Сердце бури',
-    map: 'valley', race: 'orc', enemyRace: 'human', diff: 'warlord', weather: 'rain',
+    map: 'valley', race: 'orc', enemyRace: 'human', diff: 'warlord', weather: 'rain', tod: 'night',
     briefing: [
       'У самого Разлома собралось всё, что осталось от людских королевств. Это последняя битва.',
       'Выстой против трёх валов людей и сокруши их последнюю Ратушу — и Орда станет хозяином Разлома.',
@@ -324,7 +324,7 @@ export const CAMPAIGN = [
   },
   {
     id: 'eldara-reckoning', chapter: 'elf', name: 'Расплата', subtitle: 'Поля Стормгарда',
-    map: 'duel', race: 'elf', enemyRace: 'human', diff: 'veteran',
+    map: 'duel', race: 'elf', enemyRace: 'human', diff: 'veteran', tod: 'dusk',
     briefing: [
       'Лорд Стормгард не остановится, пока стоит его войско. Эльдара выносит приговор.',
       'Перебей 25 захватчиков и обрушь их Ратушу. Пусть люди запомнят: лес не прощает дважды.',

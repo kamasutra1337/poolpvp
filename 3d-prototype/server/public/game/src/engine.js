@@ -381,7 +381,7 @@ export function updateCamera(){
   camera.position.set(cam.focus.x + Math.sin(cam.yaw)*h, cam.focus.y + y, cam.focus.z + Math.cos(cam.yaw)*h);
   if (_shake > 0.002){ camera.position.x += (Math.random()-0.5)*_shake*2.4; camera.position.y += (Math.random()-0.5)*_shake*1.6; camera.position.z += (Math.random()-0.5)*_shake*2.4; }
   camera.lookAt(cam.focus);
-  sun.position.set(cam.focus.x+70, 105, cam.focus.z+50);
+  sun.position.set(cam.focus.x+_sunOff[0], _sunOff[1], cam.focus.z+_sunOff[2]);   // sun angle follows time-of-day (low at dawn/dusk → long shadows)
   sun.target.position.copy(cam.focus);
 }
 export function focusOn(x, z){ cam.focus.set(x, worldHeight(x,z), z); updateCamera(); }
@@ -423,6 +423,40 @@ const WX_PRESETS = {
 const WX_BOX = 230, WX_TOP = 40, WX_FLOOR = -4;   // emitter cube around the focus; particles fall TOP→FLOOR then recycle
 let _wxKind = 'clear', _wxLastT = 0, _rain = null, _snow = null;
 
+// ---- time of day: MODULATES the weather base (sun/hemi/sky/fog/bloom/water/sun-angle) ----
+// day = identity; dawn/dusk warm the light + drop the sun low (long shadows); night dims + cools +
+// pulls fog in + lifts bloom so emissive windows/crystals glow. Composed with weather in applyEnv().
+const TOD_PRESETS = {
+  day:   { sunC:null,      sunMul:1.0,  hemiMul:1.0,  sky:null,                              skyAmt:0,    fog:null,      fogAmt:0,    fogFarMul:1.0,  bloomAdd:0,    sunOff:[70,105,50],  waterMul:1.0  },
+  dawn:  { sunC:'#ffcaa0', sunMul:0.92, hemiMul:0.95, sky:['#b89ad8','#ffc6a0','#ffe6c8'],   skyAmt:0.52, fog:'#f0c6a8', fogAmt:0.42, fogFarMul:0.94, bloomAdd:0.06, sunOff:[95,36,-44],  waterMul:0.92 },
+  dusk:  { sunC:'#ff9a5a', sunMul:0.84, hemiMul:0.9,  sky:['#3a2c5a','#e8825a','#ffc890'],   skyAmt:0.58, fog:'#d98a64', fogAmt:0.5,  fogFarMul:0.9,  bloomAdd:0.1,  sunOff:[-95,40,44],  waterMul:0.88 },
+  night: { sunC:'#9fb4d8', sunMul:0.28, hemiMul:0.52, sky:['#0c1530','#16224a','#23365e'],   skyAmt:0.82, fog:'#141d36', fogAmt:0.78, fogFarMul:0.85, bloomAdd:0.22, sunOff:[60,110,40],  waterMul:0.55 },
+};
+let _todPhase = 'day';
+const _sunOff = [70, 105, 50];
+const _tmpc = new THREE.Color();
+// compose the active weather preset with the active time-of-day and write the whole environment.
+function applyEnv(){
+  const W = WX_PRESETS[_wxKind] || WX_PRESETS.clear;
+  const D = TOD_PRESETS[_todPhase] || TOD_PRESETS.day;
+  sun.color.set(W.sun[0]); if (D.sunC) sun.color.lerp(_tmpc.set(D.sunC), 0.62);
+  sun.intensity = W.sun[1] * D.sunMul;
+  hemi.intensity = W.hemi * D.hemiMul;
+  const su = [skyMat.uniforms.top, skyMat.uniforms.mid, skyMat.uniforms.bot];
+  for (let i=0;i<3;i++){ su[i].value.set(W.sky[i]); if (D.sky && D.skyAmt>0) su[i].value.lerp(_tmpc.set(D.sky[i]), D.skyAmt); }
+  scene.background.set(W.bg); if (D.sky) scene.background.lerp(_tmpc.set(D.sky[1]), D.skyAmt*0.7);
+  scene.fog.color.set(W.fog[0]); if (D.fog && D.fogAmt>0) scene.fog.color.lerp(_tmpc.set(D.fog), D.fogAmt);
+  scene.fog.near = W.fog[1]; scene.fog.far = W.fog[2] * D.fogFarMul;
+  bloom.strength = W.bloom + D.bloomAdd;
+  _sunOff[0]=D.sunOff[0]; _sunOff[1]=D.sunOff[1]; _sunOff[2]=D.sunOff[2];
+  // water takes the tod-tinted sky/sun, a darker body at night, and a sun-gated glint (moon shimmer)
+  const wSky = new THREE.Color(W.sky[1]); if (D.sky) wSky.lerp(_tmpc.set(D.sky[1]), D.skyAmt);
+  const wSun = sun.color.clone();
+  const wDeep = new THREE.Color(W.water[0]).multiplyScalar(D.waterMul);
+  const wShallow = new THREE.Color(W.water[1]).multiplyScalar(D.waterMul);
+  setWaterMood(wSky, wSun, W.precip==='rain' ? 1 : 0, W.water[2] * (0.35 + 0.65*D.sunMul), wDeep, wShallow);
+}
+
 function _precipTex(streak){
   const c = document.createElement('canvas'); c.width = c.height = 32; const g = c.getContext('2d');
   if (streak){                                   // rain: a tall soft vertical streak
@@ -461,19 +495,15 @@ function _reseed(sys){ const cx=cam.focus.x, cz=cam.focus.z, p=sys.geo.attribute
   sys.geo.attributes.position.needsUpdate=true;
 }
 export function setWeather(kind){
-  const p = WX_PRESETS[kind] ? kind : 'clear'; _wxKind = p; const W = WX_PRESETS[p];
-  scene.background.set(W.bg);
-  scene.fog.color.set(W.fog[0]); scene.fog.near = W.fog[1]; scene.fog.far = W.fog[2];
-  sun.color.set(W.sun[0]); sun.intensity = W.sun[1];
-  hemi.intensity = W.hemi;
-  skyMat.uniforms.top.value.set(W.sky[0]); skyMat.uniforms.mid.value.set(W.sky[1]); skyMat.uniforms.bot.value.set(W.sky[2]);
-  setWaterMood(W.sky[1], W.sun[0], W.precip==='rain' ? 1 : 0, W.water[2], W.water[0], W.water[1]);   // ponds reflect the current sky + sun, take the mood's body color + glint, and dimple in the rain
-  bloom.strength = W.bloom;
+  _wxKind = WX_PRESETS[kind] ? kind : 'clear'; const W = WX_PRESETS[_wxKind];
+  applyEnv();                                    // sky/fog/sun/hemi/bloom/bg/water = weather × time-of-day
   if (W.precip) _ensurePrecip();
   if (_rain){ _rain.points.visible = W.precip==='rain'; if (_rain.points.visible) _reseed(_rain); }
   if (_snow){ _snow.points.visible = W.precip==='snow'; if (_snow.points.visible) _reseed(_snow); }
 }
 export const getWeather = () => _wxKind;
+export function setTimeOfDay(phase){ _todPhase = TOD_PRESETS[phase] ? phase : 'day'; applyEnv(); updateCamera(); }   // re-light + move the sun to the new angle
+export const getTimeOfDay = () => _todPhase;
 function updateWeather(t){
   const sys = _wxKind==='rain' ? _rain : _wxKind==='snow' ? _snow : null;
   const dt = Math.min(0.05, t - _wxLastT); _wxLastT = t;
