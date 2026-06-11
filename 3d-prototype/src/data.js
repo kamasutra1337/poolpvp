@@ -156,7 +156,7 @@ export const ABILITIES = {
   rend:       { name:'Rend', icon:'🩸', cd:8, radius:6, dmg:30, kind:'bleed', bleedPct:0.05, unlock:1, color:'#c0392b', desc:'Tear nearby foes — damage + a heavy BLEED scaled to their max HP (shreds tanks)' },
   enslave:    { name:'Enslave', icon:'🕸', cd:20, radius:6, kind:'enslave', dur:8, unlock:1, color:'#a06ad0', desc:'MIND-CONTROL the nearest enemy unit (not heroes) for 8s — it fights for you, then reverts' },
   mindspike:  { name:'Mind Spike', icon:'🔮', cd:7, radius:6, dmg:56, kind:'damage', unlock:1, color:'#b98be0', desc:'A psychic burst — AoE magic damage' },
-  dominion:   { name:'Dominion', icon:'👁', cd:62, radius:12, dmg:90, kind:'storm', slow:0.4, slowT:3, stun:0.7, unlock:6, color:'#9a5ad0', desc:'ULTIMATE: a wave of domination — heavy AoE damage, slow & brief stun' },
+  dominion:   { name:'Dominion', icon:'👁', cd:50, radius:12, dmg:90, mana:200, kind:'storm', slow:0.4, slowT:3, stun:0.7, unlock:6, color:'#9a5ad0', desc:'ULTIMATE: a wave of domination — heavy AoE damage, slow & brief stun' },
   tempest:   { name:'Tempest',    icon:'✺', cd:32, radius:12, dmg:74, kind:'storm', stun:1.2, unlock:4, color:'#cfe8ff', desc:'ULTIMATE: a storm devastates a wide area' },
   // Nightshade
   volley:    { name:'Arrow Volley',icon:'➶', cd:8,  radius:7,  dmg:38, kind:'damage',          unlock:1, color:'#ffe0a0', desc:'Rain of arrows over an area' },

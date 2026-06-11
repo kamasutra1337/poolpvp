@@ -245,6 +245,10 @@ function driveBotHero(h, dt){
     }
   }
   if (h.heroClass==='seraph' && lowAlly){ botCast(h, lowAlly.mesh.position.x, lowAlly.mesh.position.z, ['heal','shield','buff']); }   // support: keep allies alive
+  if (h.heroClass==='dominator' && (h.cds.enslave||0)<=0 && (h.skillLvl.enslave||0)>=1){          // Dominator: enslave the nearest enemy minion (its signature — botCast can't reach it via OFFENSIVE)
+    let v=null, vd=10; for (const o of S.entities){ if (!o.alive || o.kind!=='unit' || o.owner===h.owner || o.owner===NEUTRAL || o.isHero || o.type==='worker' || o.isBoss || (o.maxHp||0)>220 || o._mcT>0) continue;
+      const d=Math.hypot(o.mesh.position.x-hx, o.mesh.position.z-hz); if (d<vd){ vd=d; v=o; } }
+    if (v) S.castAbility(h, 'enslave', v.mesh.position.x, v.mesh.position.z); }
   // back off if outnumbered (tanks hold the line)
   if (foeHero && enemies > allies+1 && h.heroClass!=='guardian' && h.hp < h.maxHp*0.6){ S.cmdMove([h], own.x, own.z, false); return; }
   // strong, unthreatened bots dive the jungle boss for the Aegis (free team revive — DOTA Roshan)
@@ -1361,13 +1365,15 @@ if (_test){
   const skillsAllOk = castTries===(27 + 9*ULTIMATE_PICKS.length) && castWins===castTries && (window.__errs||[]).length===_errBefore;
   // NEW ROLE HEROES: each new class's 3 abilities must cast cleanly
   let newTries=0, newWins=0; const _eN=(window.__errs||[]).length;
+  const _nhLeak=[];
   for (const cls of ['guardian','seraph','reaper','gunner','bruiser','sorceress','beastmaster','juggernaut','oracle','pyromancer','harbinger','revenant','ravager','dominator']){
     const nh = S.spawnUnit('hero', PLAYER, PB.x-34, PB.z-34, cls); nh.level=5; nh.maxMana=9e6; nh.mana=9e6;
-    const tgt = S.spawnUnit('soldier', ENEMY, PB.x-31, PB.z-34); tgt.maxHp=tgt.hp=9e6;
+    const tgt = S.spawnUnit('soldier', ENEMY, PB.x-31, PB.z-34); tgt.maxHp=tgt.hp=9e6; _nhLeak.push(nh, tgt);
     for (const id of (HERO_CLASSES[cls].abilities||[])){ nh._leap=null; nh.cds[id]=0; nh.skillLvl[id]=4;
       newTries++; if (S.castAbility(nh, id, tgt.mesh.position.x, tgt.mesh.position.z)) newWins++; }
   }
   const newHeroOk = newTries===42 && newWins===42 && (window.__errs||[]).length===_eN;
+  for (const u of _nhLeak) u.alive=false;   // despawn the fixtures so they don't leak into the N-frame sim
   // DOMINATOR Enslave: mind-control flips an enemy unit's owner, then it reverts
   let dominatorOk=false; { const _eDm=(window.__errs||[]).length;
     const dm = S.spawnUnit('hero', PLAYER, PB.x-66, PB.z-120, 'dominator'); dm.maxMana=9e6; dm.mana=9e6; dm.skillLvl={enslave:1}; dm.cds={};

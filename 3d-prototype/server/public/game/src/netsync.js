@@ -129,6 +129,7 @@ function onSnapshot(d){                       // PEER: ALL heroes (incl. own HP/
     for (const s of d.c){ seen.add(s.n);
       let g = ghostByCid(s.n);
       if (!g){ g = S.spawnGhostCreep(s.t, s.o, s.x, s.z); g._cid = s.n; }   // a creep we haven't seen yet → spawn its ghost
+      if (g.owner !== s.o) g.owner = s.o;   // host changed its allegiance (e.g. Enslave mind-control) → mirror the owner so minimap/side stay consistent
       g._netTarget = { x:s.x, z:s.z, r:s.r };
       if (s.h != null){ if (s.h < g.hp - 0.5) S.hitReact(g, null); g.hp = Math.max(0, s.h); if (s.h > g.maxHp) g.maxHp = s.h; }   // host damaged it → flinch
     }

@@ -798,6 +798,7 @@ function creditKill(owner){
 }
 function die(e, killer){
   if (!e.alive) return; e.alive = false;
+  if (e._mcT>0 && e._origOwner!=null){ e.owner = e._origOwner; e._mcT = 0; }   // an enslaved unit dies as its TRUE faction → correct loss-count / neutral drops / bounty / kill credit
   if (e.type==='tower' && e.garrison && e.garrison.length) cmdUngarrison(e);   // sheltered units escape
   if (e._td && state.mode==='td'){                              // Tower Defense: a slain marcher pays gold + counts as a stat kill
     state.res[PLAYER].gold += e._tdBounty || 8; state.stats.kills++;
@@ -1269,13 +1270,15 @@ export function castAbility(h, id, x, z){
         if (dxz(o.mesh.position, x, z) <= R){ o.shield = Math.max(o.shield||0, ab.shield); if (ab.heal) o.hp=Math.min(o.maxHp, o.hp+ab.heal);
           FX.burst(o.mesh.position.clone().setY(o.mesh.position.y+1.4), ab.color, 7, 2.5, 3); } }
       sfx('done');
-    } else if (ab.kind==='enslave'){                        // ENSLAVE: mind-control the nearest enemy/neutral non-hero unit — it fights for the caster, then reverts
-      let best=null, bd=R; for (const o of entities){ if (!o.alive || o.kind!=='unit' || o.owner===h.owner || o.isHero || o.type==='worker' || o.isBoss || o._mcT>0 || o._netGhost) continue;
+    } else if (ab.kind==='enslave'){                        // ENSLAVE: mind-control the nearest ENEMY non-hero unit (not neutrals, not elites >220hp) — it fights for the caster, then reverts
+      let best=null, bd=R; for (const o of entities){ if (!o.alive || o.kind!=='unit' || o.owner===h.owner || o.owner===NEUTRAL || o.isHero || o.type==='worker' || o.isBoss || (o.maxHp||0)>220 || o._mcT>0 || o._netGhost || o.inTower) continue;
         const d=dxz(o.mesh.position, x, z); if (d<bd){ bd=d; best=o; } }
       if (best){ best._origOwner = best.owner; best.owner = h.owner; best._mcT = ab.dur||8; best.target=null; best.st='idle'; best.stance='aggressive';
+        for (const o of entities){ if (o.target===best && o.owner===h.owner) o.target=null; }   // stop allies already mid-attack on it
+        recomputeFood(); reskinUnit(best, best.race);   // re-bucket supply + recolour to the caster's faction so the player can tell
         FX.pillar(best.mesh.position.x, worldHeight(best.mesh.position.x,best.mesh.position.z), best.mesh.position.z, ab.color, 4, 0.9, 1.3);
-        FX.burst(best.mesh.position.clone().setY(best.mesh.position.y+1.5), ab.color, 18, 3, 4); }
-      sfx('zap');
+        FX.burst(best.mesh.position.clone().setY(best.mesh.position.y+1.5), ab.color, 18, 3, 4); sfx('zap'); }
+      else { h.mana = Math.min(h.maxMana||9e9, (h.mana||0)+manaCost); h.cds[id]=0; }   // no valid target → refund the mana & cooldown (wasted cast)
     }
   };
   if (ab.kind==='hook'){                                    // HARPOON: yank the nearest enemy to the hero (Scorpion "get over here")
@@ -1320,7 +1323,7 @@ function checkKeeps(owner){
 
 function attackTargetOf(e, dt){
   // melee/ranged hit
-  let t = e.target; if (!t || !t.alive || t._invis>0){ e.target=null; return; }   // a target that turns invisible is lost (can't keep hitting it)
+  let t = e.target; if (!t || !t.alive || t._invis>0 || t.owner===e.owner){ e.target=null; return; }   // lost target: dead, invisible, or now an ally (e.g. just enslaved)
   // KITE (shoot-and-scoot): a ranged unit backs away from a melee threat that closes inside its stand-off, firing between steps.
   // This makes ranged units kite slow melee (soldier/pikeman can't catch them) while a fast Raider still runs them down.
   if (e.atk==='ranged' && e.stance!=='hold' && e.stance!=='brace'){
@@ -1778,7 +1781,7 @@ function updateUnit(u, dt){
   u._moved = false;   // set true by stepTo only when the unit actually advances → drives the walk cycle (not separation jitter)
   if (u._combatT>0) u._combatT -= dt;   // tick down the in-combat timer (gates the Shrine heal-aura)
   if (u._mcT>0){ u._mcT -= dt;          // ENSLAVE mind-control: fights for the caster, then reverts to its original owner
-    if (u._mcT<=0){ u._mcT=0; u.owner=u._origOwner; u.target=null; u.st='idle'; FX.burst(u.mesh.position.clone().setY(u.mesh.position.y+1.4), '#a06ad0', 10, 2, 3); }
+    if (u._mcT<=0){ u._mcT=0; u.owner=u._origOwner; u.target=null; u.st='idle'; recomputeFood(); reskinUnit(u, u.race); FX.burst(u.mesh.position.clone().setY(u.mesh.position.y+1.4), '#a06ad0', 10, 2, 3); }
     else if (Math.random()<dt*2) FX.burst(u.mesh.position.clone().setY(u.mesh.position.y+1.2), '#b98be0', 1, 1.4, 2); }
   if (u._invis > 0){ u._invis -= dt;    // Smoke of Deceit stealth (ticked BEFORE the _leap/_pull early-returns so it still decays/reveals while hooked or mid-leap)
     if (u._invis > 0){
