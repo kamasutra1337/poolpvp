@@ -1,1 +1,1 @@
-{ "version": "1.5.7", "build": 20260721, "notes": "Online: peer active-item relay — a non-host players actives (Smoke, potions, blink, wards) now take effect authoritatively in online matches. Plus the full Smoke of Deceit stealth from 1.5.6." }
+{ "version": "1.5.8", "build": 20260722, "notes": "New hero Dominator — Enslave mind-controls an enemy unit to fight for you, then it reverts. Plus Mind Spike & the Dominion ultimate. A control/conversion archetype." }
