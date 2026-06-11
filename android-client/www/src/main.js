@@ -68,6 +68,13 @@ const SKIRMISH_MAPS = {
     camps:[['creep',-40,40,3],['creep',40,-40,3],['creep',0,-20,2],['boss',0,16,1]],
     merchants:[[56,56],[-56,-56]], obelisks:[['war',0,-44],['gold',44,18],['sight',-44,-18]],
     mercCamps:[[50,-50],[-50,50]], superMines:[[64,-64],[-64,64]] },
+  ironpass: { key:'ironpass', name:'Ironpass', size:'Medium',
+    desc:'Combat-focused — close bases, a central Behemoth guarding TWIN War Obelisks; few mines, all about the fight',
+    pb:{x:-84,z:84}, eb:{x:84,z:-84},
+    nodes:[['gold',0,20],['gold',0,-20],['wood',16,-6],['wood',-16,6]],
+    camps:[['creep',-30,30,3],['creep',30,-30,3],['boss',0,0,1]],
+    merchants:[[44,44],[-44,-44]], obelisks:[['war',0,-28],['war',0,28],['sight',28,-28]],
+    mercCamps:[[40,-40],[-40,40]], superMines:[] },
 };
 let chosenSkirmishMap = 'valley', _builtSkirmishMap = null;
 function buildSkirmishBase(o, B, mirror){
@@ -1009,7 +1016,7 @@ function showHeroPick(){
   }
   const skRow = $sec('hp-skmap');
   if (skRow){ skRow.innerHTML = '';
-    for (const mk of ['duel','valley','frontier','goldrush']){ const M = SKIRMISH_MAPS[mk];
+    for (const mk of ['duel','valley','frontier','goldrush','ironpass']){ const M = SKIRMISH_MAPS[mk];
       optBtn(skRow, mk===chosenSkirmishMap, `${M.name} · ${M.size}`, M.desc, () => { chosenSkirmishMap = mk; }); } }
   const tdRow = $sec('hp-tdmap');
   if (tdRow){ tdRow.innerHTML = '';
@@ -1547,6 +1554,18 @@ if (_test){
     if (near && far && t1 && t2){ const a=t1.hp, b=t2.hp; S.dealDamage(t1,20,near); S.dealDamage(t2,20,far); dmgUp = (a-t1.hp) > (b-t2.hp); }
     bannerOk = auraOn && dmgUp && (window.__errs||[]).length===_eBn;
     [bn,near,far,t1,t2].forEach(e=>{ if (e) e.alive=false; }); }
+  // DREADHORN: debuff aura → nearby ENEMIES take more damage; out-of-range enemies don't
+  let dreadhornOk=false; { const _eDh=(window.__errs||[]).length;
+    const dh   = S.spawnUnit('dreadhorn', PLAYER, PB.x-66, PB.z-94);
+    const dnear= S.spawnUnit('soldier', ENEMY, PB.x-63, PB.z-94);   // enemy inside the debuff aura
+    const dfar = S.spawnUnit('soldier', ENEMY, PB.x-66, PB.z-118);  // enemy out of range
+    S.applyAuras();
+    const auraOn = !!dh && (dnear._vuln||0) >= 0.13 && (dfar._vuln||0) === 0;
+    let dmgUp=false;
+    const datk = S.spawnUnit('soldier', PLAYER, PB.x-60, PB.z-94);
+    if (dnear && dfar && datk){ const a=dnear.hp, b=dfar.hp; S.dealDamage(dnear,20,datk); S.dealDamage(dfar,20,datk); dmgUp=(a-dnear.hp)>(b-dfar.hp); }
+    dreadhornOk = auraOn && dmgUp && (window.__errs||[]).length===_eDh;
+    [dh,dnear,dfar,datk].forEach(e=>{ if (e) e.alive=false; }); }
   // SHRINE OF VIGOR: a built structure passively regenerates nearby friendly units (heal aura)
   let shrineOk=false; { const _eSh=(window.__errs||[]).length;
     const sh = S.spawnBuilding('shrine', PLAYER, PB.x-66, PB.z-58, true);   // instant-built
@@ -1681,7 +1700,7 @@ if (_test){
       bh.alive=false; } }
   // SKIRMISH MAPS: every map def builds cleanly with both keeps + its features, no errors
   let skmapOk=false; { const _eSk=(window.__errs||[]).length; let ok=true;
-    for (const mk of ['duel','valley','frontier','goldrush']){ const def=SKIRMISH_MAPS[mk]; S.state.mode='skirmish'; S.resetWorld(); resetAI();
+    for (const mk of ['duel','valley','frontier','goldrush','ironpass']){ const def=SKIRMISH_MAPS[mk]; S.state.mode='skirmish'; S.resetWorld(); resetAI();
       try { buildSkirmishMap(def); } catch(e){ ok=false; }
       const pk=S.buildings().some(b=>b.owner===PLAYER&&b.type==='keep'), ek=S.buildings().some(b=>b.owner===ENEMY&&b.type==='keep');
       const camps=(def.camps||[]).length, mines=S.nodes.filter(n=>n.rich).length;
@@ -1801,7 +1820,7 @@ if (_test){
     achvOk = ACHIEVEMENTS.length>=6 && getAchievements().has('firstwin'); }
   // TIPS: rotating hero-pick hints — catalog populated & localized lookup returns a real string
   let tipsOk=false; { tipsOk = TIPS.length>=10 && typeof tipText(0)==='string' && tipText(0).length>8 && tipText(TIPS.length)===tipText(0); }   // index wraps
-  document.title = `TEST gold=${Math.floor(S.state.res[0].gold)} pUnits=${pU} status=${S.state.status} heroes=${heroes} fly=${fly} creeps=${creeps} boss=${boss} skmapOk=${skmapOk} tdOk=${tdOk} enemiesOk=${enemiesOk} tdPowersOk=${tdPowersOk} tdSplitOk=${tdSplitOk} tdMenderOk=${tdMenderOk} tdMapsOk=${tdMapsOk} tdEndlessOk=${tdEndlessOk} towerTargetOk=${towerTargetOk} updateOk=${updateOk} settingsOk=${settingsOk} profileOk=${profileOk} achvOk=${achvOk} tipsOk=${tipsOk} abilOk=${abilOk} castOk=${castOk} flyH=${gwFlyH} itemOk=${itemOk} shopOk=${shopOk} obeliskOk=${obeliskOk} spireOk=${spireOk} alertOk=${alertOk} garrisonOk=${garrisonOk} xpDmgOk=${xpDmgOk} vetDmgOk=${vetDmgOk} xpBldOk=${xpBldOk} superOk=${superOk} campOk=${campOk} autoCastOk=${autoCastOk} leadXpOk=${leadXpOk} repairBtnOk=${repairBtnOk} bUpOk=${bUpOk} diffOk=${diffOk} tower5Ok=${tower5Ok} frostTowerOk=${frostTowerOk} sniperTowerOk=${sniperTowerOk} ballistaOk=${ballistaOk} pikemanOk=${pikemanOk} raiderOk=${raiderOk} bannerOk=${bannerOk} shrineOk=${shrineOk} kiteOk=${kiteOk} legibilityOk=${legibilityOk} edgeOk=${edgeOk} braceOk=${braceOk} sanctuaryOk=${sanctuaryOk} recipeOk=${recipeOk} talentOk=${talentOk} activeOk=${activeOk} wardOk=${wardOk} raceOk=${raceOk} championOk=${championOk} patrolOk=${patrolOk} queueOk=${queueOk} stanceOk=${stanceOk} mercCampOk=${mercCampOk} formationOk=${formationOk} qolOk=${qolOk} announceOk=${announceOk} itemsOk=${itemsOk} sellOk=${sellOk} heroSkillsOk=${heroSkillsOk} ultRevivalOk=${ultRevivalOk} autoReviveOk=${autoReviveOk} skillsAllOk=${skillsAllOk}(${castWins}/${castTries}) newHeroOk=${newHeroOk} vortexOk=${vortexOk} drainOk=${drainOk} bleedOk=${bleedOk} rampageOk=${rampageOk} singularityOk=${singularityOk} ultSummonOk=${ultSummonOk} aspdOk=${aspdOk} runeOk=${runeOk} botShopOk=${botShopOk} activeItemOk=${activeItemOk} cheeseOk=${cheeseOk} fortifyOk=${fortifyOk} mobaOk=${mobaOk} riftConduitOk=${riftConduitOk} riftLordOk=${riftLordOk} botConduitOk=${botConduitOk} AI[towers=${eTowers},fighters=${eFighters},moving=${eMoving},heroes=${eHeroes}]${errs}`;
+  document.title = `TEST gold=${Math.floor(S.state.res[0].gold)} pUnits=${pU} status=${S.state.status} heroes=${heroes} fly=${fly} creeps=${creeps} boss=${boss} skmapOk=${skmapOk} tdOk=${tdOk} enemiesOk=${enemiesOk} tdPowersOk=${tdPowersOk} tdSplitOk=${tdSplitOk} tdMenderOk=${tdMenderOk} tdMapsOk=${tdMapsOk} tdEndlessOk=${tdEndlessOk} towerTargetOk=${towerTargetOk} updateOk=${updateOk} settingsOk=${settingsOk} profileOk=${profileOk} achvOk=${achvOk} tipsOk=${tipsOk} abilOk=${abilOk} castOk=${castOk} flyH=${gwFlyH} itemOk=${itemOk} shopOk=${shopOk} obeliskOk=${obeliskOk} spireOk=${spireOk} alertOk=${alertOk} garrisonOk=${garrisonOk} xpDmgOk=${xpDmgOk} vetDmgOk=${vetDmgOk} xpBldOk=${xpBldOk} superOk=${superOk} campOk=${campOk} autoCastOk=${autoCastOk} leadXpOk=${leadXpOk} repairBtnOk=${repairBtnOk} bUpOk=${bUpOk} diffOk=${diffOk} tower5Ok=${tower5Ok} frostTowerOk=${frostTowerOk} sniperTowerOk=${sniperTowerOk} ballistaOk=${ballistaOk} pikemanOk=${pikemanOk} raiderOk=${raiderOk} bannerOk=${bannerOk} dreadhornOk=${dreadhornOk} shrineOk=${shrineOk} kiteOk=${kiteOk} legibilityOk=${legibilityOk} edgeOk=${edgeOk} braceOk=${braceOk} sanctuaryOk=${sanctuaryOk} recipeOk=${recipeOk} talentOk=${talentOk} activeOk=${activeOk} wardOk=${wardOk} raceOk=${raceOk} championOk=${championOk} patrolOk=${patrolOk} queueOk=${queueOk} stanceOk=${stanceOk} mercCampOk=${mercCampOk} formationOk=${formationOk} qolOk=${qolOk} announceOk=${announceOk} itemsOk=${itemsOk} sellOk=${sellOk} heroSkillsOk=${heroSkillsOk} ultRevivalOk=${ultRevivalOk} autoReviveOk=${autoReviveOk} skillsAllOk=${skillsAllOk}(${castWins}/${castTries}) newHeroOk=${newHeroOk} vortexOk=${vortexOk} drainOk=${drainOk} bleedOk=${bleedOk} rampageOk=${rampageOk} singularityOk=${singularityOk} ultSummonOk=${ultSummonOk} aspdOk=${aspdOk} runeOk=${runeOk} botShopOk=${botShopOk} activeItemOk=${activeItemOk} cheeseOk=${cheeseOk} fortifyOk=${fortifyOk} mobaOk=${mobaOk} riftConduitOk=${riftConduitOk} riftLordOk=${riftLordOk} botConduitOk=${botConduitOk} AI[towers=${eTowers},fighters=${eFighters},moving=${eMoving},heroes=${eHeroes}]${errs}`;
 }
 // re-apply camera focus last so ?foc wins over the hero-pick's auto-focus (debug screenshots)
 if (_foc){ const [fx,fz] = _foc.split(',').map(Number); if (!isNaN(fx)&&!isNaN(fz)) focusOn(fx, fz); }

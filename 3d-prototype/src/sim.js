@@ -702,6 +702,7 @@ export function dealDamage(t, dmg, attacker){
   let eff = dmg * mul;
   if (t.kind==='unit') eff -= ((state.upg[t.owner]&&state.upg[t.owner].armor)||0) * FORGE_UP.armorBonus;  // researched armour
   if (t.stance==='brace' && t.kind==='unit') eff *= 0.7;   // Phalanx Brace: a braced unit holds ground and takes 30% less damage
+  if (t._vuln) eff *= (1 + t._vuln);                        // Dreadhorn vulnerability aura: the target takes more damage
   if (attacker){                                  // percentage damage buffs ADD together (so they don't compound multiplicatively on top of forge+veterancy)
     let pct = 0;
     if (state.warBuff[attacker.owner]) pct += (OBELISK.war.dmgMul - 1);   // held War Obelisk (+15%)
@@ -1679,15 +1680,17 @@ export function updateSim(dt){
 // recomputed every tick BEFORE combat; strongest aura wins (no stacking); workers/heroes don't benefit.
 export function applyAuras(){
   const us = units();
-  for (const u of us) u._auraDmg = 0;
+  for (const u of us){ u._auraDmg = 0; u._vuln = 0; }   // _auraDmg = ally damage buff (Banneret) · _vuln = enemy vulnerability (Dreadhorn)
   for (const src of us){
     const cfg = UNIT[src.type] && UNIT[src.type].aura;
     if (!cfg || !src.alive || src.inTower) continue;   // a garrisoned (sheltered) aura unit doesn't project onto the field
     const r2 = cfg.range * cfg.range;
     for (const u of us){
-      if (u===src || u.owner!==src.owner || u.type==='worker' || u.isHero || u.inTower) continue;
+      if (u===src || u.inTower) continue;
       const dx = u.mesh.position.x - src.mesh.position.x, dz = u.mesh.position.z - src.mesh.position.z;
-      if (dx*dx + dz*dz <= r2) u._auraDmg = Math.max(u._auraDmg, cfg.dmg);
+      if (dx*dx + dz*dz > r2) continue;
+      if (cfg.dmg && u.owner===src.owner && u.type!=='worker' && !u.isHero) u._auraDmg = Math.max(u._auraDmg, cfg.dmg);   // buff allied fighters
+      if (cfg.debuff && u.owner!==src.owner) u._vuln = Math.max(u._vuln, cfg.debuff);                                     // weaken nearby enemies (incl. neutrals)
     }
   }
 }
