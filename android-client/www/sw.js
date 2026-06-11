@@ -1,6 +1,6 @@
 // minimal service worker: enables PWA install + offline fallback (network-first, cache the shell)
 // CACHE name carries the build — bump it (and version.json + window.APP_BUILD) every release so old caches purge on update
-const CACHE = 'strategy-online-v20260728';
+const CACHE = 'strategy-online-v20260729';
 const SHELL = ['./', './index.html', './manifest.json'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).catch(()=>{})); self.skipWaiting(); });
 self.addEventListener('activate', e => { e.waitUntil((async () => {
