@@ -421,6 +421,25 @@ export function checkOverlay(){
     $('ov-board').innerHTML = '';
     $('overlay').style.display='flex'; stopAmbient(); sfx(won?'victory':'defeat'); return;
   }
+  // Campaign: mission-aware victory / defeat screen (objectives-driven win/lose)
+  if (S.state.mode==='campaign' && S.state.campaign){
+    const c = S.state.campaign, won = S.state.status==='won', ru = (typeof getLang==='function' && getLang()==='ru');
+    const missionKills = Math.max(0, S.state.stats.kills - (c.startKills||0));   // per-mission delta (stats.kills is a lifetime/session counter, never reset by resetWorld)
+    recordMatch({ won, kills: missionKills });
+    $('ov-title').textContent = won ? (ru?'МИССИЯ ПРОЙДЕНА':'MISSION COMPLETE') : (ru?'МИССИЯ ПРОВАЛЕНА':'MISSION FAILED');
+    $('ov-title').style.color = won ? '#7fe0a0' : '#ff7a6a';
+    $('ov-sub').textContent = `${c.name} · ${ru?'убито':'kills'} ${missionKills} · ${Math.floor(S.state.time)}s`;
+    const guide = won
+      ? (c.last ? (ru?'🏆 Кампания пройдена! Война выиграна.':'🏆 Campaign complete! The war is won.')
+                : (ru?`Открыта миссия ${c.idx+2}.`:`Mission ${c.idx+2} unlocked.`))
+      : (ru?'Перегруппируйся и попробуй снова.':'Regroup and try again.');
+    const action = won
+      ? (c.last ? '' : `<button class="cp-btn cp-go" onclick="window.__cpNext&&window.__cpNext()">${ru?'Следующая миссия ⚔':'Next mission ⚔'}</button>`)
+      : `<button class="cp-btn cp-go" onclick="window.__cpRetry&&window.__cpRetry()">${ru?'Заново ⟲':'Retry ⟲'}</button>`;
+    $('ov-rank').innerHTML = `${guide}${action ? `<div class="cp-btnrow">${action}</div>` : ''}`;
+    $('ov-board').innerHTML = '';   // the generic #ov-btn ("Play again" → reload) remains as the "to menu" fallback
+    $('overlay').style.display='flex'; stopAmbient(); sfx(won?'victory':'defeat'); return;
+  }
   // status is set from team A's view ('won' = team A razed B). A team-B (PvP) local player sees it flipped.
   const win = S.state.status === (S.state.myOwner===ENEMY ? 'lost' : 'won');
   recordMatch({ won: win, kills: S.state.stats.kills });   // lifetime profile

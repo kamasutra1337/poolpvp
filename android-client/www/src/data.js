@@ -511,6 +511,8 @@ export const GAME_MODES = {
               desc:'DOTA-style — pick one hero, push 3 lanes of towers, raze the enemy Ancient. Pre-built towers + Town Halls only' },
   td:       { name:'Tower Defense', heroesOnly:false, canBuild:true, lanes:1, win:'survive',
               desc:'Build towers along the road and stop waves of monsters marching to your Core. Survive all waves!' },
+  campaign: { name:'Campaign', heroesOnly:false, canBuild:true, lanes:0, win:'objectives',
+              desc:'Scripted single-player missions — briefings, objectives and timed events. A story across five battles.' },
 };
 export const DEFAULT_MODE = 'skirmish';
 

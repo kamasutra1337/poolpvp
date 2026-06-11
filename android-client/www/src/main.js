@@ -18,6 +18,7 @@ import { t, getLang, toggleLang, setLang } from './i18n.js';
 import { updateFx, updateHealthBars, burst as fxBurst, shockwave as fxShock, floatText as fxFloat } from './fx.js';
 import { startAudio, startAmbient, toggleMute, isMuted, sfx, getVolume, setVolume } from './audio.js';
 import { loadAssets, animateCharacters, randTree, randRock } from './assets.js';
+import { CAMPAIGN, campaignProgress, markMissionComplete, isMissionUnlocked, objectivesHTML } from './campaign.js';
 
 controls.onSelect = updateCard;
 
@@ -633,6 +634,7 @@ function frame(now){
       updateAI(dt);
       updateMoba(dt);
       updateTd(dt);                // Tower Defense: spawn waves, track lives & win/lose
+      tickCampaign(dt);            // Campaign: timed triggers + objective/fail evaluation (owns win/lose in campaign mode)
       netsync.updateNetSync(dt);   // online: overlay remote heroes' network positions (no-op offline)
       updateTargetLock();          // spinning lock ring on the hero's current attack target
       tickCamShake(dt);            // decay + apply camera shake from big hits/ultimates
@@ -644,6 +646,7 @@ function frame(now){
     if (fogT > 0.12){ fogT = 0; updateFog(); }
     hudT += dt;
     if (hudT > 0.18){ hudT = 0; updateTop(); drawMini(); updateCard(); checkOverlay(); checkAlert(); renderAnnounce(); updateRallyFlag(); updateHeroBtn(); updateTalentPopup();
+      renderObjectives();   // self-hides when not in campaign → panel never lingers after leaving a mission
       hudx.renderKillFeed(); hudx.renderTeamHP(); hudx.renderScoreboard(); hudx.renderHeroHUD(); hudx.updateVignette();
       if (S.state.mode==='moba' && S.state.status!=='play' && net.isOnline() && S.state.netMatch && !_resultSent){   // any client reports the winner once (consistent via building-sync); server dedups + ignores if the host already did
         _resultSent = true; net.sendResult(S.state.status==='won' ? 'A' : 'B'); } }
@@ -668,12 +671,13 @@ function closeGameMenu(){ if (_gm){ S.state.paused = false; _gm.classList.remove
   const mb = document.getElementById('menubtn');
   if (mb) mb.onclick = () => (_gm && _gm.classList.contains('show')) ? closeGameMenu() : openGameMenu();
   const r = document.getElementById('gm-resume'); if (r) r.onclick = closeGameMenu;
-  const re = document.getElementById('gm-restart'); if (re) re.onclick = () => { closeGameMenu(); chooseHero(chosenMode==='td' ? (selectedHero||'warden') : selectedHero); };   // rebuild the current mode/map
+  const re = document.getElementById('gm-restart'); if (re) re.onclick = () => { closeGameMenu(); chosenMode==='campaign' ? chooseMission(chosenMission) : chooseHero(chosenMode==='td' ? (selectedHero||'warden') : selectedHero); };   // rebuild the current mode/map
   const q = document.getElementById('gm-quit'); if (q) q.onclick = () => {   // back to the mode/hero select
-    closeGameMenu(); setMobilePlaying(false); document.body.classList.remove('mode-skirmish','mode-moba','mode-td');
+    closeGameMenu(); setMobilePlaying(false); document.body.classList.remove('mode-skirmish','mode-moba','mode-td','mode-campaign');
     clearTdRoad(); tdActive = false; showHeroPick();
   };
-  addEventListener('keydown', e => { if (e.key==='Escape' && document.getElementById('heropick').style.display==='none')
+  addEventListener('keydown', e => { if (e.key==='Escape' && document.getElementById('heropick').style.display==='none'
+      && document.getElementById('briefing').style.display==='none')   // never toggle the pause menu while a mission briefing is open (it would unpause the sim behind the briefing card)
     (_gm && _gm.classList.contains('show')) ? closeGameMenu() : openGameMenu(); });   // Esc toggles (only during a match)
 }
 // ---------------- settings panel (volume / mute / language) — opened from the pause menu ----------------
@@ -744,7 +748,8 @@ const _langBtn = document.getElementById('langbtn'); if (_langBtn) _langBtn.oncl
 let chosenDiff = 'captain', chosenRace = 'human', chosenMode = 'skirmish', chosenUlt = 'valorleap', _matchRoster = null, selectedHero = 'warden';
 function chooseHero(ck){
   S.state.mode = chosenMode;
-  document.body.classList.remove('mode-skirmish','mode-moba','mode-td');   // per-mode UI: RTS/TD keep the command card; only MOBA gets the hero joystick/skillbar
+  S.state.campaign = null;   // leaving any prior campaign mission → no stale objective/overlay state
+  document.body.classList.remove('mode-skirmish','mode-moba','mode-td','mode-campaign');   // per-mode UI: RTS/TD keep the command card; only MOBA gets the hero joystick/skillbar
   document.body.classList.add('mode-' + chosenMode);
   if (chosenMode!=='td'){ clearTdRoad(); tdActive = false; }   // leaving TD → remove the painted road + stop wave logic
   if (chosenMode==='moba'){ S.resetWorld(); resetAI(); buildMobaMap(); }   // swap the skirmish world for the lane map
@@ -818,6 +823,147 @@ function showModeHint(mode){
   if (_hintTimer) clearTimeout(_hintTimer);
   _hintTimer = setTimeout(hide, 11000);   // auto-dismiss after 11s
 }
+// ============ CAMPAIGN (single-player scripted missions) ============
+let chosenMission = 0;
+// live-entity counters used by objective/fail evaluation (read S.entities directly — robust to any creation path)
+const enemyKeepCount   = () => S.entities.filter(e => e.kind==='building' && e.owner===ENEMY  && e.type==='keep' && e.alive).length;
+const playerKeepCount  = () => S.entities.filter(e => e.kind==='building' && e.owner===PLAYER && e.type==='keep' && e.alive).length;
+const playerBuildingN  = ty => S.entities.filter(e => e.kind==='building' && e.owner===PLAYER && e.type===ty && e.alive).length;
+const playerUnitN      = ty => S.entities.filter(e => e.kind==='unit' && e.owner===PLAYER && e.type===ty && e.alive).length;
+
+// spawn a list of [{type,n}] for `owner` clustered near a base point, nudged by `dir` (-1 player side / +1 enemy side)
+function spawnForce(list, owner, base, dir){
+  if (!list) return; let i = 0;
+  for (const grp of list){ for (let k=0;k<grp.n;k++){
+    const x = base.x + dir*5 + (i%4-1.5)*3.2, z = base.z + (Math.floor(i/4)+1)*3.2*dir;
+    S.spawnUnit(grp.type, owner, x, z); i++;
+  } }
+}
+function initCampaignRuntime(def, idx){
+  return { idx, id:def.id, def, t:0, startKills:S.state.stats.kills, total:CAMPAIGN.length,
+    name:def.name, last:(idx >= CAMPAIGN.length-1),
+    objs:(def.objectives||[]).map(o=>({ spec:o, done:false })),
+    fails:(def.fail||[]).map(f=>({ spec:f, failed:false })),
+    fired:{}, result:null };
+}
+// START a campaign mission — mirrors chooseHero's skirmish path, then layers preset forces + objectives
+function chooseMission(idx){
+  const def = CAMPAIGN[idx]; if (!def) return;
+  chosenMission = idx; chosenMode = 'campaign';
+  document.body.classList.remove('mode-skirmish','mode-moba','mode-td','mode-campaign');
+  document.body.classList.add('mode-campaign');                       // campaign uses the RTS command card (like skirmish)
+  clearTdRoad(); tdActive = false;
+  S.state.mode = 'campaign'; S.resetWorld(); resetAI();
+  buildSkirmishMap(SKIRMISH_MAPS[def.map] || SKIRMISH_MAPS.valley);
+  _builtSkirmishMap = null;                                           // we just built a campaign map → force a rebuild if skirmish is picked next
+  S.setRace(PLAYER, def.race); S.setRace(ENEMY, def.enemyRace);
+  S.setDifficulty(def.diff);
+  if (def.player.gold != null) S.state.res[PLAYER].gold = def.player.gold;
+  if (def.player.wood != null) S.state.res[PLAYER].wood = def.player.wood;
+  const h = S.spawnUnit('hero', PLAYER, PB.x + 2, PB.z - 8, selectedHero); S.linkPick(h); S.setHeroUltimate(h, chosenUlt);
+  spawnForce(def.player.units, PLAYER, PB, -1);
+  spawnForce(def.enemy.units,  ENEMY,  EB,  1);
+  S.state.campaign = initCampaignRuntime(def, idx);
+  // post-mission overlay buttons (wired here so they capture this mission's index)
+  window.__cpRetry = () => chooseMission(idx);
+  window.__cpNext  = () => chooseMission(Math.min(idx + 1, CAMPAIGN.length - 1));
+  focusOn(PB.x, PB.z);
+  const ov = $id('overlay'); if (ov) ov.style.display = 'none';   // clear any leftover victory/defeat card from the previous mission
+  const hp = $id('heropick'); if (hp) hp.style.display = 'none';
+  startAmbient(); setMobilePlaying(true); clearSel(); updateCard();
+  renderObjectives();
+  showBriefing(def);
+}
+// advance timed triggers + evaluate objectives/fails; the mission OWNS S.state.status in campaign mode
+function tickCampaign(dt){
+  const c = S.state.campaign; if (!c || S.state.status !== 'play') return;
+  c.t += dt;
+  const trigs = c.def.triggers || [];
+  for (let i=0;i<trigs.length;i++){ if (!c.fired[i] && c.t >= trigs[i].at){ c.fired[i] = true; fireTrigger(trigs[i]); } }
+  // fails first — losing your base ends the mission immediately
+  for (const f of c.fails){ if (!f.failed && evalFail(f.spec, c)){ f.failed = true; c.result = 'lost'; S.state.status = 'lost'; return; } }
+  let allDone = true;
+  for (const o of c.objs){ if (!o.done && evalObjective(o.spec, c)) o.done = true; if (!o.done && !o.spec.optional) allDone = false; }
+  if (allDone && c.objs.length){ c.result = 'won'; S.state.status = 'won'; markMissionComplete(c.id); }
+}
+function evalObjective(spec, c){
+  switch (spec.kind){
+    case 'razeEnemyKeep': return enemyKeepCount() === 0;
+    case 'survive':       return c.t >= spec.sec;
+    case 'killN':         return (S.state.stats.kills - c.startKills) >= spec.n;
+    case 'buildN':        return playerBuildingN(spec.type) >= spec.n;
+    case 'haveN':         return playerUnitN(spec.type) >= spec.n;
+    case 'collectGold':   return S.state.res[PLAYER].gold >= spec.n;
+    case 'reach': { const h = S.playerHero(); return !!h && Math.hypot(h.mesh.position.x-spec.x, h.mesh.position.z-spec.z) <= (spec.r||10); }
+    default: return false;
+  }
+}
+function evalFail(spec, c){
+  switch (spec.kind){
+    case 'keepLost': return playerKeepCount() === 0;
+    case 'timeout':  return c.t >= spec.sec;
+    default: return false;
+  }
+}
+function fireTrigger(tr){
+  switch (tr.kind){
+    case 'announce': S.state.announce = { text:tr.text, color:tr.color||'#ffd24a', owner:PLAYER, age:0 }; sfx('done'); break;
+    case 'reveal':   fogReveal(tr.x, tr.z, tr.r||30); break;
+    case 'spawnEnemy': {
+      const fr = tr.front != null ? tr.front : 0.5;                   // 0 = enemy base, 1 = player base
+      const fx = EB.x + (PB.x - EB.x)*fr, fz = EB.z + (PB.z - EB.z)*fr;
+      let i = 0;
+      for (const g of (tr.units||[])) for (let k=0;k<g.n;k++){
+        const u = S.spawnUnit(g.type, ENEMY, fx + (i%4-1.5)*3, fz + Math.floor(i/4)*3);
+        if (u){ u.attackMove = true; u.tx = PB.x; u.tz = PB.z; u.st = 'move'; }   // initial push toward the player base (enemy AI may re-task later)
+        i++;
+      }
+      if (tr.text) S.state.announce = { text:tr.text, color:'#ff9a6a', owner:PLAYER, age:0 };
+      break;
+    }
+    case 'reinforce': {
+      let i = 0;
+      for (const g of (tr.units||[])) for (let k=0;k<g.n;k++){ S.spawnUnit(g.type, PLAYER, PB.x + 6 + (i%4)*3, PB.z - 6 - Math.floor(i/4)*3); i++; }
+      if (tr.gold) S.state.res[PLAYER].gold += tr.gold;
+      if (tr.wood) S.state.res[PLAYER].wood += tr.wood;
+      S.state.announce = { text:tr.text||'Подкрепление прибыло', color:'#7fe0a0', owner:PLAYER, age:0 }; sfx('level');
+      break;
+    }
+  }
+}
+function objectiveProgress(spec, c){
+  switch (spec.kind){
+    case 'survive':     return `${Math.min(spec.sec, Math.floor(c.t))}/${spec.sec}с`;
+    case 'killN':       return `${Math.min(spec.n, S.state.stats.kills - c.startKills)}/${spec.n}`;
+    case 'haveN':       return `${Math.min(spec.n, playerUnitN(spec.type))}/${spec.n}`;
+    case 'buildN':      return `${Math.min(spec.n, playerBuildingN(spec.type))}/${spec.n}`;
+    case 'collectGold': return `${Math.min(spec.n, Math.floor(S.state.res[PLAYER].gold))}/${spec.n}`;
+    default: return '';
+  }
+}
+function renderObjectives(){
+  const el = $id('objectives'); if (!el) return;
+  const c = S.state.campaign;
+  if (!c || S.state.mode !== 'campaign'){ el.style.display = 'none'; return; }
+  const rows = c.objs.map(o => ({ text:o.spec.text, state:o.done ? 'done' : 'active', progress:objectiveProgress(o.spec, c) }));
+  for (const f of c.fails) if (f.failed) rows.push({ text:f.spec.text, state:'failed' });
+  el.innerHTML = objectivesHTML('ЗАДАЧИ', rows);
+  el.style.display = 'block';
+}
+function showBriefing(def){
+  const el = $id('briefing'); if (!el || window.__noBrief) return;       // tests skip the briefing (keep the sim running)
+  const idx = CAMPAIGN.indexOf(def);
+  el.innerHTML = `<div class="brf-card">
+    <div class="brf-no">МИССИЯ ${idx+1} / ${CAMPAIGN.length}</div>
+    <h2 class="brf-name">${def.name}</h2>
+    <div class="brf-sub">${def.subtitle}</div>
+    <div class="brf-body">${def.briefing.map(p=>`<p>${p}</p>`).join('')}</div>
+    <div class="brf-obj">${objectivesHTML('ЗАДАЧИ', (def.objectives||[]).map(o=>({ text:o.text, state:'active' })))}</div>
+    <button class="brf-go">НАЧАТЬ ⚔</button></div>`;
+  S.state.paused = true; el.style.display = 'flex';
+  el.querySelector('.brf-go').onclick = () => { el.style.display = 'none'; S.state.paused = false; };
+}
+
 // ============ ACCOUNT → MENU → LOBBY → ROOM → MATCH ============
 const $id = id => document.getElementById(id);
 const hideScreens = () => { stopTips(); ['auth','menu','lobby','room','heropick'].forEach(s => { const e=$id(s); if (e){ e.style.display='none'; e.classList.remove('show'); } }); };
@@ -969,6 +1115,7 @@ function startFromRoom(roster, hostId, reconnect){
 }
 // short RU blurbs so each option button explains itself at a glance
 const MODE_INFO = { skirmish:{name:'Стратегия · RTS', desc:'Полноценная RTS: строй базу, обучай армию, снеси вражескую Ратушу'},
+                    campaign:{name:'Кампания · 📜', desc:'Сюжетные миссии: брифинги, цели и скриптовые события — пять битв подряд'},
                     moba:{name:'Rift Clash · MOBA', desc:'Как в Доте: один герой, три линии башен, разрушь вражеский Алтарь'},
                     td:{name:'Tower Defense', desc:'Строй башни вдоль дороги и останови 100 волн монстров до твоего Ядра'} };
 const RACE_INFO = { human:'Сбалансированная раса — крепкие универсалы',
@@ -1008,22 +1155,34 @@ function stopTips(){ if (_tipTimer){ clearInterval(_tipTimer); _tipTimer = null;
 function showHeroPick(){
   const $sec = id => document.getElementById(id);
   const syncSections = () => {   // show only the sections that matter for the chosen mode
-    const td = chosenMode==='td', moba = chosenMode==='moba', sk = chosenMode==='skirmish';
+    const td = chosenMode==='td', moba = chosenMode==='moba', sk = chosenMode==='skirmish', camp = chosenMode==='campaign';
+    const cs = $sec('hp-campaign-sec'); if (cs) cs.style.display = camp ? 'flex' : 'none';
     $sec('hp-skmap-sec').style.display = sk ? 'flex' : 'none';
     $sec('hp-tdmap-sec').style.display = td ? 'flex' : 'none';
-    $sec('hp-race-sec').style.display  = td ? 'none' : 'flex';
-    $sec('hp-diff-sec').style.display  = td ? 'none' : 'flex';
+    $sec('hp-race-sec').style.display  = (td || camp) ? 'none' : 'flex';   // campaign fixes race + difficulty per mission
+    $sec('hp-diff-sec').style.display  = (td || camp) ? 'none' : 'flex';
     $sec('hp-ult-sec').style.display   = td ? 'none' : 'flex';
-    $sec('hp-hero-sec').style.display  = td ? 'none' : 'flex';
-    const lb = $sec('hp-launch'); if (lb){ lb.textContent = td ? 'ЗАЩИЩАТЬ 🏰' : 'В БОЙ ⚔'; lb.disabled = false; }
+    $sec('hp-hero-sec').style.display  = td ? 'none' : 'flex';             // campaign still lets you pick your commander hero
+    const lb = $sec('hp-launch'); if (lb){ lb.textContent = td ? 'ЗАЩИЩАТЬ 🏰' : camp ? 'НА ЗАДАНИЕ 📜' : 'В БОЙ ⚔'; lb.disabled = false; }
   };
   const mr = $sec('hp-mode');
   if (mr){ mr.innerHTML = '';
-    for (const mk of ['skirmish','moba','td']){ const M = GAME_MODES[mk]; if (!M) continue;
+    for (const mk of ['skirmish','campaign','moba','td']){ const M = GAME_MODES[mk]; if (!M) continue;
       const info = MODE_INFO[mk] || { name:M.name, desc:M.desc };
       optBtn(mr, mk===chosenMode, info.name, info.desc, () => { chosenMode = mk; syncSections(); });
     }
     optBtn(mr, false, '🌐 Мультиплеер', 'Онлайн-лобби — игра против друзей или ботов', () => showLobby());
+  }
+  const cpRow = $sec('hp-campaign');
+  if (cpRow){ cpRow.innerHTML = '';
+    const done = campaignProgress();
+    CAMPAIGN.forEach((m, i) => {
+      const unlocked = isMissionUnlocked(i, done), complete = done.includes(m.id);
+      const label = `${complete ? '✓ ' : ''}${i+1}. ${m.name}`;
+      const desc  = unlocked ? m.subtitle : '🔒 Сначала пройди предыдущую миссию';
+      const b = optBtn(cpRow, i===chosenMission, label, desc, () => { if (unlocked){ chosenMission = i; } else { showHeroPick(); } });
+      if (!unlocked && b){ b.classList.add('locked'); b.style.opacity = '0.5'; }
+    });
   }
   const skRow = $sec('hp-skmap');
   if (skRow){ skRow.innerHTML = '';
@@ -1059,7 +1218,7 @@ function showHeroPick(){
   renderHeroes();
   syncSections();
   const launch = $sec('hp-launch');
-  if (launch) launch.onclick = () => chooseHero(chosenMode==='td' ? (selectedHero||'warden') : selectedHero);
+  if (launch) launch.onclick = () => chosenMode==='campaign' ? chooseMission(chosenMission) : chooseHero(chosenMode==='td' ? (selectedHero||'warden') : selectedHero);
   $sec('heropick').style.display = 'flex';
   startTips();
 }
@@ -1171,7 +1330,11 @@ if (_params.get('leapdiag')){                     // ?leapdiag → force a Warde
   if (_params.get('tdmap') && TD_MAPS[_params.get('tdmap')]) chosenTdMap = _params.get('tdmap');   // ?tdmap=serpent|switchback|longmarch|spiral|crossroads|maw
   const _h = _params.get('hero');                 // ?hero=warden auto-picks (for screenshots / debug — skips auth)
   const _mp = _params.get('mp');                   // ?mp=auth|menu|lobby|room → jump to a multiplayer screen (debug/screenshots)
-  if (_h && HERO_CLASSES[_h]){ chooseHero(_h);
+  const _cp = _params.get('campaign');             // ?campaign=N → jump straight into campaign mission N (?nobrief skips the briefing)
+  if (_cp != null && CAMPAIGN[(+_cp)||0]){
+    if (_params.get('nobrief')) window.__noBrief = true;
+    chooseMission((+_cp)||0);
+  } else if (_h && HERO_CLASSES[_h]){ chooseHero(_h);
     if (chosenMode==='moba'){ window.__reveal = true; focusOn(0,0); cam.yaw = Math.PI*0.25; cam.dist = 170; cam.pitch = 1.05; updateCamera(); }   // full-map bird's-eye for a screenshot
   } else if (_mp){
     if (!account.isLoggedIn()) account.register('tester@strategy.online','1234','Tester');
@@ -1755,6 +1918,45 @@ if (_test){
       const camps=(def.camps||[]).length, mines=S.nodes.filter(n=>n.rich).length;
       if (!pk || !ek || mines!==(def.superMines||[]).length) ok=false; }
     skmapOk = ok && (window.__errs||[]).length===_eSk; }
+  // CAMPAIGN: mission framework — runtime init, objective/fail evaluation, timed triggers, win/lose transition
+  let campaignOk=false; { const _eCp=(window.__errs||[]).length; let ok=true;
+    window.__noBrief = true;
+    S.state.mode='campaign'; S.resetWorld(); resetAI();
+    buildSkirmishMap(SKIRMISH_MAPS[CAMPAIGN[0].map] || SKIRMISH_MAPS.valley);
+    S.setRace(PLAYER, CAMPAIGN[0].race); S.setRace(ENEMY, CAMPAIGN[0].enemyRace);
+    const c = S.state.campaign = initCampaignRuntime(CAMPAIGN[0], 0);
+    if (c.objs.length !== CAMPAIGN[0].objectives.length || c.t!==0 || c.total!==CAMPAIGN.length || c.last!==false) ok=false;
+    // checkKeeps must NOT auto-decide a campaign (objective-driven): razing the enemy keep keeps status 'play'
+    for (const b of S.buildings().filter(b=>b.owner===ENEMY&&b.type==='keep')) S.dealDamage(b, 1e7, { owner:PLAYER, atkType:'siege' });
+    if (S.state.status!=='play') ok=false;                                   // campaign owns win/lose, not checkKeeps
+    if (evalObjective({kind:'razeEnemyKeep'}, c) !== true) ok=false;          // ...but the objective DOES see it razed
+    // objective kinds
+    for (let i=0;i<4;i++) S.spawnUnit('soldier', PLAYER, PB.x-20+i, PB.z-20);
+    if (evalObjective({kind:'haveN', type:'soldier', n:4}, c) !== true) ok=false;
+    S.state.res[PLAYER].gold=9999; S.state.res[PLAYER].wood=9999;
+    S.spawnBuilding('barracks', PLAYER, PB.x-34, PB.z-30, true);
+    if (evalObjective({kind:'buildN', type:'barracks', n:1}, c) !== true) ok=false;
+    S.state.res[PLAYER].gold=1600; if (evalObjective({kind:'collectGold', n:1500}, c)!==true) ok=false;
+    c.t=200; if (evalObjective({kind:'survive', sec:180}, c)!==true) ok=false;
+    c.startKills=S.state.stats.kills; S.state.stats.kills+=30; if (evalObjective({kind:'killN', n:25}, c)!==true) ok=false;
+    // TIMED TRIGGER: crossing `at` fires once and spawns the enemy wave
+    const eU0 = S.units().filter(u=>u.owner===ENEMY).length;
+    c.def = { triggers:[{at:1, kind:'spawnEnemy', units:[{type:'raider',n:2}], front:0.5}], objectives:[], fail:[] };
+    c.objs=[]; c.fails=[]; c.fired={}; c.t=0; tickCampaign(2);
+    if (!(c.fired[0]===true && S.units().filter(u=>u.owner===ENEMY).length > eU0)) ok=false;
+    // FAIL: keepLost → tick flips status to 'lost'
+    S.state.status='play'; c.objs=[]; c.fails=[{spec:{kind:'keepLost'}, failed:false}];
+    for (const b of S.buildings().filter(b=>b.owner===PLAYER&&b.type==='keep')) b.alive=false;
+    tickCampaign(1/30); if (S.state.status!=='lost') ok=false;
+    // WIN: all objectives done → status 'won'
+    S.state.status='play'; c.fails=[]; c.objs=[{spec:{kind:'survive', sec:0}, done:false}];
+    tickCampaign(1/30); if (S.state.status!=='won') ok=false;
+    try { renderObjectives(); checkOverlay(); } catch(e){ ok=false; }
+    // progress gating: mission 0 unlocked by default, mission 1 locked until 0 is complete
+    if (isMissionUnlocked(0, []) !== true || isMissionUnlocked(1, []) !== false) ok=false;
+    if (isMissionUnlocked(1, [CAMPAIGN[0].id]) !== true) ok=false;
+    campaignOk = ok && (window.__errs||[]).length===_eCp;
+    window.__noBrief=false; tdActive=false; S.state.status='play'; S.state.mode='skirmish'; S.state.campaign=null; }
   // TOWER DEFENSE: map builds with a Core, a wave spawns marchers, a marcher at the Core costs a life, a kill pays gold
   let tdOk=false; { const _eTd=(window.__errs||[]).length;
     S.state.mode='td'; S.resetWorld(); resetAI(); buildTdMap();
@@ -1883,7 +2085,7 @@ if (_test){
     achvOk = ACHIEVEMENTS.length>=6 && getAchievements().has('firstwin'); }
   // TIPS: rotating hero-pick hints — catalog populated & localized lookup returns a real string
   let tipsOk=false; { tipsOk = TIPS.length>=10 && typeof tipText(0)==='string' && tipText(0).length>8 && tipText(TIPS.length)===tipText(0); }   // index wraps
-  document.title = `TEST gold=${Math.floor(S.state.res[0].gold)} pUnits=${pU} status=${S.state.status} heroes=${heroes} fly=${fly} creeps=${creeps} boss=${boss} skmapOk=${skmapOk} tdOk=${tdOk} enemiesOk=${enemiesOk} tdPowersOk=${tdPowersOk} tdSplitOk=${tdSplitOk} tdMenderOk=${tdMenderOk} tdMapsOk=${tdMapsOk} tdEndlessOk=${tdEndlessOk} towerTargetOk=${towerTargetOk} updateOk=${updateOk} settingsOk=${settingsOk} profileOk=${profileOk} achvOk=${achvOk} tipsOk=${tipsOk} abilOk=${abilOk} castOk=${castOk} flyH=${gwFlyH} itemOk=${itemOk} shopOk=${shopOk} obeliskOk=${obeliskOk} spireOk=${spireOk} alertOk=${alertOk} garrisonOk=${garrisonOk} xpDmgOk=${xpDmgOk} vetDmgOk=${vetDmgOk} xpBldOk=${xpBldOk} superOk=${superOk} campOk=${campOk} autoCastOk=${autoCastOk} leadXpOk=${leadXpOk} repairBtnOk=${repairBtnOk} bUpOk=${bUpOk} diffOk=${diffOk} tower5Ok=${tower5Ok} frostTowerOk=${frostTowerOk} sniperTowerOk=${sniperTowerOk} beaconOk=${beaconOk} ballistaOk=${ballistaOk} pikemanOk=${pikemanOk} raiderOk=${raiderOk} bannerOk=${bannerOk} dreadhornOk=${dreadhornOk} shrineOk=${shrineOk} kiteOk=${kiteOk} legibilityOk=${legibilityOk} edgeOk=${edgeOk} braceOk=${braceOk} sanctuaryOk=${sanctuaryOk} recipeOk=${recipeOk} talentOk=${talentOk} activeOk=${activeOk} wardOk=${wardOk} raceOk=${raceOk} championOk=${championOk} patrolOk=${patrolOk} queueOk=${queueOk} stanceOk=${stanceOk} mercCampOk=${mercCampOk} formationOk=${formationOk} qolOk=${qolOk} announceOk=${announceOk} itemsOk=${itemsOk} sellOk=${sellOk} heroSkillsOk=${heroSkillsOk} ultRevivalOk=${ultRevivalOk} autoReviveOk=${autoReviveOk} skillsAllOk=${skillsAllOk}(${castWins}/${castTries}) newHeroOk=${newHeroOk} dominatorOk=${dominatorOk} vortexOk=${vortexOk} drainOk=${drainOk} bleedOk=${bleedOk} rampageOk=${rampageOk} singularityOk=${singularityOk} ultSummonOk=${ultSummonOk} aspdOk=${aspdOk} runeOk=${runeOk} botShopOk=${botShopOk} activeItemOk=${activeItemOk} cheeseOk=${cheeseOk} fortifyOk=${fortifyOk} smokeOk=${smokeOk} activeRelayOk=${activeRelayOk} mobaOk=${mobaOk} riftConduitOk=${riftConduitOk} riftLordOk=${riftLordOk} botConduitOk=${botConduitOk} AI[towers=${eTowers},fighters=${eFighters},moving=${eMoving},heroes=${eHeroes}]${errs}`;
+  document.title = `TEST gold=${Math.floor(S.state.res[0].gold)} pUnits=${pU} status=${S.state.status} heroes=${heroes} fly=${fly} creeps=${creeps} boss=${boss} skmapOk=${skmapOk} campaignOk=${campaignOk} tdOk=${tdOk} enemiesOk=${enemiesOk} tdPowersOk=${tdPowersOk} tdSplitOk=${tdSplitOk} tdMenderOk=${tdMenderOk} tdMapsOk=${tdMapsOk} tdEndlessOk=${tdEndlessOk} towerTargetOk=${towerTargetOk} updateOk=${updateOk} settingsOk=${settingsOk} profileOk=${profileOk} achvOk=${achvOk} tipsOk=${tipsOk} abilOk=${abilOk} castOk=${castOk} flyH=${gwFlyH} itemOk=${itemOk} shopOk=${shopOk} obeliskOk=${obeliskOk} spireOk=${spireOk} alertOk=${alertOk} garrisonOk=${garrisonOk} xpDmgOk=${xpDmgOk} vetDmgOk=${vetDmgOk} xpBldOk=${xpBldOk} superOk=${superOk} campOk=${campOk} autoCastOk=${autoCastOk} leadXpOk=${leadXpOk} repairBtnOk=${repairBtnOk} bUpOk=${bUpOk} diffOk=${diffOk} tower5Ok=${tower5Ok} frostTowerOk=${frostTowerOk} sniperTowerOk=${sniperTowerOk} beaconOk=${beaconOk} ballistaOk=${ballistaOk} pikemanOk=${pikemanOk} raiderOk=${raiderOk} bannerOk=${bannerOk} dreadhornOk=${dreadhornOk} shrineOk=${shrineOk} kiteOk=${kiteOk} legibilityOk=${legibilityOk} edgeOk=${edgeOk} braceOk=${braceOk} sanctuaryOk=${sanctuaryOk} recipeOk=${recipeOk} talentOk=${talentOk} activeOk=${activeOk} wardOk=${wardOk} raceOk=${raceOk} championOk=${championOk} patrolOk=${patrolOk} queueOk=${queueOk} stanceOk=${stanceOk} mercCampOk=${mercCampOk} formationOk=${formationOk} qolOk=${qolOk} announceOk=${announceOk} itemsOk=${itemsOk} sellOk=${sellOk} heroSkillsOk=${heroSkillsOk} ultRevivalOk=${ultRevivalOk} autoReviveOk=${autoReviveOk} skillsAllOk=${skillsAllOk}(${castWins}/${castTries}) newHeroOk=${newHeroOk} dominatorOk=${dominatorOk} vortexOk=${vortexOk} drainOk=${drainOk} bleedOk=${bleedOk} rampageOk=${rampageOk} singularityOk=${singularityOk} ultSummonOk=${ultSummonOk} aspdOk=${aspdOk} runeOk=${runeOk} botShopOk=${botShopOk} activeItemOk=${activeItemOk} cheeseOk=${cheeseOk} fortifyOk=${fortifyOk} smokeOk=${smokeOk} activeRelayOk=${activeRelayOk} mobaOk=${mobaOk} riftConduitOk=${riftConduitOk} riftLordOk=${riftLordOk} botConduitOk=${botConduitOk} AI[towers=${eTowers},fighters=${eFighters},moving=${eMoving},heroes=${eHeroes}]${errs}`;
 }
 // re-apply camera focus last so ?foc wins over the hero-pick's auto-focus (debug screenshots)
 if (_foc){ const [fx,fz] = _foc.split(',').map(Number); if (!isNaN(fx)&&!isNaN(fz)) focusOn(fx, fz); }

@@ -1317,6 +1317,7 @@ function heroAutoCast(u){
   }
 }
 function checkKeeps(owner){
+  if (state.mode==='campaign') return;   // campaign win/lose is objective-driven (tickCampaign owns S.state.status)
   const has = buildings().some(b => b.owner===owner && b.type==='keep');
   if (!has){ state.status = owner===PLAYER ? 'lost' : 'won'; }
 }
