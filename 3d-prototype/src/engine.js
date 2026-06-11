@@ -291,9 +291,9 @@ const waterMeshes = [];
 // weather system (setWaterMood) so ponds match the rain/snow/overcast mood. Per-pond world position
 // is read in-shader (vWorld), so a single material serves all ponds.
 const waterMat = new THREE.ShaderMaterial({
-  transparent:true, depthWrite:false, side:THREE.DoubleSide,
+  transparent:true, depthWrite:false, side:THREE.FrontSide,
   uniforms:{
-    uTime:{value:0}, uRain:{value:0},
+    uTime:{value:0}, uRain:{value:0}, uGlint:{value:1},
     uDeep:{value:new THREE.Color('#1f4f74')}, uShallow:{value:new THREE.Color('#3f87ab')},
     uSky:{value:new THREE.Color('#9fc2ea')}, uSun:{value:new THREE.Color('#fff1d6')},
   },
@@ -306,20 +306,26 @@ const waterMat = new THREE.ShaderMaterial({
       vec3 col = mix(uDeep, uShallow, smoothstep(0.15, 1.0, rad));                 // deep centre → shallow shore
       float w = sin(vW.x*0.5 + uTime*1.3)*cos(vW.z*0.45 - uTime*1.1) + sin((vW.x+vW.z)*0.3 + uTime*0.9)*0.6;
       col = mix(col, uSky, 0.16 + 0.13*(w*0.5+0.5));                              // sky-tint fresnel-ish, modulated by ripple
-      col += uSun * pow(max(0.0, w), 6.0) * 0.5;                                  // sharp sun glint on ripple peaks
-      if (uRain > 0.0){ float d = sin(vW.x*3.1 + uTime*9.0)*sin(vW.z*2.7 + uTime*8.0);
-        col += vec3(0.07) * uRain * max(0.0, d); }                               // rain dimples sparkle
+      col += uSun * min(pow(max(0.0, w), 16.0) * uGlint * 0.4, 0.55);              // sharp sun glint on ripple peaks — small/crisp, gated by sun (dull under clouds), clamped so it doesn't hard-clip the bloom
+      if (uRain > 0.0){ float d = sin(vW.x*3.1 + uTime*9.0)*sin(vW.z*2.7 + uTime*8.0) + 0.7*sin((vW.x*1.9 - vW.z*2.3) + uTime*7.0);
+        col += vec3(0.06) * uRain * max(0.0, d); }                               // rain dimples — a 3rd diagonal term breaks the checkerboard lattice
       float foam = smoothstep(0.82, 0.99, rad) * (0.5 + 0.5*sin(rad*42.0 - uTime*2.2));
       col = mix(col, vec3(0.86,0.95,0.96), foam*0.55);                            // animated shoreline foam
       gl_FragColor = vec4(col, mix(0.92, 0.66, rad));
     }`,
 });
-export function setWaterMood(sky, sun, rain){ waterMat.uniforms.uSky.value.set(sky); waterMat.uniforms.uSun.value.set(sun); waterMat.uniforms.uRain.value = rain; }
-export const getWaterMood = () => ({ rain: waterMat.uniforms.uRain.value, sky: '#'+waterMat.uniforms.uSky.value.getHexString() });
+export function setWaterMood(sky, sun, rain, glint, deep, shallow){ const u=waterMat.uniforms; u.uSky.value.set(sky); u.uSun.value.set(sun); u.uRain.value=rain; if(glint!=null)u.uGlint.value=glint; if(deep)u.uDeep.value.set(deep); if(shallow)u.uShallow.value.set(shallow); }
+export const getWaterMood = () => ({ rain: waterMat.uniforms.uRain.value, glint: waterMat.uniforms.uGlint.value, sky: '#'+waterMat.uniforms.uSky.value.getHexString() });
 function pond(x, z, r){
+  let maxH = worldHeight(x,z);                                                   // raise the flat sheet to the HIGHEST ground in its footprint so terrain never pokes through
+  for (let a=0;a<16;a++){ const ang=a/16*6.283; for (const rr of [r*0.55, r]){ maxH = Math.max(maxH, worldHeight(x+Math.cos(ang)*rr, z+Math.sin(ang)*rr)); } }
   const m = new THREE.Mesh(new THREE.CircleGeometry(r, 48), waterMat);
-  m.rotation.x = -Math.PI/2; m.position.set(x, worldHeight(x,z)+0.1, z); m.renderOrder = 2;
+  m.rotation.x = -Math.PI/2; m.position.set(x, maxH+0.06, z); m.renderOrder = 2;
   scene.add(m); waterMeshes.push(m);
+  // a soft shoreline ring restores the masked water/grass seam the old (removed) ring used to hide
+  const ring = new THREE.Mesh(new THREE.RingGeometry(r-0.7, r+0.5, 48),
+    new THREE.MeshBasicMaterial({ color:'#cfe8e0', transparent:true, opacity:0.28, depthWrite:false }));
+  ring.rotation.x = -Math.PI/2; ring.position.set(x, maxH+0.07, z); ring.renderOrder = 2; scene.add(ring);
 }
 
 // ---- decoration ----
@@ -409,10 +415,10 @@ addEventListener('resize', () => {
 // follows the camera focus. Purely visual — never touches the sim, so the headless ?test
 // harness (which doesn't render) is unaffected.
 const WX_PRESETS = {
-  clear:    { bg:'#bcd5ee', fog:['#bcd5ee',180,380], sun:['#fff1d6',2.1],  hemi:0.9,  sky:['#3f74c8','#9fc2ea','#dceaf6'], bloom:0.62, precip:null   },
-  rain:     { bg:'#8a96a4', fog:['#8a96a4',120,330], sun:['#b7c0cd',1.15], hemi:0.74, sky:['#54606e','#7c8896','#a8b2be'], bloom:0.50, precip:'rain' },
-  snow:     { bg:'#dbe6f2', fog:['#e2ecf4',150,345], sun:['#f3f7ff',1.72], hemi:1.18, sky:['#8fb0d6','#c8d8ec','#eef4fb'], bloom:0.70, precip:'snow' },
-  overcast: { bg:'#a6b0bb', fog:['#a6b0bb',140,330], sun:['#c2cad4',1.30], hemi:0.88, sky:['#68747f','#95a0ab','#c0c8d0'], bloom:0.44, precip:null   },
+  clear:    { bg:'#bcd5ee', fog:['#bcd5ee',180,380], sun:['#fff1d6',2.1],  hemi:0.9,  sky:['#3f74c8','#9fc2ea','#dceaf6'], bloom:0.62, precip:null,   water:['#1f4f74','#3f87ab',1.0]  },
+  rain:     { bg:'#8a96a4', fog:['#8a96a4',120,330], sun:['#b7c0cd',1.15], hemi:0.74, sky:['#54606e','#7c8896','#a8b2be'], bloom:0.50, precip:'rain', water:['#22343f','#3a5560',0.15] },
+  snow:     { bg:'#dbe6f2', fog:['#e2ecf4',150,345], sun:['#f3f7ff',1.72], hemi:1.18, sky:['#8fb0d6','#c8d8ec','#eef4fb'], bloom:0.70, precip:'snow', water:['#5d7f92','#a9c8d6',0.4] },
+  overcast: { bg:'#a6b0bb', fog:['#a6b0bb',140,330], sun:['#c2cad4',1.30], hemi:0.88, sky:['#68747f','#95a0ab','#c0c8d0'], bloom:0.44, precip:null,   water:['#33424c','#566973',0.12] },
 };
 const WX_BOX = 230, WX_TOP = 40, WX_FLOOR = -4;   // emitter cube around the focus; particles fall TOP→FLOOR then recycle
 let _wxKind = 'clear', _wxLastT = 0, _rain = null, _snow = null;
@@ -461,7 +467,7 @@ export function setWeather(kind){
   sun.color.set(W.sun[0]); sun.intensity = W.sun[1];
   hemi.intensity = W.hemi;
   skyMat.uniforms.top.value.set(W.sky[0]); skyMat.uniforms.mid.value.set(W.sky[1]); skyMat.uniforms.bot.value.set(W.sky[2]);
-  setWaterMood(W.sky[1], W.sun[0], W.precip==='rain' ? 1 : 0);   // ponds reflect the current sky + sun, and dimple in the rain
+  setWaterMood(W.sky[1], W.sun[0], W.precip==='rain' ? 1 : 0, W.water[2], W.water[0], W.water[1]);   // ponds reflect the current sky + sun, take the mood's body color + glint, and dimple in the rain
   bloom.strength = W.bloom;
   if (W.precip) _ensurePrecip();
   if (_rain){ _rain.points.visible = W.precip==='rain'; if (_rain.points.visible) _reseed(_rain); }
