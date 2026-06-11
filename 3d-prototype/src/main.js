@@ -2041,8 +2041,8 @@ if (_test){
       fireTrigger({ kind:'spawnEnemy', units:[{type:'raider',n:1}], front:fr });
       const e = S.units().filter(u=>u.owner===ENEMY).sort((a,b)=>b.id-a.id)[0];
       if (!(e && Math.abs(e.mesh.position.x-fx)<8 && Math.abs(e.mesh.position.z-fz)<8)) ok=false; }
-    // CHAPTERS: two independent campaigns; orc chapter unlocks on its own and an orc mission builds + reports its chapter position
-    if (CHAPTERS.length !== 2) ok=false;
+    // CHAPTERS: three independent campaigns; orc chapter unlocks on its own and an orc mission builds + reports its chapter position
+    if (CHAPTERS.length !== 3) ok=false;
     { const orcList = chapterMissions('orc');
       if (orcList.length !== 5) ok=false;
       else {
@@ -2059,10 +2059,31 @@ if (_test){
         if (oc.total!==5 || oc.last!==false || oc.objs.length!==odef.objectives.length) ok=false;
       }
     }
+    // ELF CHAPTER («Песнь Эльдары»): unlocks independently of BOTH other chapters; an elf mission builds cleanly
+    { const elfList = chapterMissions('elf');
+      if (elfList.length !== 5) ok=false;
+      else {
+        const elf0 = elfList[0].idx, elf1 = elfList[1].idx;
+        if (isMissionUnlocked(elf0, []) !== true) ok=false;                          // elf ch.1 available from the start
+        if (isMissionUnlocked(elf1, []) !== false) ok=false;                         // elf ch.2 locked until ch.1 done
+        // completing OTHER chapters must NOT unlock elf ch.2 — only the elf chapter's own progress does
+        const otherDone = CAMPAIGN.filter(m=>m.chapter!=='elf').map(m=>m.id);
+        if (isMissionUnlocked(elf1, otherDone) !== false) ok=false;
+        if (isMissionUnlocked(elf1, [CAMPAIGN[elf0].id]) !== true) ok=false;
+        const ep = missionPosition(elf0);
+        if (!(ep.pos===0 && ep.total===5 && ep.chapterName && ep.nextIdx===elf1)) ok=false;
+        const edef = CAMPAIGN[elf0], emb = SKIRMISH_MAPS[edef.map];                  // an elf mission builds cleanly with the elf race applied
+        S.state.mode='campaign'; S.resetWorld(); resetAI(); buildSkirmishMap(emb);
+        S.setRace(PLAYER, edef.race); S.setRace(ENEMY, edef.enemyRace);
+        const ec = S.state.campaign = initCampaignRuntime(edef, elf0);
+        if (ec.total!==5 || ec.last!==false || ec.objs.length!==edef.objectives.length) ok=false;
+        if (S.state.race[PLAYER]!=='elf') ok=false;
+      }
+    }
     // CARRY ISOLATION (regression guard): bonus gold is keyed per-chapter — it must NOT bleed between campaigns
     setCampaignCarry('human', 500);
-    if (campaignCarryGold('human') !== 500 || campaignCarryGold('orc') !== 0) ok=false;
-    setCampaignCarry('human', 0); setCampaignCarry('orc', 0);   // cleanup so it doesn't affect a real session
+    if (campaignCarryGold('human') !== 500 || campaignCarryGold('orc') !== 0 || campaignCarryGold('elf') !== 0) ok=false;
+    setCampaignCarry('human', 0); setCampaignCarry('orc', 0); setCampaignCarry('elf', 0);   // cleanup so it doesn't affect a real session
     campaignOk = ok && (window.__errs||[]).length===_eCp;
     window.__noBrief=false; tdActive=false; S.state.status='play'; S.state.mode='skirmish'; S.state.campaign=null; }
   // TOWER DEFENSE: map builds with a Core, a wave spawns marchers, a marcher at the Core costs a life, a kill pays gold
