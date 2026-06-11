@@ -79,7 +79,7 @@ export const CAMPAIGN = [
       { at: 2,   kind: 'dialogue', who: 'Казначей Орин', color: '#ffd24a', text: 'Золото решает эту войну, командир. Качай экономику — и отстрой пару ферм, казна потом отблагодарит.' },
       { at: 45,  kind: 'announce', text: '🏹 Эльфийские лучники щиплют твои фланги', color: '#ffb088' },
       { at: 46,  kind: 'spawnEnemy', units: [{ type: 'archer', n: 3 }], front: 0.45 },
-      { at: 120, kind: 'spawnEnemy', units: [{ type: 'archer', n: 3 }, { type: 'raider', n: 2 }], front: 0.45 },
+      { at: 120, kind: 'spawnEnemy', units: [{ type: 'archer', n: 3 }, { type: 'glaivedancer', n: 2 }], front: 0.45 },
     ],
   },
   {
@@ -101,7 +101,7 @@ export const CAMPAIGN = [
       { at: 2,   kind: 'dialogue', who: 'Вождь Гром', color: '#ff7a4a', text: 'Жалкий человечишка! Ты приполз к МОЕЙ цитадели? Мои бегемоты сотрут твою армию в пыль. Подходи и умри!' },
       { at: 35,  kind: 'spawnEnemy', units: [{ type: 'raider', n: 3 }], front: 0.55 },
       { at: 80,  kind: 'announce', text: '⚔ Орки идут в контратаку', color: '#ff9a6a' },
-      { at: 81,  kind: 'spawnEnemy', units: [{ type: 'soldier', n: 3 }, { type: 'behemoth', n: 1 }], front: 0.55 },
+      { at: 81,  kind: 'spawnEnemy', units: [{ type: 'soldier', n: 3 }, { type: 'berserker', n: 2 }, { type: 'behemoth', n: 1 }], front: 0.55 },
       { at: 150, kind: 'reinforce', text: '🐎 Подкрепление с тыла', units: [{ type: 'knight', n: 2 }, { type: 'cleric', n: 1 }] },
     ],
   },
@@ -128,7 +128,7 @@ export const CAMPAIGN = [
       { at: 100, kind: 'reinforce', text: '🐎 Королевская конница прибыла', units: [{ type: 'knight', n: 3 }] },
       { at: 150, kind: 'dialogue', who: 'Вождь Гром', color: '#ff7a4a', text: 'НЕВОЗМОЖНО! Вся орда — на этого одного человека! РАЗОРВИТЕ ЕГО!' },
       { at: 151, kind: 'announce', text: '☠ Третий вал — всё или ничего!', color: '#ff6a6a' },
-      { at: 152, kind: 'spawnEnemy', units: [{ type: 'raider', n: 5 }, { type: 'pikeman', n: 3 }, { type: 'behemoth', n: 1 }], front: 0.6 },
+      { at: 152, kind: 'spawnEnemy', units: [{ type: 'raider', n: 5 }, { type: 'berserker', n: 2 }, { type: 'pikeman', n: 3 }, { type: 'behemoth', n: 1 }], front: 0.6 },
     ],
   },
 
@@ -220,7 +220,7 @@ export const CAMPAIGN = [
     triggers: [
       { at: 2,   kind: 'dialogue', who: 'Лорд Стормгард', color: '#9fc2ea', text: 'Зеленокожая мразь! Стены Стормгарда стоят тысячу лет и переживут твою орду. Разбейся об них!' },
       { at: 40,  kind: 'spawnEnemy', units: [{ type: 'soldier', n: 3 }], front: 0.55 },
-      { at: 90,  kind: 'spawnEnemy', units: [{ type: 'knight', n: 2 }, { type: 'pikeman', n: 2 }], front: 0.55 },
+      { at: 90,  kind: 'spawnEnemy', units: [{ type: 'knight', n: 2 }, { type: 'legionnaire', n: 3 }, { type: 'pikeman', n: 2 }], front: 0.55 },
       { at: 150, kind: 'reinforce', text: '🪓 Свежая стая налётчиков', units: [{ type: 'raider', n: 3 }] },
     ],
   },
@@ -245,7 +245,7 @@ export const CAMPAIGN = [
       { at: 85,  kind: 'spawnEnemy', units: [{ type: 'knight', n: 3 }, { type: 'soldier', n: 2 }], front: 0.6 },
       { at: 100, kind: 'reinforce', text: '🪓 Орда шлёт бегемота', units: [{ type: 'behemoth', n: 1 }, { type: 'raider', n: 2 }] },
       { at: 150, kind: 'dialogue', who: 'Лорд Стормгард', color: '#9fc2ea', text: 'Во имя всех людских королевств… В АТАКУ! Не дайте зверю дойти до Разлома!' },
-      { at: 152, kind: 'spawnEnemy', units: [{ type: 'soldier', n: 5 }, { type: 'knight', n: 3 }, { type: 'pikeman', n: 2 }], front: 0.6 },
+      { at: 152, kind: 'spawnEnemy', units: [{ type: 'soldier', n: 5 }, { type: 'legionnaire', n: 3 }, { type: 'knight', n: 3 }, { type: 'pikeman', n: 2 }], front: 0.6 },
     ],
   },
   // ============ CHAPTER 3 — «Песнь Эльдары» (Elf) ============
@@ -341,7 +341,7 @@ export const CAMPAIGN = [
       { at: 2,   kind: 'dialogue', who: 'Лорд Стормгард', color: '#9fc2ea', text: 'Остроухие вышли из своего леса? Смело. Глупо, но смело. Мои стены видели орду — увидят и вас.' },
       { at: 35,  kind: 'spawnEnemy', units: [{ type: 'soldier', n: 3 }], front: 0.55 },
       { at: 85,  kind: 'announce', text: '🛡 Контратака латников', color: '#9fc2ea' },
-      { at: 86,  kind: 'spawnEnemy', units: [{ type: 'knight', n: 2 }, { type: 'pikeman', n: 2 }], front: 0.55 },
+      { at: 86,  kind: 'spawnEnemy', units: [{ type: 'knight', n: 2 }, { type: 'legionnaire', n: 2 }, { type: 'pikeman', n: 2 }], front: 0.55 },
       { at: 150, kind: 'reinforce', text: '🏹 Эльдара шлёт стражей', units: [{ type: 'archer', n: 2 }, { type: 'cleric', n: 1 }] },
     ],
   },
@@ -368,7 +368,7 @@ export const CAMPAIGN = [
       { at: 100, kind: 'reinforce', text: '🏹 Последние стражи Эльдары с тобой', units: [{ type: 'knight', n: 2 }, { type: 'archer', n: 2 }, { type: 'cleric', n: 1 }] },
       { at: 150, kind: 'dialogue', who: 'Вождь Гром', color: '#ff7a4a', text: 'Лесные крысы встали между Ордой и Разломом?! РАЗДАВИТЕ ИХ — И ПУСТЬ ИХ ПЕСНЯ ЗАХЛЕБНЁТСЯ!' },
       { at: 151, kind: 'announce', text: '☠ Третий вал — всё или ничего!', color: '#ff6a6a' },
-      { at: 152, kind: 'spawnEnemy', units: [{ type: 'raider', n: 5 }, { type: 'pikeman', n: 3 }, { type: 'behemoth', n: 1 }], front: 0.6 },
+      { at: 152, kind: 'spawnEnemy', units: [{ type: 'raider', n: 5 }, { type: 'berserker', n: 2 }, { type: 'pikeman', n: 3 }, { type: 'behemoth', n: 1 }], front: 0.6 },
     ],
   },
 ];
