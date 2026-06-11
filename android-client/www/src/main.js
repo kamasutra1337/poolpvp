@@ -572,6 +572,7 @@ function updateFog(){
   for (const e of S.entities){
     if (!e.alive) continue;
     if (e.owner===mo){ e.mesh.visible = !e.inTower; continue; }
+    if (e._invis > 0){ e.mesh.visible = false; continue; }   // Smoke of Deceit — an invisible enemy isn't drawn (also makes it unclickable: the raycaster skips invisible meshes)
     e.mesh.visible = e.kind==='building' ? fogIsExplored(e.mesh.position.x, e.mesh.position.z)
                                          : fogIsVisible(e.mesh.position.x, e.mesh.position.z);
   }
@@ -1481,12 +1482,12 @@ if (_test){
     const invisOn = used && (sh._invis||0) > 0;
     const untargetable = visibleBefore && S.nearestEnemy(foe, 40) !== sh;   // after smoke: invisible → no longer acquired
     const sh0=sh._invis; S.dealDamage(foe, 5, sh); const brokeOnAttack = sh0>0 && (sh._invis||0)===0;   // attacking reveals
-    foe.alive=false;                                              // remove the foe so only the sentry can break the next smoke
-    S.useActive(sh, 'smoke'); sh.st='hold';                       // 2nd charge → invisible again
+    foe.alive=false;                                              // remove the foe so only the sentry can break the next stealth
+    sh._invis = 8; sh._smokeSpd = 0.3; sh.st='hold';              // re-grant stealth directly (the cd blocks an immediate 2nd cast)
     S.spawnWard(ENEMY, sh.mesh.position.x+2, sh.mesh.position.z, 'sentry', { sight:22, life:90 });
     S.updateSim(1/30); const sentryBreak = (sh._invis||0)===0;    // an enemy Sentry reveals it
     smokeOk = invisOn && untargetable && brokeOnAttack && sentryBreak && (window.__errs||[]).length===_eSm;
-    if (sh) sh.alive=false; }
+    if (sh) sh.alive=false; S.state.wards.pop(); }   // remove the planted sentry so it doesn't pollute later sim ticks
   for (let i=0;i<N;i++){ S.updateSim(1/30); updateAI(1/30); updateFx(1/30); animateCharacters(S.units(), 1/30); if (i%4===0) updateFog(); }
   updateFog();
   const pkeep = S.buildings().find(b=>b.owner===PLAYER && b.type==='keep');   // raise the under-attack alert

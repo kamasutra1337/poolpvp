@@ -489,7 +489,7 @@ export const ACTIVES = {
   warhorn:      { name:'War Horn',      icon:'📯', cost:300, cd:30, radius:13, haste:0.4, dmg:0.25, dur:7, desc:'Rally — nearby allies gain +25% damage & +40% attack/move speed for 7s (30s cd)' },
   fortify:      { name:'Glyph of Fortification', icon:'🛡', cost:500, cd:110, radius:44, shield:260, heal:200, desc:'Shield & heal your buildings NEAR your hero — a reactive defend-the-push tool (110s cd)' },
   cheese:       { name:'Cheese',        icon:'🧀', charges:1, shield:220, desc:'Instantly restore FULL HP + a 220 shield — a contestable Rift Lord drop' },
-  smoke:        { name:'Smoke of Deceit', icon:'💨', cost:100, charges:2, radius:16, dur:8, haste:0.3, desc:'You & nearby allied heroes turn INVISIBLE (+30% speed) for 8s — breaks on attack/cast or near an enemy Sentry (2 charges)' },
+  smoke:        { name:'Smoke of Deceit', icon:'💨', cost:100, charges:2, cd:10, radius:16, dur:8, haste:0.3, desc:'You & nearby allied heroes turn INVISIBLE (+30% speed) for 8s — breaks on attack/cast or near an enemy hero/tower/Sentry (2 charges, 10s between)' },
 };
 export const SHOP_ACTIVES = ['potion','scroll','blink','soulbolt','warhorn','forcestaff','fortify','smoke','glyph','observerward','sentryward'];   // cheese is a Rift Lord drop, not sold
 

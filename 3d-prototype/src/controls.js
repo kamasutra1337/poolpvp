@@ -157,7 +157,7 @@ renderer.domElement.addEventListener('contextmenu', e => {
   const ucmd = mine.filter(s => s.kind==='unit');
   if (!ucmd.length) return;
   const ent = pickFrom(e.clientX, e.clientY, pickList());
-  if (ent && ent.kind!=='node' && ent.owner!==0 && !ent.isShop && ent.alive){ S.cmdAttack(ucmd, ent, e.shiftKey); ping(ent.mesh.position.x, ent.mesh.position.y, ent.mesh.position.z, e.shiftKey?'#ffd27a':'#ff6a4a'); return; }
+  if (ent && ent.kind!=='node' && ent.owner!==0 && !ent.isShop && ent.alive && !(ent._invis>0)){ S.cmdAttack(ucmd, ent, e.shiftKey); ping(ent.mesh.position.x, ent.mesh.position.y, ent.mesh.position.z, e.shiftKey?'#ffd27a':'#ff6a4a'); return; }
   // right-click own tower -> fighters garrison inside (+ workers still repair if damaged)
   if (ent && ent.kind==='building' && ent.owner===0 && ent.alive && ent.type==='tower'){
     const g = ucmd.filter(u => u.type!=='worker' && u.type!=='catapult' && !u.isHero);

@@ -554,10 +554,10 @@ export function useActive(hero, key){
       FX.burst(b.mesh.position.clone().setY(b.mesh.position.y+3), '#9fd0ff', 8, 3, 4); }
     if (!any) return false;   // nothing in range → don't burn the cooldown
     if (hero.owner===state.myOwner) FX.floatText(hero.mesh.position.clone().setY(hero.barH), 'FORTIFY', '#9fd0ff'); }
-  else if (key==='smoke'){ const R=a.radius||14;   // Smoke of Deceit: stealth + haste for the hero and nearby allied heroes
+  else if (key==='smoke'){ const R=a.radius||16;   // Smoke of Deceit: stealth + haste for the hero and nearby allied heroes
     for (const o of units()){ if (o.owner!==hero.owner || !o.isHero || !o.alive) continue;
       if (dxz(o.mesh.position, hero.mesh.position.x, hero.mesh.position.z) > R) continue;
-      o._invis = a.dur||7; o._smokeSpd = a.haste||0.3;
+      o._invis = a.dur||8; o._smokeSpd = a.haste||0.3;
       FX.burst(o.mesh.position.clone().setY(o.mesh.position.y+1.4), '#9a9aa8', 16, 3, 4); }
     if (hero.owner===state.myOwner) FX.floatText(hero.mesh.position.clone().setY(hero.barH), '💨 SMOKE', '#b6b6c4'); }
   else if (a.ward){ spawnWard(hero.owner, hero.mesh.position.x, hero.mesh.position.z, a.ward, a);   // plant a vision / sentry ward here
@@ -708,12 +708,12 @@ export function hitReact(t, attacker){
     ? Math.atan2(t.mesh.position.x - attacker.mesh.position.x, t.mesh.position.z - attacker.mesh.position.z) : null;
 }
 export function dealDamage(t, dmg, attacker){
+  if (attacker && attacker._invis > 0 && attacker.owner!==t.owner) attacker._invis = 0;   // attacking an enemy breaks Smoke stealth (before any early-return, so it fires even vs shop/invuln/peer targets)
   if (!t.alive || t.isShop) return;     // the Merchant is invulnerable
   if (t._invuln > 0) return;            // Glyph of Sundering — fully immune for its duration
   if (t._netGhost) return;              // peer creep ghost — host owns its HP, local hits are cosmetic only
   if (state.netPeer && (t.kind==='building' || t.isHero)) return;   // peer: towers/keeps AND all hero HP/death are host-authoritative (streamed in)
   if (t.owner===PLAYER && state.alert.age > 6){ state.alert.x=t.mesh.position.x; state.alert.z=t.mesh.position.z; state.alert.age=0; }
-  if (attacker && attacker._invis > 0) attacker._invis = 0;   // attacking breaks Smoke of Deceit stealth
   const at = (attacker && attacker.atkType) || 'normal';
   const mul = (ARMOR_MUL[at] && ARMOR_MUL[at][t.armor||'fortified']) || 1;
   let eff = dmg * mul;
@@ -1172,7 +1172,6 @@ export function castAbility(h, id, x, z){
   if (!h || !h.alive || !h.isHero) return false;
   const isUlt = !!(h.ult && h.ult.key===id);
   if (!isUlt && h.abilities && !h.abilities.includes(id)) return false;   // can cast a kit ability OR the equipped ultimate
-  if (h._invis > 0) h._invis = 0;   // casting a spell breaks Smoke stealth
   const ab = ABILITIES[id] || ULTIMATES[id]; if (!ab) return false;
   if (ab.self){ x = h.mesh.position.x; z = h.mesh.position.z; }   // self-cast ultimates ignore the aim point
   const rank = abilityRank(h, id); if (rank < 1) return false;    // must spend a skill point on it first
@@ -1181,6 +1180,7 @@ export function castAbility(h, id, x, z){
   const manaCost = abilityManaCost(ab);
   if ((h.maxMana||0) > 0 && (h.mana||0) < manaCost){ if (h.owner===state.myOwner) FX.floatText(h.mesh.position.clone().setY(h.barH), 'no mana', '#6aa6ff'); return false; }
   h.mana = Math.max(0, (h.mana||0) - manaCost);
+  if (h._invis > 0) h._invis = 0;   // a COMMITTED cast breaks Smoke stealth (not a failed/gated cast attempt)
   h.cds[id] = ab.cd * (h.cdMul||1) * (1 - 0.07*(rank-1));     // talent: Arcane Focus + higher rank → shorter cooldown
   if (state.netPeer && h._isMine && _castRelay) _castRelay(id, x, z);   // peer: tell the host to apply this cast for real (local one is cosmetic)
   h._swing = 0.5; h._castClip = (ab.kind==='heal'||ab.kind==='shield') ? 'Spellcast_Raise' : 'Spellcast_Shoot';   // play a cast animation
@@ -1307,7 +1307,7 @@ function checkKeeps(owner){
 
 function attackTargetOf(e, dt){
   // melee/ranged hit
-  let t = e.target; if (!t || !t.alive){ e.target=null; return; }
+  let t = e.target; if (!t || !t.alive || t._invis>0){ e.target=null; return; }   // a target that turns invisible is lost (can't keep hitting it)
   // KITE (shoot-and-scoot): a ranged unit backs away from a melee threat that closes inside its stand-off, firing between steps.
   // This makes ranged units kite slow melee (soldier/pikeman can't catch them) while a fast Raider still runs them down.
   if (e.atk==='ranged' && e.stance!=='hold' && e.stance!=='brace'){
@@ -1764,6 +1764,16 @@ function separateUnits(){
 function updateUnit(u, dt){
   u._moved = false;   // set true by stepTo only when the unit actually advances → drives the walk cycle (not separation jitter)
   if (u._combatT>0) u._combatT -= dt;   // tick down the in-combat timer (gates the Shrine heal-aura)
+  if (u._invis > 0){ u._invis -= dt;    // Smoke of Deceit stealth (ticked BEFORE the _leap/_pull early-returns so it still decays/reveals while hooked or mid-leap)
+    if (u._invis > 0){
+      let revealed = false;             // DOTA-style dispel: an enemy hero, an enemy tower, or an enemy Sentry reveals it
+      for (const o of entities){ if (!o.alive || o.owner===u.owner || o.owner===NEUTRAL) continue;
+        if (o.isHero && dxz(o.mesh.position, u.mesh.position.x, u.mesh.position.z) < 12){ revealed=true; break; }
+        if (o.kind==='building' && o.type==='tower' && o.dmg>0 && dxz(o.mesh.position, u.mesh.position.x, u.mesh.position.z) < 16){ revealed=true; break; } }
+      if (!revealed) for (const w of state.wards){ if (w.owner!==u.owner && w.kind==='sentry' && Math.hypot(w.x-u.mesh.position.x, w.z-u.mesh.position.z) <= w.sight){ revealed=true; break; } }
+      if (revealed) u._invis = 0;
+      else if (Math.random()<dt*3) FX.burst(u.mesh.position.clone().setY(u.mesh.position.y+1), '#8a8a98', 1, 1.6, 2); }
+    else u._invis = 0; }
   if (u.isHero){
     if (u.maxMana) u.mana = Math.min(u.maxMana, (u.mana||0) + (u.manaRegen||0)*dt);   // mana regenerates over time
     if (u._recall) tickRecall(u, dt);                                                  // recall channel → teleport home
@@ -1799,10 +1809,6 @@ function updateUnit(u, dt){
     if (u.actives) for (const a of u.actives) if (a.cd>0) a.cd=Math.max(0, a.cd-dt);
     heroAutoCast(u); }
   if (u._invuln > 0){ u._invuln -= dt; if (Math.random()<dt*6) FX.burst(u.mesh.position.clone().setY(u.mesh.position.y+1.5), '#ffe07a', 2, 1.6, 2); }   // Glyph invuln shimmer
-  if (u._invis > 0){ u._invis -= dt;   // Smoke stealth: smoky wisps, and an enemy Sentry ward reveals (breaks) it
-    if (u._invis > 0){ if (Math.random()<dt*3) FX.burst(u.mesh.position.clone().setY(u.mesh.position.y+1), '#8a8a98', 1, 1.6, 2);
-      for (const w of state.wards){ if (w.owner!==u.owner && w.kind==='sentry' && Math.hypot(w.x-u.mesh.position.x, w.z-u.mesh.position.z) <= w.sight){ u._invis = 0; break; } } }
-    else u._invis = 0; }
   if (u.slow){ u.slow.t-=dt; if (u.slow.t<=0) u.slow=null; }
   if (u.buffT){ u.buffT-=dt;
     if (u.buffHeal) u.hp = Math.min(u.maxHp, u.hp + u.buffHeal*dt);                              // Regeneration power rune (HoT)
@@ -1976,7 +1982,7 @@ function updateBuilding(b, dt){
     }
   }
 }
-function nearestEnemyExcept(e, r, exclude, origAttacker){ let best=null,bd=r; const air=canHitAir(origAttacker||e); for (const o of entities){ if(!o.alive||o.owner===e.owner||o.kind==='node'||o.isShop||o.inTower||exclude.includes(o))continue; if(o.flying&&!air)continue; const d=d2(e,o); if(d<bd){bd=d;best=o;} } return best; }
+function nearestEnemyExcept(e, r, exclude, origAttacker){ let best=null,bd=r; const air=canHitAir(origAttacker||e); for (const o of entities){ if(!o.alive||o.owner===e.owner||o.kind==='node'||o.isShop||o.inTower||o._invis>0||exclude.includes(o))continue; if(o.flying&&!air)continue; const d=d2(e,o); if(d<bd){bd=d;best=o;} } return best; }
 // tower target priority: which enemy in range a tower fires at. 'near' = closest (default),
 // 'first' = furthest along the road (TD: highest waypoint → closest to Core), 'last' = least progress,
 // 'strong' = highest current HP (focus the tank). Non-TD enemies have no _tdWp, so first/last degrade to nearest.
@@ -1986,7 +1992,7 @@ export function towerTarget(b){
   const mode = b.targetMode || 'near'; const air = canHitAir(b); const r = b.range;
   let best=null, bestKey=Infinity;
   for (const o of entities){
-    if (!o.alive || o.owner===b.owner || o.kind==='node' || o.isShop || o.inTower) continue;
+    if (!o.alive || o.owner===b.owner || o.kind==='node' || o.isShop || o.inTower || o._invis>0) continue;
     if (o.flying && !air) continue;
     const d = d2(b,o); if (d > r) continue;
     let key;
