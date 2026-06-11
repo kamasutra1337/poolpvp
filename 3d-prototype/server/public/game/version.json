@@ -1,1 +1,1 @@
-{ "version": "1.5.6", "build": 20260720, "notes": "Smoke of Deceit — turn invisible to set up ganks; truly hidden & untargetable, revealed by attacking, casting, or an enemy hero/tower/Sentry. The existing Sentry hard-counters it." }
+{ "version": "1.5.7", "build": 20260721, "notes": "Online: peer active-item relay — a non-host players actives (Smoke, potions, blink, wards) now take effect authoritatively in online matches. Plus the full Smoke of Deceit stealth from 1.5.6." }
