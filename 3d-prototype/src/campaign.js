@@ -37,7 +37,7 @@ export const CAMPAIGN = [
   },
   {
     id: 'hold-the-pass', name: 'Удержать перевал', subtitle: 'Железный проход',
-    map: 'ironpass', race: 'human', enemyRace: 'orc', diff: 'captain',
+    map: 'ironpass', race: 'human', enemyRace: 'orc', diff: 'captain', weather: 'overcast',
     briefing: [
       'Орда хлынула в Железный проход. За твоей спиной — беззащитные деревни.',
       'Держи перевал три минуты, пока подходит королевская конница. Ратуша НЕ должна пасть.',
@@ -107,7 +107,7 @@ export const CAMPAIGN = [
   },
   {
     id: 'riftfall', name: 'Падение Разлома', subtitle: 'Последний рубеж',
-    map: 'duel', race: 'human', enemyRace: 'orc', diff: 'warlord',
+    map: 'duel', race: 'human', enemyRace: 'orc', diff: 'warlord', weather: 'rain',
     briefing: [
       'Разлом вот-вот поглотит королевство. Орда стоит между тобой и его сердцем.',
       'Выстой против трёх валов орды и обрушь вражескую Ратушу. Это решит исход войны.',
@@ -135,7 +135,7 @@ export const CAMPAIGN = [
   // ============ CHAPTER 2 — «Восход Орды» (Orc) ============
   {
     id: 'horde-blood', chapter: 'orc', name: 'Кровь и пепел', subtitle: 'Пепельные пустоши',
-    map: 'duel', race: 'orc', enemyRace: 'human', diff: 'recruit',
+    map: 'duel', race: 'orc', enemyRace: 'human', diff: 'recruit', weather: 'overcast',
     briefing: [
       'Люди жгут священные курганы Орды и гонят наш народ за Разлом.',
       'Собери боевую орду, напои топоры кровью и сровняй человеческую заставу с землёй.',
@@ -226,7 +226,7 @@ export const CAMPAIGN = [
   },
   {
     id: 'horde-rift', chapter: 'orc', name: 'Воля Разлома', subtitle: 'Сердце бури',
-    map: 'valley', race: 'orc', enemyRace: 'human', diff: 'warlord',
+    map: 'valley', race: 'orc', enemyRace: 'human', diff: 'warlord', weather: 'rain',
     briefing: [
       'У самого Разлома собралось всё, что осталось от людских королевств. Это последняя битва.',
       'Выстой против трёх валов людей и сокруши их последнюю Ратушу — и Орда станет хозяином Разлома.',
@@ -276,7 +276,7 @@ export const CAMPAIGN = [
   },
   {
     id: 'eldara-grove', chapter: 'elf', name: 'Священная роща', subtitle: 'Золотые жилы',
-    map: 'goldrush', race: 'elf', enemyRace: 'human', diff: 'captain',
+    map: 'goldrush', race: 'elf', enemyRace: 'human', diff: 'captain', weather: 'overcast',
     briefing: [
       'Старатели лорда Стормгарда пришли за золотом предков — в самое сердце священной рощи.',
       'Защити Хранителя Рощи, пока он будит корни: продержись, и лес сам сомкнётся над пришельцами.',
@@ -347,7 +347,7 @@ export const CAMPAIGN = [
   },
   {
     id: 'eldara-song', chapter: 'elf', name: 'Песнь Разлома', subtitle: 'Железный проход',
-    map: 'ironpass', race: 'elf', enemyRace: 'orc', diff: 'warlord',
+    map: 'ironpass', race: 'elf', enemyRace: 'orc', diff: 'warlord', weather: 'snow',
     briefing: [
       'Всё сошлось у Железного прохода: за ним Разлом, и Орда рвётся к его сердцу.',
       'Выстой против трёх валов орды и сокруши её последнее логово — и песнь Эльдары запечатает Разлом.',
