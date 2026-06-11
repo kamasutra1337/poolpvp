@@ -1269,6 +1269,13 @@ export function castAbility(h, id, x, z){
         if (dxz(o.mesh.position, x, z) <= R){ o.shield = Math.max(o.shield||0, ab.shield); if (ab.heal) o.hp=Math.min(o.maxHp, o.hp+ab.heal);
           FX.burst(o.mesh.position.clone().setY(o.mesh.position.y+1.4), ab.color, 7, 2.5, 3); } }
       sfx('done');
+    } else if (ab.kind==='enslave'){                        // ENSLAVE: mind-control the nearest enemy/neutral non-hero unit — it fights for the caster, then reverts
+      let best=null, bd=R; for (const o of entities){ if (!o.alive || o.kind!=='unit' || o.owner===h.owner || o.isHero || o.type==='worker' || o.isBoss || o._mcT>0 || o._netGhost) continue;
+        const d=dxz(o.mesh.position, x, z); if (d<bd){ bd=d; best=o; } }
+      if (best){ best._origOwner = best.owner; best.owner = h.owner; best._mcT = ab.dur||8; best.target=null; best.st='idle'; best.stance='aggressive';
+        FX.pillar(best.mesh.position.x, worldHeight(best.mesh.position.x,best.mesh.position.z), best.mesh.position.z, ab.color, 4, 0.9, 1.3);
+        FX.burst(best.mesh.position.clone().setY(best.mesh.position.y+1.5), ab.color, 18, 3, 4); }
+      sfx('zap');
     }
   };
   if (ab.kind==='hook'){                                    // HARPOON: yank the nearest enemy to the hero (Scorpion "get over here")
@@ -1770,6 +1777,9 @@ function separateUnits(){
 function updateUnit(u, dt){
   u._moved = false;   // set true by stepTo only when the unit actually advances → drives the walk cycle (not separation jitter)
   if (u._combatT>0) u._combatT -= dt;   // tick down the in-combat timer (gates the Shrine heal-aura)
+  if (u._mcT>0){ u._mcT -= dt;          // ENSLAVE mind-control: fights for the caster, then reverts to its original owner
+    if (u._mcT<=0){ u._mcT=0; u.owner=u._origOwner; u.target=null; u.st='idle'; FX.burst(u.mesh.position.clone().setY(u.mesh.position.y+1.4), '#a06ad0', 10, 2, 3); }
+    else if (Math.random()<dt*2) FX.burst(u.mesh.position.clone().setY(u.mesh.position.y+1.2), '#b98be0', 1, 1.4, 2); }
   if (u._invis > 0){ u._invis -= dt;    // Smoke of Deceit stealth (ticked BEFORE the _leap/_pull early-returns so it still decays/reveals while hooked or mid-leap)
     if (u._invis > 0){
       let revealed = false;             // DOTA-style dispel: an enemy hero, an enemy tower, or an enemy Sentry reveals it

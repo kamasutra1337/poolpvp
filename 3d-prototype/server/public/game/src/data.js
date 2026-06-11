@@ -83,6 +83,9 @@ export const HERO_CLASSES = {
   ravager:    { key:'ravager',    name:'Ravager',    model:'Knight', accent:'#b5392b', visualAs:'warden', role:'Anti-tank',
     hp:660, dmg:34, range:2.8, atk:'melee', atkType:'normal', armor:'medium', speed:9.0, mana:280, manaRegen:8,
     abilities:['rend','bloodthirst','quakeslam'], desc:'Anti-tank bruiser — Rend bleeds out the beefiest foes, then sustains & shatters the ground' },
+  dominator:  { key:'dominator',  name:'Dominator',  model:'Mage',   accent:'#a06ad0', visualAs:'archon', role:'Controller',
+    hp:460, dmg:30, range:16, atk:'ranged', atkType:'magic', armor:'light', speed:8, mana:480, manaRegen:10,
+    abilities:['enslave','mindspike','dominion'], desc:'Controller — ENSLAVES an enemy unit to fight for you, spikes minds, and unleashes Dominion' },
 };
 // MOBA economy — gold from kills (last-hit/farm), hero bounties (+streak), structures, and recall
 export const ECON = {
@@ -103,7 +106,7 @@ export const ECON = {
   megaMax: 4,            // cap on mega-creep buff stacks
   multiKillWindow: 4.5,  // seconds between kills to chain a multi-kill
 };
-export const HERO_PICKS = ['warden','archon','nightshade','guardian','seraph','reaper','gunner','bruiser','sorceress','beastmaster','juggernaut','oracle','pyromancer','harbinger','revenant','ravager'];
+export const HERO_PICKS = ['warden','archon','nightshade','guardian','seraph','reaper','gunner','bruiser','sorceress','beastmaster','juggernaut','oracle','pyromancer','harbinger','revenant','ravager','dominator'];
 // per-(class × race) ability sets — every hero of every race plays differently (human Warden stays the classic set)
 export const HERO_ABILITIES = {
   warden:     { human:['warstrike','rally','bulwark'], orc:['harpoon','bloodthirst','quakeslam'], elf:['bladedash','moonward','bladestorm'] },
@@ -151,6 +154,9 @@ export const ABILITIES = {
   glacialrift:{ name:'Glacial Rift', icon:'❄', cd:13, radius:9, dmg:34, kind:'vortex', pull:11, slow:0.5, slowT:3.5, unlock:2, color:'#7fe0ff', desc:'DRAG nearby enemies toward the rift — damage & chill (Harbinger gather)' },
   soulsiphon: { name:'Soul Siphon', icon:'💜', cd:9, radius:8, dmg:40, kind:'drain', drain:0.6, unlock:1, color:'#9a5cff', desc:'SIPHON life from all nearby enemies — damage them & heal yourself for 60% dealt' },
   rend:       { name:'Rend', icon:'🩸', cd:8, radius:6, dmg:30, kind:'bleed', bleedPct:0.05, unlock:1, color:'#c0392b', desc:'Tear nearby foes — damage + a heavy BLEED scaled to their max HP (shreds tanks)' },
+  enslave:    { name:'Enslave', icon:'🕸', cd:20, radius:6, kind:'enslave', dur:8, unlock:1, color:'#a06ad0', desc:'MIND-CONTROL the nearest enemy unit (not heroes) for 8s — it fights for you, then reverts' },
+  mindspike:  { name:'Mind Spike', icon:'🔮', cd:7, radius:6, dmg:56, kind:'damage', unlock:1, color:'#b98be0', desc:'A psychic burst — AoE magic damage' },
+  dominion:   { name:'Dominion', icon:'👁', cd:62, radius:12, dmg:90, kind:'storm', slow:0.4, slowT:3, stun:0.7, unlock:6, color:'#9a5ad0', desc:'ULTIMATE: a wave of domination — heavy AoE damage, slow & brief stun' },
   tempest:   { name:'Tempest',    icon:'✺', cd:32, radius:12, dmg:74, kind:'storm', stun:1.2, unlock:4, color:'#cfe8ff', desc:'ULTIMATE: a storm devastates a wide area' },
   // Nightshade
   volley:    { name:'Arrow Volley',icon:'➶', cd:8,  radius:7,  dmg:38, kind:'damage',          unlock:1, color:'#ffe0a0', desc:'Rain of arrows over an area' },
