@@ -18,7 +18,7 @@ import { t, getLang, toggleLang, setLang } from './i18n.js';
 import { updateFx, updateHealthBars, burst as fxBurst, shockwave as fxShock, floatText as fxFloat } from './fx.js';
 import { startAudio, startAmbient, toggleMute, isMuted, sfx, getVolume, setVolume } from './audio.js';
 import { loadAssets, animateCharacters, randTree, randRock } from './assets.js';
-import { CAMPAIGN, CHAPTERS, chapterMissions, missionPosition, campaignProgress, markMissionComplete, isMissionUnlocked, objectivesHTML, campaignCarryGold, setCampaignCarry } from './campaign.js';
+import { CAMPAIGN, CHAPTERS, chapterMissions, missionPosition, campaignProgress, markMissionComplete, isMissionUnlocked, objectivesHTML, campaignCarryGold, setCampaignCarry, campaignHeroSnap, setCampaignHeroSnap } from './campaign.js';
 
 controls.onSelect = updateCard;
 
@@ -869,13 +869,18 @@ function chooseMission(idx){
   S.setDifficulty(def.diff);
   if (def.player.gold != null) S.state.res[PLAYER].gold = def.player.gold;
   if (def.player.wood != null) S.state.res[PLAYER].wood = def.player.wood;
-  const h = S.spawnUnit('hero', PLAYER, cpb.x + 2, cpb.z - 8, selectedHero); S.linkPick(h); S.setHeroUltimate(h, chosenUlt);
+  const h = S.spawnUnit('hero', PLAYER, cpb.x + 2, cpb.z - 8, selectedHero); S.linkPick(h);
+  let heroCarried = 0;                                               // chapter hero-carry: the SAME class continues its journey (level/items/skills);
+  const hsnap = campaignHeroSnap(def.chapter);                       // picking a different class starts that hero fresh (and re-banks it on the next win)
+  if (hsnap && hsnap.heroClass === h.heroClass){ S.applyHeroSnapshot(h, hsnap); heroCarried = hsnap.level; }
+  S.setHeroUltimate(h, chosenUlt);                                   // AFTER the snapshot — the hub's ult pick wins over the banked one
   spawnForce(def.player.units, PLAYER, cpb, -1);
   spawnForce(def.enemy.units,  ENEMY,  ceb,  1);
   const carry = campaignCarryGold(def.chapter);                      // bonus gold from optional objectives in the previous mission OF THIS CHAPTER
   if (carry > 0) S.state.res[PLAYER].gold += carry;
   S.state.campaign = initCampaignRuntime(def, idx);
   S.state.campaign.carried = carry;
+  S.state.campaign.heroCarried = heroCarried;                        // briefing shows the continued hero's level
   for (const p of (def.protect || [])){                              // defend-targets: spawn the ally and tag it so the protectDead fail can watch it
     const u = S.spawnUnit(p.type, PLAYER, cpb.x + (p.dx||4), cpb.z + (p.dz||4), undefined);
     if (u){ u._protect = true; u._protectLabel = p.label; u.stance = 'hold'; S.state.campaign.protectees.push(u); }
@@ -913,6 +918,9 @@ function tickCampaign(dt){
   if (allDone && c.objs.length){
     c.result = 'won'; S.state.status = 'won'; markMissionComplete(c.id);
     setCampaignCarry(c.def.chapter, c.last ? 0 : (c.bonusGold || 0));   // overwrite this CHAPTER's carry: banks the bonus AND consumes what we spent on entry; the finale CLEARS it so replaying the last mission can't re-grant a stale bonus forever
+    { const ph = S.playerHero();                                        // bank the hero so the chapter's next mission continues it (alive, or from the death snapshot; neither → keep the previous bank)
+      const hs = S.heroCarrySnapshot((ph && ph.alive) ? ph : S.state.deadHero[PLAYER]);
+      if (hs) setCampaignHeroSnap(c.def.chapter, hs); }
   }
 }
 function evalObjective(spec, c){
@@ -1006,13 +1014,15 @@ function showBriefing(def){
   for (const p of (def.protect||[])) objRows.push({ text:`🛡 Защити: ${p.label}`, state:'active' });
   const carry = (S.state.campaign && S.state.campaign.carried) || 0;
   const carryLine = carry > 0 ? `<div class="brf-carry">💰 Бонус с прошлой миссии: +${carry} золота</div>` : '';
+  const hc = (S.state.campaign && S.state.campaign.heroCarried) || 0;
+  const heroLine = hc > 1 ? `<div class="brf-carry">🧙 Герой главы продолжает путь — уровень ${hc}</div>` : '';
   const mp = missionPosition(idx);
   el.innerHTML = `<div class="brf-card">
     <div class="brf-no">${mp.chapterName} · МИССИЯ ${mp.pos+1} / ${mp.total}</div>
     <h2 class="brf-name">${def.name}</h2>
     <div class="brf-sub">${def.subtitle}</div>
     <div class="brf-body">${def.briefing.map(p=>`<p>${p}</p>`).join('')}</div>
-    <div class="brf-obj">${objectivesHTML('ЗАДАЧИ', objRows)}</div>${carryLine}
+    <div class="brf-obj">${objectivesHTML('ЗАДАЧИ', objRows)}</div>${carryLine}${heroLine}
     <button class="brf-go">НАЧАТЬ ⚔</button></div>`;
   S.state.paused = true; el.style.display = 'flex';
   el.querySelector('.brf-go').onclick = () => { el.style.display = 'none'; S.state.paused = false; };
@@ -2084,9 +2094,29 @@ if (_test){
     setCampaignCarry('human', 500);
     if (campaignCarryGold('human') !== 500 || campaignCarryGold('orc') !== 0 || campaignCarryGold('elf') !== 0) ok=false;
     setCampaignCarry('human', 0); setCampaignCarry('orc', 0); setCampaignCarry('elf', 0);   // cleanup so it doesn't affect a real session
+    setCampaignHeroSnap('human', null); setCampaignHeroSnap('orc', null); setCampaignHeroSnap('elf', null);   // the win-test above may have banked a hero — don't pollute the profile
     campaignOk = ok && (window.__errs||[]).length===_eCp;
     window.__noBrief=false; tdActive=false; S.state.status='play'; S.state.mode='skirmish'; S.state.campaign=null;
     S.setRace(PLAYER,'human'); S.setRace(ENEMY,'human'); }   // the chapter sub-blocks set orc/elf races — restore the baseline so later harness sections aren't race-dependent
+  // HERO-CARRY: a chapter's hero persists across missions — snapshot→bank→fresh-hero apply round-trip, per-chapter isolation, clear
+  let heroCarryOk=false; { const _eHk=(window.__errs||[]).length; let ok=true;
+    const h1=S.spawnUnit('hero', PLAYER, PB.x+24, PB.z+24, 'warden'); S.linkPick(h1);
+    h1.level=4; h1.xp=35; h1.maxHp+=120; h1.dmg+=9;                                  // hand-leveled fixture (gainXp is module-private; the COPY's fidelity is what's under test)
+    const aid=(h1.abilities&&h1.abilities[0])||'strike'; h1.skillLvl={ [aid]:2 }; h1.skillPts=1;
+    const itk=Object.keys(ITEMS)[0]; (h1.items = h1.items || []).push(itk);         // items[] is lazily created on first shop buy — init it for the fixture
+    setCampaignHeroSnap('elf', S.heroCarrySnapshot(h1));
+    const bank=campaignHeroSnap('elf');
+    if (!bank || bank.level!==4 || bank.heroClass!=='warden') ok=false;              // banked + survives the JSON round-trip
+    if (campaignHeroSnap('orc')) ok=false;                                           // per-chapter isolation
+    const h2=S.spawnUnit('hero', PLAYER, PB.x+28, PB.z+24, 'warden'); S.linkPick(h2);
+    S.applyHeroSnapshot(h2, bank);
+    if (!(h2.level===4 && h2.maxHp===h1.maxHp && h2.dmg===h1.dmg && h2.hp===h2.maxHp
+       && h2.items.includes(itk) && (h2.skillLvl[aid]||0)===2 && h2.skillPts===1)) ok=false;
+    const ds={ heroClass:'archon', level:3, maxHp:500, dmg:30, ult:'tempest' };      // deadHero-shaped input (ult is already a key string) must carry too
+    const s2=S.heroCarrySnapshot(ds); if (!s2 || s2.ult!=='tempest' || s2.level!==3) ok=false;
+    setCampaignHeroSnap('elf', null); if (campaignHeroSnap('elf')) ok=false;         // clear works
+    h1.alive=false; h2.alive=false;                                                  // despawn the fixtures
+    heroCarryOk = ok && (window.__errs||[]).length===_eHk; }
   // TOWER DEFENSE: map builds with a Core, a wave spawns marchers, a marcher at the Core costs a life, a kill pays gold
   let tdOk=false; { const _eTd=(window.__errs||[]).length;
     S.state.mode='td'; S.resetWorld(); resetAI(); buildTdMap();
@@ -2215,7 +2245,7 @@ if (_test){
     achvOk = ACHIEVEMENTS.length>=6 && getAchievements().has('firstwin'); }
   // TIPS: rotating hero-pick hints — catalog populated & localized lookup returns a real string
   let tipsOk=false; { tipsOk = TIPS.length>=10 && typeof tipText(0)==='string' && tipText(0).length>8 && tipText(TIPS.length)===tipText(0); }   // index wraps
-  document.title = `TEST gold=${Math.floor(S.state.res[0].gold)} pUnits=${pU} status=${S.state.status} heroes=${heroes} fly=${fly} creeps=${creeps} boss=${boss} skmapOk=${skmapOk} campaignOk=${campaignOk} tdOk=${tdOk} enemiesOk=${enemiesOk} tdPowersOk=${tdPowersOk} tdSplitOk=${tdSplitOk} tdMenderOk=${tdMenderOk} tdMapsOk=${tdMapsOk} tdEndlessOk=${tdEndlessOk} towerTargetOk=${towerTargetOk} updateOk=${updateOk} settingsOk=${settingsOk} profileOk=${profileOk} achvOk=${achvOk} tipsOk=${tipsOk} abilOk=${abilOk} castOk=${castOk} flyH=${gwFlyH} itemOk=${itemOk} shopOk=${shopOk} obeliskOk=${obeliskOk} spireOk=${spireOk} alertOk=${alertOk} garrisonOk=${garrisonOk} xpDmgOk=${xpDmgOk} vetDmgOk=${vetDmgOk} xpBldOk=${xpBldOk} superOk=${superOk} campOk=${campOk} autoCastOk=${autoCastOk} leadXpOk=${leadXpOk} repairBtnOk=${repairBtnOk} bUpOk=${bUpOk} diffOk=${diffOk} tower5Ok=${tower5Ok} frostTowerOk=${frostTowerOk} sniperTowerOk=${sniperTowerOk} beaconOk=${beaconOk} ballistaOk=${ballistaOk} pikemanOk=${pikemanOk} raiderOk=${raiderOk} bannerOk=${bannerOk} dreadhornOk=${dreadhornOk} shrineOk=${shrineOk} kiteOk=${kiteOk} legibilityOk=${legibilityOk} edgeOk=${edgeOk} braceOk=${braceOk} sanctuaryOk=${sanctuaryOk} recipeOk=${recipeOk} talentOk=${talentOk} activeOk=${activeOk} wardOk=${wardOk} raceOk=${raceOk} championOk=${championOk} patrolOk=${patrolOk} queueOk=${queueOk} stanceOk=${stanceOk} mercCampOk=${mercCampOk} formationOk=${formationOk} qolOk=${qolOk} announceOk=${announceOk} itemsOk=${itemsOk} sellOk=${sellOk} heroSkillsOk=${heroSkillsOk} ultRevivalOk=${ultRevivalOk} autoReviveOk=${autoReviveOk} skillsAllOk=${skillsAllOk}(${castWins}/${castTries}) newHeroOk=${newHeroOk} dominatorOk=${dominatorOk} vortexOk=${vortexOk} drainOk=${drainOk} bleedOk=${bleedOk} rampageOk=${rampageOk} singularityOk=${singularityOk} ultSummonOk=${ultSummonOk} aspdOk=${aspdOk} runeOk=${runeOk} botShopOk=${botShopOk} activeItemOk=${activeItemOk} cheeseOk=${cheeseOk} fortifyOk=${fortifyOk} smokeOk=${smokeOk} activeRelayOk=${activeRelayOk} mobaOk=${mobaOk} riftConduitOk=${riftConduitOk} riftLordOk=${riftLordOk} botConduitOk=${botConduitOk} AI[towers=${eTowers},fighters=${eFighters},moving=${eMoving},heroes=${eHeroes}]${errs}`;
+  document.title = `TEST gold=${Math.floor(S.state.res[0].gold)} pUnits=${pU} status=${S.state.status} heroes=${heroes} fly=${fly} creeps=${creeps} boss=${boss} skmapOk=${skmapOk} campaignOk=${campaignOk} heroCarryOk=${heroCarryOk} tdOk=${tdOk} enemiesOk=${enemiesOk} tdPowersOk=${tdPowersOk} tdSplitOk=${tdSplitOk} tdMenderOk=${tdMenderOk} tdMapsOk=${tdMapsOk} tdEndlessOk=${tdEndlessOk} towerTargetOk=${towerTargetOk} updateOk=${updateOk} settingsOk=${settingsOk} profileOk=${profileOk} achvOk=${achvOk} tipsOk=${tipsOk} abilOk=${abilOk} castOk=${castOk} flyH=${gwFlyH} itemOk=${itemOk} shopOk=${shopOk} obeliskOk=${obeliskOk} spireOk=${spireOk} alertOk=${alertOk} garrisonOk=${garrisonOk} xpDmgOk=${xpDmgOk} vetDmgOk=${vetDmgOk} xpBldOk=${xpBldOk} superOk=${superOk} campOk=${campOk} autoCastOk=${autoCastOk} leadXpOk=${leadXpOk} repairBtnOk=${repairBtnOk} bUpOk=${bUpOk} diffOk=${diffOk} tower5Ok=${tower5Ok} frostTowerOk=${frostTowerOk} sniperTowerOk=${sniperTowerOk} beaconOk=${beaconOk} ballistaOk=${ballistaOk} pikemanOk=${pikemanOk} raiderOk=${raiderOk} bannerOk=${bannerOk} dreadhornOk=${dreadhornOk} shrineOk=${shrineOk} kiteOk=${kiteOk} legibilityOk=${legibilityOk} edgeOk=${edgeOk} braceOk=${braceOk} sanctuaryOk=${sanctuaryOk} recipeOk=${recipeOk} talentOk=${talentOk} activeOk=${activeOk} wardOk=${wardOk} raceOk=${raceOk} championOk=${championOk} patrolOk=${patrolOk} queueOk=${queueOk} stanceOk=${stanceOk} mercCampOk=${mercCampOk} formationOk=${formationOk} qolOk=${qolOk} announceOk=${announceOk} itemsOk=${itemsOk} sellOk=${sellOk} heroSkillsOk=${heroSkillsOk} ultRevivalOk=${ultRevivalOk} autoReviveOk=${autoReviveOk} skillsAllOk=${skillsAllOk}(${castWins}/${castTries}) newHeroOk=${newHeroOk} dominatorOk=${dominatorOk} vortexOk=${vortexOk} drainOk=${drainOk} bleedOk=${bleedOk} rampageOk=${rampageOk} singularityOk=${singularityOk} ultSummonOk=${ultSummonOk} aspdOk=${aspdOk} runeOk=${runeOk} botShopOk=${botShopOk} activeItemOk=${activeItemOk} cheeseOk=${cheeseOk} fortifyOk=${fortifyOk} smokeOk=${smokeOk} activeRelayOk=${activeRelayOk} mobaOk=${mobaOk} riftConduitOk=${riftConduitOk} riftLordOk=${riftLordOk} botConduitOk=${botConduitOk} AI[towers=${eTowers},fighters=${eFighters},moving=${eMoving},heroes=${eHeroes}]${errs}`;
 }
 // re-apply camera focus last so ?foc wins over the hero-pick's auto-focus (debug screenshots)
 if (_foc){ const [fx,fz] = _foc.split(',').map(Number); if (!isNaN(fx)&&!isNaN(fz)) focusOn(fx, fz); }

@@ -1494,23 +1494,43 @@ export function queueTrain(b, type, heroClass){
 // ---- hero revival (keeps level/xp) ----
 export const heroSnapshot = owner => state.deadHero[owner];
 export const reviveCost = snap => Math.round(120 + (snap?snap.level:1)*45);
-// spawn a hero from a death snapshot at the keep, restoring level/items/perks/ultimate/actives
-function spawnFromSnapshot(owner, keep, snap, label, at){
-  const ex = at || exitPoint(keep); const h=spawnUnit('hero', owner, ex.x, ex.z, snap.heroClass); linkPick(h);
-  h.level=snap.level; h.xp=snap.xp; h.xpNext=HERO.xpNext(snap.level); h.maxHp=snap.maxHp; h.hp=snap.maxHp; h.dmg=snap.dmg;
+// apply a snapshot's PROGRESSION to an already-spawned hero: level/xp/stats, items + every derived
+// perk (talents/artifacts), ultimate, actives, mana pool, ranked skills. Shared by revival
+// (spawnFromSnapshot) and the campaign hero-carry. Does NOT touch network identity or KDA.
+export function applyHeroSnapshot(h, snap){
+  h.level=snap.level; h.xp=snap.xp||0; h.xpNext=HERO.xpNext(snap.level); h.maxHp=snap.maxHp; h.hp=snap.maxHp; h.dmg=snap.dmg;
   h.items = snap.items ? snap.items.slice() : [];   // items + every derived perk (talents+artifacts) restored straight from the snapshot
   if (snap.speed!=null) h.speed = snap.speed; if (snap.range!=null) h.range = snap.range;
   h.lifesteal = snap.lifesteal||0; h.crit = snap.crit||0; h.regen = snap.regen||0; h.reflect = snap.reflect||0;
   if (snap.cdMul!=null) h.cdMul = snap.cdMul; if (snap.radMul!=null) h.radMul = snap.radMul; if (snap._tal) h._tal = snap._tal;
   if (snap.ult) setHeroUltimate(h, snap.ult);        // restore the chosen super-ability (e.g. Valor Leap)
   if (snap.actives && snap.actives.length) h.actives = snap.actives.map(a=>({key:a.key,charges:a.charges,cd:0}));  // keep bought consumables
+  if (snap._heroKey) h._heroKey = snap._heroKey;
+  if (snap.maxMana){ h.maxMana = snap.maxMana; h.mana = snap.maxMana; h.manaRegen = snap.manaRegen||h.manaRegen; }
+  if (snap.skillLvl){ h.skillLvl = Object.assign({}, snap.skillLvl); h.skillPts = snap.skillPts||0; }   // keep ranked skills + unspent points
+  return h;
+}
+// campaign hero-carry: a JSON-safe snapshot of a hero's progression (NO network identity, KDA reset) —
+// banked per-chapter when a mission is won, re-applied to the fresh hero at the next mission's start.
+// Accepts a live hero entity OR a deadHero-style snapshot (where `ult` is already a key string).
+export function heroCarrySnapshot(e){
+  if (!e || (!e.isHero && !e.heroClass)) return null;
+  return { level:e.level||1, xp:e.xp||0, maxHp:e.maxHp, dmg:e.dmg, heroClass:e.heroClass,
+    items:e.items?e.items.slice():[], speed:e.speed, range:e.range,
+    lifesteal:e.lifesteal||0, crit:e.crit||0, regen:e.regen||0, reflect:e.reflect||0,
+    cdMul:e.cdMul, radMul:e.radMul, _tal:e._tal||null, ult:e.ult ? (e.ult.key || e.ult) : null,
+    actives:e.actives?e.actives.map(a=>({key:a.key,charges:a.charges,cd:0})):[],
+    maxMana:e.maxMana, manaRegen:e.manaRegen, _heroKey:e._heroKey||null,
+    skillLvl:Object.assign({}, e.skillLvl||{}), skillPts:e.skillPts||0 };
+}
+// spawn a hero from a death snapshot at the keep, restoring level/items/perks/ultimate/actives
+function spawnFromSnapshot(owner, keep, snap, label, at){
+  const ex = at || exitPoint(keep); const h=spawnUnit('hero', owner, ex.x, ex.z, snap.heroClass); linkPick(h);
+  applyHeroSnapshot(h, snap);
   h._isMine = !!snap._isMine; if (snap._netId!=null) h._netId = snap._netId; h._netOwner = snap._netOwner||null;   // restore network identity so sync + control follow the revived hero
   if (h._netId!=null) for (let i=entities.length-1;i>=0;i--){ const o=entities[i]; if (o!==h && o.isHero && !o.alive && o._netId===h._netId){ if (o.mesh) scene.remove(o.mesh); entities.splice(i,1); } }   // purge the old corpse sharing this _netId (no stale duplicate)
   h._bot = !!snap._bot; h._deaths = snap.deaths||0;
   h.kills = snap.kills||0; h.deaths = snap.deaths||0; h.assists = snap.assists||0;   // KDA persists across respawns
-  if (snap._heroKey) h._heroKey = snap._heroKey;
-  if (snap.maxMana){ h.maxMana = snap.maxMana; h.mana = snap.maxMana; h.manaRegen = snap.manaRegen||h.manaRegen; }
-  if (snap.skillLvl){ h.skillLvl = Object.assign({}, snap.skillLvl); h.skillPts = snap.skillPts||0; }   // keep ranked skills + unspent points
   state.deadHero[owner]=null; state.heroRespawn[owner]=null;
   if (owner===PLAYER){ sfx('done'); FX.floatText(h.mesh.position.clone().setY(h.barH), label+' Lv'+h.level, '#ffe07a'); }
   return h;
