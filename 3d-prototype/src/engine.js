@@ -400,9 +400,9 @@ addEventListener('resize', () => {
 // harness (which doesn't render) is unaffected.
 const WX_PRESETS = {
   clear:    { bg:'#bcd5ee', fog:['#bcd5ee',180,380], sun:['#fff1d6',2.1],  hemi:0.9,  sky:['#3f74c8','#9fc2ea','#dceaf6'], bloom:0.62, precip:null   },
-  rain:     { bg:'#8a96a4', fog:['#8a96a4',110,300], sun:['#b7c0cd',1.15], hemi:0.72, sky:['#54606e','#7c8896','#a8b2be'], bloom:0.50, precip:'rain' },
-  snow:     { bg:'#d3deea', fog:['#dbe6f0',140,330], sun:['#eef3ff',1.55], hemi:1.05, sky:['#7fa0c8','#bcd0e6','#e6eef6'], bloom:0.72, precip:'snow' },
-  overcast: { bg:'#a6b0bb', fog:['#a6b0bb',95,250],  sun:['#c2cad4',1.30], hemi:0.85, sky:['#68747f','#95a0ab','#c0c8d0'], bloom:0.44, precip:null   },
+  rain:     { bg:'#8a96a4', fog:['#8a96a4',120,330], sun:['#b7c0cd',1.15], hemi:0.74, sky:['#54606e','#7c8896','#a8b2be'], bloom:0.50, precip:'rain' },
+  snow:     { bg:'#dbe6f2', fog:['#e2ecf4',150,345], sun:['#f3f7ff',1.72], hemi:1.18, sky:['#8fb0d6','#c8d8ec','#eef4fb'], bloom:0.70, precip:'snow' },
+  overcast: { bg:'#a6b0bb', fog:['#a6b0bb',140,330], sun:['#c2cad4',1.30], hemi:0.88, sky:['#68747f','#95a0ab','#c0c8d0'], bloom:0.44, precip:null   },
 };
 const WX_BOX = 230, WX_TOP = 40, WX_FLOOR = -4;   // emitter cube around the focus; particles fall TOP→FLOOR then recycle
 let _wxKind = 'clear', _wxLastT = 0, _rain = null, _snow = null;
@@ -426,10 +426,10 @@ function _buildPrecip(streak, n, sizeMin, sizeMax, velMin, velMax){
   geo.setAttribute('position', new THREE.BufferAttribute(pos,3));
   geo.setAttribute('aSize', new THREE.BufferAttribute(size,1));
   const mat = new THREE.ShaderMaterial({
-    uniforms: { map:{value:_precipTex(streak)}, uCol:{value:new THREE.Color(streak?'#cdddf0':'#ffffff')} },
+    uniforms: { map:{value:_precipTex(streak)}, uCol:{value:new THREE.Color(streak?'#cdddf0':'#f4f9ff')} },
     transparent:true, depthWrite:false, blending: THREE.NormalBlending,
     vertexShader:`attribute float aSize; varying float vF; void main(){ vec4 mv=modelViewMatrix*vec4(position,1.0);
-      gl_PointSize=aSize*(300.0/-mv.z); vF=clamp((260.0-(-mv.z))/220.0,0.0,1.0); gl_Position=projectionMatrix*mv; }`,
+      gl_PointSize=min(aSize*(300.0/-mv.z), 22.0); vF=clamp((260.0-(-mv.z))/220.0,0.0,1.0); gl_Position=projectionMatrix*mv; }`,
     fragmentShader:`uniform sampler2D map; uniform vec3 uCol; varying float vF;
       void main(){ vec4 tx=texture2D(map, gl_PointCoord); gl_FragColor=vec4(uCol,1.0)*tx*vF; }`,
   });

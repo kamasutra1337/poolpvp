@@ -79,7 +79,7 @@ const SKIRMISH_MAPS = {
 };
 let chosenSkirmishMap = 'valley', _builtSkirmishMap = null;
 let chosenWeather = 'clear';   // skirmish weather pick (campaign weather is per-mission; TD/MOBA stay clear)
-const WEATHER_OPTS = [ { k:'clear', icon:'☀', label:'Ясно' }, { k:'rain', icon:'🌧', label:'Дождь' }, { k:'snow', icon:'❄', label:'Снег' }, { k:'overcast', icon:'🌫', label:'Туман' } ];
+const WEATHER_OPTS = [ { k:'clear', icon:'☀', label:'Clear' }, { k:'rain', icon:'🌧', label:'Rain' }, { k:'snow', icon:'❄', label:'Snow' }, { k:'overcast', icon:'🌫', label:'Overcast' } ];
 function buildSkirmishBase(o, B, mirror){
   const m = mirror ? -1 : 1;
   S.spawnBuilding('keep', o, B.x, B.z, true);
@@ -1284,7 +1284,7 @@ function showHeroPick(){
       optBtn(skRow, mk===chosenSkirmishMap, `${M.name} · ${M.size}`, M.desc, () => { chosenSkirmishMap = mk; }); } }
   const wxRow = $sec('hp-weather');
   if (wxRow){ wxRow.innerHTML = '';
-    for (const w of WEATHER_OPTS) optBtn(wxRow, w.k===chosenWeather, `${w.icon} ${w.label}`, '', () => { chosenWeather = w.k; }); }
+    for (const w of WEATHER_OPTS) optBtn(wxRow, w.k===chosenWeather, `${w.icon} ${t(w.label)}`, '', () => { chosenWeather = w.k; }); }
   const tdRow = $sec('hp-tdmap');
   if (tdRow){ tdRow.innerHTML = '';
     for (const mk of ['serpent','switchback','longmarch','spiral','crossroads','maw']){ const M = TD_MAPS[mk];
