@@ -1,7 +1,7 @@
 // sim.js — game state & entity simulation: economy, production, movement, combat, food, win/lose.
 import { THREE, scene, worldHeight, MAP, onWater, addShake } from './engine.js';
 import { UNIT, BUILDING, START, DIFFICULTY, NODE_AMOUNT, GATHER, PLAYER, ENEMY, NEUTRAL, HERO, HERO_CLASSES, HERO_ABILITIES, ULTIMATES, RACES, ABILITIES, TALENTS, TOWER, VET, TRAINS,
-  ATK_TYPE, ARMOR, ARMOR_MUL, TOWER_ATK, TIER_REQ, KEEP_UP, FORGE_UP, SPIRE_UP, SELL_REFUND, BUILDING_UP,
+  ATK_TYPE, ARMOR, ARMOR_MUL, TOWER_ATK, TOWER_BRANCHES, TIER_REQ, KEEP_UP, FORGE_UP, SPIRE_UP, SELL_REFUND, BUILDING_UP,
   TOWER_GARRISON, GARRISON_DMG,
   ITEMS, ITEM_DROPS, ITEM_DROP_CHANCE, ITEM_MAX, SHOP_MERCS, SHOP_RANGE, ACTIVES,
   OBELISK, OBELISK_CAP_TIME, OBELISK_RANGE, CAMP_RESPAWN, ECON } from './data.js';
@@ -132,6 +132,7 @@ export const buildings = () => entities.filter(e => e.kind==='building' && e.ali
 export const buildMaker = t => (o) => MODELS.makeBuilding(t, o);
 
 const COMBAT_COOLDOWN = 4;   // seconds a unit counts as "in combat" after taking damage (Shrine heal-aura only sustains out-of-combat units)
+const dotHp = (e, dmg) => { if (e.shield>0){ const ab=Math.min(e.shield, dmg); e.shield-=ab; dmg-=ab; } e.hp-=dmg; };   // DoT tick that respects an absorb shield (burn/bleed don't bypass a Shieldbearer's shield)
 const d2 = (a, b) => Math.hypot(a.mesh.position.x-b.mesh.position.x, a.mesh.position.z-b.mesh.position.z);
 const dxz = (p, x, z) => Math.hypot(p.x-x, p.z-z);
 export const enemyOf = o => o===PLAYER ? ENEMY : PLAYER;
@@ -332,7 +333,7 @@ export function towerAmp(b){
 export function towerUpgrades(b){
   // returns the list of available upgrades {branch, lvl, cost, label}
   if (b.type!=='tower' || b.state!=='done') return [];
-  if (b.branch==='dart') return ['cannon','tesla','flame','frost','sniper','beacon'].map(br => ({ branch:br, lvl:2, cost:TOWER[br][2].cost, label:br[0].toUpperCase()+br.slice(1) }));
+  if (b.branch==='dart') return TOWER_BRANCHES.map(br => ({ branch:br, lvl:2, cost:TOWER[br][2].cost, label:br[0].toUpperCase()+br.slice(1) }));   // single source of truth (data.TOWER_BRANCHES)
   const next = TOWER[b.branch][b.tlvl+1];
   return next ? [{ branch:b.branch, lvl:b.tlvl+1, cost:next.cost, label:'Upgrade Lv'+(b.tlvl+1) }] : [];
 }
@@ -1672,7 +1673,7 @@ export function updateSim(dt){
     if (e._swing>0){ e._swing-=dt; const a=Math.sin(e._swing/0.18*Math.PI)*0.9; e.mesh.rotation.z = a*0.0; }
     if (e.cool>0) e.cool-=dt;
     if (e._burn){ e._burn.t-=dt; if (Math.random()<dt*6) FX.burst(e.mesh.position.clone().setY(e.mesh.position.y+1), '#ff7a2a', 2, 1.5, 2);
-      e.hp-=e._burn.dps*dt; if (e.hp<=0){ die(e, e._burn.src); continue; } if (e._burn.t<=0) e._burn=null; }
+      dotHp(e, e._burn.dps*dt); if (e.hp<=0){ die(e, e._burn.src); continue; } if (e._burn.t<=0) e._burn=null; }
     if (e.kind==='unit') updateUnit(e, dt);
     else updateBuilding(e, dt);
   }
@@ -1794,7 +1795,7 @@ function updateUnit(u, dt){
     if (u.buffHeal) u.hp = Math.min(u.maxHp, u.hp + u.buffHeal*dt);                              // Regeneration power rune (HoT)
     if (u.buffT<=0){ u.buffT=0; u.buffHaste=0; u.buffLifesteal=0; u.buffDmg=0; u.buffHeal=0; }   // Bloodthirst/Blink/rune buff expiry
     else if (Math.random()<dt*4) FX.burst(u.mesh.position.clone().setY(u.mesh.position.y+1.3), u.buffDmg?'#ff8a6a':(u.buffHeal?'#7fe0a0':'#ffd06a'), 2, 1.4, 1.6); }
-  if (u.burn){ u.burn.t-=dt; u.hp -= u.burn.dps*dt;          // fire DoT (Inferno / Fireball)
+  if (u.burn){ u.burn.t-=dt; dotHp(u, u.burn.dps*dt);        // fire DoT (Inferno / Fireball) — respects an absorb shield
     if (Math.random()<dt*8) FX.burst(u.mesh.position.clone().setY(u.mesh.position.y+1.1), '#ff6a1a', 2, 1.2, 2);
     if (u.hp<=0){ die(u, u.burn.by); return; } if (u.burn.t<=0) u.burn=null; }
   if (u.expire!==undefined){ u.expire-=dt; if (u.expire<=0){ FX.burst(u.mesh.position.clone().setY(u.mesh.position.y+1), '#9a86c8', 12, 2, 3); die(u, null); return; } }  // summoned beasts fade

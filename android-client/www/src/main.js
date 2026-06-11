@@ -407,7 +407,7 @@ const TD_ENEMIES = {
   splitter:{ type:'knight',  hp:1.6,  speed:0.95, scale:1.1,  bounty:1.3,  glow:0x7fffd0, icon:'🔱', label:'SPLITTERS — split when slain!', split:{ arch:'shard', count:2 } },
   shard:   { type:'soldier', hp:0.3,  speed:1.7,  scale:0.6,  bounty:0.4,  glow:0x7fffd0, icon:'🔹', label:null },
   mender:  { type:'cleric',  hp:1.5,  speed:0.95, scale:1.0,  bounty:1.6,  glow:0x7fe0a0, icon:'✚', label:'MENDERS — heal the horde, kill them first!', heal:30, healR:16 },
-  shieldbearer:{ type:'knight', hp:1.3, speed:0.82, scale:1.22, bounty:1.6, glow:0x6ad0ff, icon:'💠', label:'SHIELDBEARERS — an energy shield soaks chip damage; BURST them down!', shield:0.7 },
+  shieldbearer:{ type:'knight', hp:1.3, speed:0.82, scale:1.22, bounty:1.6, glow:0x6ad0ff, icon:'💠', label:'SHIELDBEARERS — an energy shield soaks damage; big hits chew it faster', shield:0.7, armor:'medium' },
 };
 function tintEnemy(u, color){ try { u.mesh.traverse(o=>{ if (o.isMesh && o.material && !o._tdTint){
   o.material = o.material.clone(); if (o.material.emissive){ o.material.emissive.setHex(color); o.material.emissiveIntensity = 0.7; } o._tdTint = true; } }); } catch(e){} }
@@ -440,7 +440,7 @@ function startTdWave(){
   for (const {arch,count} of comp.counts) for (let i=0;i<count;i++) tdQueue.push({ arch, hpMul, bounty });
   // flavour label: prefer the most notable archetype present
   const has = a => comp.counts.some(c=>c.arch===a);
-  const waveLabel = has('wraith') ? TD_ENEMIES.wraith.label : has('swarm') ? TD_ENEMIES.swarm.label : has('brute') ? TD_ENEMIES.brute.label : null;
+  const waveLabel = has('shieldbearer') ? TD_ENEMIES.shieldbearer.label : has('wraith') ? TD_ENEMIES.wraith.label : has('swarm') ? TD_ENEMIES.swarm.label : has('brute') ? TD_ENEMIES.brute.label : null;
   let boss = null;
   if (comp.boss==='mega')      boss = { arch:'brute', hpMul: hpMul*42, bounty: 2000, boss:'mega', name:'THE RIFT TITAN' };
   else if (comp.boss==='big')  boss = { arch:'brute', hpMul: hpMul*16, bounty: 200+w*3, boss:'big',  name:'WARLORD' };
@@ -461,7 +461,8 @@ function spawnTdEnemy(spec, at){
   u._tdHpMul = spec.hpMul||1; if (A.split) u._tdSplit = A.split;                              // splitter: spawns shards when slain
   if (A.heal){ u._tdHeal = A.heal; u._tdHealR = A.healR||14; }                                 // mender: heals nearby marchers each tick
   u.maxHp = Math.round(u.maxHp * (spec.hpMul||1) * A.hp); u.hp = u.maxHp;
-  if (A.shield) u.shield = Math.round(u.maxHp * A.shield);   // Shieldbearer: an absorb-shield that forces burst damage (chip/DoT towers waste on it)
+  if (A.armor) u.armor = A.armor;                            // override the base type's armour (Shieldbearer = medium, not the knight's heavy, so no attack type is penalised vs its shield)
+  if (A.shield) u.shield = Math.round(u.maxHp * A.shield);   // Shieldbearer: an absorb-shield drained before HP — big per-hit damage chews it fastest
   u.speed = (u.speed || 9) * A.speed;
   let sc = A.scale;
   if (spec.boss){ sc *= (spec.boss==='mega' ? 3.0 : spec.boss==='big' ? 2.2 : 1.6); u._tdBoss = spec.boss; }
@@ -1734,7 +1735,9 @@ if (_test){
     S.state.mode='td'; S.resetWorld(); resetAI(); buildTdMap();
     const spawn=(arch)=>{ const pre=new Set(S.units()); spawnTdEnemy({arch, hpMul:1, bounty:1}); return S.units().find(u=>!pre.has(u)); };
     const g=spawn('grunt'), r=spawn('runner'), b=spawn('brute'), wr=spawn('wraith'), sb=spawn('shieldbearer');
-    const shieldOk = !!sb && (sb.shield||0) > 0;   // Shieldbearer carries an absorb-shield
+    let shieldOk = !!sb && (sb.shield||0) > 0 && sb.armor==='medium';   // absorb-shield + medium armour (so no attack type is penalised vs it)
+    if (sb){ sb._burn = { dps:90, t:1, src:{ owner:PLAYER } }; const sh0=sb.shield, hp0=sb.hp; S.updateSim(1/30);
+      shieldOk = shieldOk && sb.shield < sh0 && sb.hp >= hp0; }   // a burn DoT drains the SHIELD, not the HP (doesn't bypass it)
     enemiesOk = !!(g&&r&&b&&wr) && r.speed>g.speed && b.maxHp>g.maxHp && wr.flying===true && shieldOk && (window.__errs||[]).length===_eE;
     tdActive=false; S.state.mode='skirmish'; }
   // BEACON tower: a support pylon that amplifies the damage of friendly towers within its aura (and doesn't shoot itself)

@@ -133,8 +133,9 @@ export function ensureBar(ent){
   const el = document.createElement('div'); el.className = 'hpbar';
   const fill = document.createElement('i'); el.appendChild(fill);
   const mana = document.createElement('span'); mana.className = 'mana'; el.appendChild(mana);   // thin blue strip = mana (width %)
+  const shield = document.createElement('span'); shield.style.cssText = 'position:absolute;left:0;bottom:-3px;height:2px;background:#6ad0ff;border-radius:1px;display:none'; el.appendChild(shield);   // cyan strip = absorb shield
   fxLayer.appendChild(el);
-  const rec = { el, fill, mana }; bars.set(ent, rec); return rec;
+  const rec = { el, fill, mana, shield }; bars.set(ent, rec); return rec;
 }
 export function dropBar(ent){ const r = bars.get(ent); if (r){ r.el.remove(); bars.delete(ent); } }
 
@@ -142,7 +143,7 @@ export function updateHealthBars(entities){
   for (const ent of entities){
     if (!ent.alive || ent.mesh.visible===false){ dropBar(ent); continue; }
     const frac = ent.hp / ent.maxHp;
-    if (frac >= 0.999 && !ent.isHero){ if (bars.has(ent)) dropBar(ent); continue; }   // heroes ALWAYS show a bar (for mana); others hide at full HP
+    if (frac >= 0.999 && !ent.isHero && !(ent.shield>0)){ if (bars.has(ent)) dropBar(ent); continue; }   // hide at full HP — UNLESS carrying an absorb shield (so its depletion is visible)
     const rec = ensureBar(ent);
     const top = ent.mesh.position.clone(); top.y += ent.barH || 3.4;
     const s = toScreen(top);
@@ -154,6 +155,8 @@ export function updateHealthBars(entities){
     rec.el.style.borderColor = ent.selected ? 'rgba(255,255,255,.6)' : 'rgba(0,0,0,.6)';
     if (ent.isHero && ent.maxMana){ rec.mana.style.display='block'; rec.mana.style.width = (Math.max(0, ent.mana/ent.maxMana)*32) + 'px'; }
     else if (rec.mana) rec.mana.style.display='none';
+    if (ent.shield>0){ rec.shield.style.display='block'; rec.shield.style.width = Math.min(32, (ent.shield/ent.maxHp)*32) + 'px'; }   // cyan over-shield, drains before HP
+    else if (rec.shield) rec.shield.style.display='none';
   }
 }
 

@@ -297,10 +297,10 @@ export const TOWER = {
            9:{ dmg:840, range:39, atkCd:1.45,proj:'arrow', color:'#f6ffe0', cost:{gold:1200,wood:660} },
           10:{ dmg:1100,range:41, atkCd:1.4, proj:'arrow', color:'#ffffff', cost:{gold:1550,wood:860} } },
   // BEACON — a support pylon: does NOT shoot (dmg 0), instead AMPLIFIES the damage of nearby friendly towers. Place at the heart of a tower cluster.
-  beacon: { 2:{ dmg:0, range:16, atkCd:1, amp:0.20, color:'#7affb0', cost:{gold:120,wood:70} },
-            3:{ dmg:0, range:18, atkCd:1, amp:0.30, color:'#8affbc', cost:{gold:180,wood:110} },
-            4:{ dmg:0, range:20, atkCd:1, amp:0.42, color:'#9affc8', cost:{gold:260,wood:160} },
-            5:{ dmg:0, range:22, atkCd:1, amp:0.55, color:'#aaffd4', cost:{gold:380,wood:230} } },
+  beacon: { 2:{ dmg:0, range:16, atkCd:1, amp:0.18, color:'#7affb0', cost:{gold:120,wood:70} },
+            3:{ dmg:0, range:18, atkCd:1, amp:0.26, color:'#8affbc', cost:{gold:180,wood:110} },
+            4:{ dmg:0, range:20, atkCd:1, amp:0.34, color:'#9affc8', cost:{gold:260,wood:160} },
+            5:{ dmg:0, range:22, atkCd:1, amp:0.44, color:'#aaffd4', cost:{gold:380,wood:230} } },
 };
 export const TOWER_BRANCHES = ['cannon','tesla','flame','frost','sniper','beacon'];
 // garrison: shelter combat units inside a tower — each adds damage to the tower's shots
