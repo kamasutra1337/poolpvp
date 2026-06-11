@@ -430,7 +430,7 @@ const TOD_PRESETS = {
   day:   { sunC:null,      sunMul:1.0,  hemiMul:1.0,  sky:null,                              skyAmt:0,    fog:null,      fogAmt:0,    fogFarMul:1.0,  bloomAdd:0,    sunOff:[70,105,50],  waterMul:1.0  },
   dawn:  { sunC:'#ffcaa0', sunMul:0.92, hemiMul:0.95, sky:['#b89ad8','#ffc6a0','#ffe6c8'],   skyAmt:0.52, fog:'#f0c6a8', fogAmt:0.42, fogFarMul:0.94, bloomAdd:0.06, sunOff:[95,36,-44],  waterMul:0.92 },
   dusk:  { sunC:'#ff9a5a', sunMul:0.84, hemiMul:0.9,  sky:['#3a2c5a','#e8825a','#ffc890'],   skyAmt:0.58, fog:'#d98a64', fogAmt:0.5,  fogFarMul:0.9,  bloomAdd:0.1,  sunOff:[-95,40,44],  waterMul:0.88 },
-  night: { sunC:'#9fb4d8', sunMul:0.24, hemiMul:0.44, sky:['#0c1530','#16224a','#23365e'],   skyAmt:0.82, fog:'#141d36', fogAmt:0.78, fogFarMul:0.8,  bloomAdd:0.24, sunOff:[60,110,40],  waterMul:0.55 },
+  night: { sunC:'#9fb4d8', sunMul:0.28, hemiMul:0.52, sky:['#0c1530','#16224a','#23365e'],   skyAmt:0.82, fog:'#141d36', fogAmt:0.78, fogFarMul:0.85, bloomAdd:0.22, sunOff:[60,110,40],  waterMul:0.55 },
 };
 let _todPhase = 'day';
 const _sunOff = [70, 105, 50];
