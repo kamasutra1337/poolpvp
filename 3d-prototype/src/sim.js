@@ -735,10 +735,11 @@ export function dealDamage(t, dmg, attacker, opts){
   if (t.kind==='unit') eff -= ((state.upg[t.owner]&&state.upg[t.owner].armor)||0) * FORGE_UP.armorBonus;  // researched armour
   if (t.stance==='brace' && t.kind==='unit') eff *= 0.7;   // Phalanx Brace: a braced unit holds ground and takes 30% less damage
   if (t._vuln) eff *= (1 + t._vuln);                        // Dreadhorn vulnerability aura: the target takes more damage
-  if (t.formation && t.kind==='unit'){                      // Legionnaire FORMATION: -dr per same-type ally shoulder-to-shoulder (capped)
-    let n = 0;
-    for (const o of units()){ if (o!==t && o.alive && o.owner===t.owner && o.type===t.type && d2(o,t)<=t.formation.range && ++n>=t.formation.cap) break; }
-    if (n>0) eff *= (1 - Math.min(n, t.formation.cap)*t.formation.dr);
+  if (t.formation && t.kind==='unit'){                      // Legionnaire FORMATION: -dr per nearby legionnaire shoulder-to-shoulder (capped)
+    const n = formationCount(t);
+    if (n>0){ eff *= (1 - n*t.formation.dr);
+      if (t.owner===state.myOwner && Math.random()<0.35) FX.burst(t.mesh.position.clone().setY(t.mesh.position.y+1.4), '#ffd24a', 4, 2, 2);   // brief shield-spark tell that the line held
+    }
   }
   if (attacker){                                  // percentage damage buffs ADD together (so they don't compound multiplicatively on top of forge+veterancy)
     let pct = 0;
@@ -1471,6 +1472,14 @@ export function sendWorkerToRepair(b){
   if (!best) return false;
   best.st='repair'; best.target=b; best.node=null; sfx('click');
   return true;
+}
+// Legionnaire FORMATION strength: nearby same-type legionnaires (NOT garrisoned — a sheltered unit can't hold a line), capped.
+// Shared by dealDamage (the DR) and the HUD (the live readout) so they never drift.
+export function formationCount(t){
+  if (!t || !t.formation) return 0;
+  let n = 0;
+  for (const o of units()){ if (o!==t && o.alive && !o.inTower && o.owner===t.owner && o.type===t.type && d2(o,t)<=t.formation.range && ++n>=t.formation.cap) break; }
+  return Math.min(n, t.formation.cap);
 }
 // ---- tower garrison: shelter combat units inside; each adds damage to the tower ----
 export function cmdGarrison(list, tower){

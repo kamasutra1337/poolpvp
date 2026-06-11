@@ -1198,7 +1198,7 @@ const MODE_INFO = { skirmish:{name:'Стратегия · RTS', desc:'Полно
                     campaign:{name:'Кампания · 📜', desc:'Сюжетные миссии: три кампании по пять битв — люди, орда и эльфы'},
                     moba:{name:'Rift Clash · MOBA', desc:'Как в Доте: один герой, три линии башен, разрушь вражеский Алтарь'},
                     td:{name:'Tower Defense', desc:'Строй башни вдоль дороги и останови 100 волн монстров до твоего Ядра'} };
-const RACE_INFO = { human:'Сбалансированная раса · уникум: Легионер (Т2) — СТРОЙ, −8% урона за соседа',
+const RACE_INFO = { human:'Сбалансированная раса · уникум: Легионер (Т2) — СТРОЙ, −8% урона за каждого легионера рядом',
                     orc:'Орки — живучие, больше HP у воинов · уникум: Берсерк (Т2) — ЯРОСТЬ ниже 50% HP',
                     elf:'Эльфы — быстрые и манёвренные · уникум: Танцор глефы (Т2) — 30% уклонение' };
 // build one self-describing option button (title + one-line description)
@@ -1210,7 +1210,7 @@ function optBtn(group, on, title, desc, onClick){
 }
 // rotating gameplay tips on the hero-pick screen — surface deep mechanics players might miss
 const TIPS = [
-  { en:'Each race fields an exclusive T2 unit: the Human Legionnaire takes −8% damage per legionnaire beside it; the Orc Berserker rages below 50% HP; the Elf Glaivedancer dodges 30% of physical hits — magic always connects.', ru:'У каждой расы свой уникум Т2: человеческий Легионер получает −8% урона за каждого легионера рядом; орочий Берсерк впадает в ярость ниже 50% HP; эльфийский Танцор глефы уклоняется от 30% физических атак — магия попадает всегда.' },
+  { en:'Each race fields an exclusive T2 unit: the Human Legionnaire takes −8% damage per legionnaire beside it (so they fight in tight lines — but AoE/splash hits the whole rank); the Orc Berserker rages below 50% HP; the Elf Glaivedancer dodges 30% of physical hits — magic always connects.', ru:'У каждой расы свой уникум Т2: человеческий Легионер получает −8% урона за каждого легионера рядом (держите плотный строй — но AoE и осада бьют всю шеренгу); орочий Берсерк впадает в ярость ниже 50% HP; эльфийский Танцор глефы уклоняется от 30% физических атак — магия попадает всегда.' },
   { en:'RAMPAGE: a kill streak without dying grants escalating damage & attack speed. Snowball it — but one death resets it.', ru:'RAMPAGE: серия убийств без смерти даёт растущий бонус к урону и скорости атаки. Катись комом — но одна смерть обнуляет.' },
   { en:'Click a tower, then 🎯 to set its target: Closest, First, Last or Strongest.', ru:'Нажми на башню и 🎯, чтобы выбрать цель: Ближайший, Первый, Последний или Сильнейший.' },
   { en:'Sniper towers + the "Strongest" target mode snipe bosses from across the map.', ru:'Снайперские башни + режим цели «Сильнейший» снимают боссов через всю карту.' },
@@ -2178,9 +2178,12 @@ if (_test){
     { const l1=S.spawnUnit('legionnaire', PLAYER, PB.x+30, PB.z+26), l2=S.spawnUnit('legionnaire', PLAYER, PB.x+33, PB.z+26),
             l3=S.spawnUnit('legionnaire', PLAYER, PB.x+30, PB.z+29), iso=S.spawnUnit('legionnaire', PLAYER, PB.x+60, PB.z+60);
       const att=S.spawnUnit('soldier', ENEMY, PB.x+36, PB.z+26);
+      if (!(S.formationCount(l1)===2 && S.formationCount(iso)===0)) ok=false;          // l1 has exactly 2 legionnaire neighbours (l2,l3); a lone legionnaire counts 0
       const a0=l1.hp; S.dealDamage(l1, 40, att, {spell:true}); const dLine=a0-l1.hp;   // spell:true so the roll can't MISS (legionnaire has no evasion, but keep it deterministic-shaped)
       const b0=iso.hp; S.dealDamage(iso, 40, att, {spell:true}); const dIso=b0-iso.hp;
       if (!(dLine < dIso)) ok=false;
+      l2.inTower = {}; l3.inTower = {};                                               // FORM-1: garrisoned legionnaires must NOT anchor the line (sheltered, can't be hit)
+      if (S.formationCount(l1)!==0) ok=false;
       l1.alive=false; l2.alive=false; l3.alive=false; iso.alive=false; att.alive=false; }
     bz.alive=false; k1.alive=false; k2.alive=false; gd.alive=false; sd.alive=false; mg.alive=false;
     raceUnitOk = ok && (window.__errs||[]).length===_eRu; }
