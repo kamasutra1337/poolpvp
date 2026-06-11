@@ -344,11 +344,16 @@ export const START = {
   [ENEMY]:  { gold:600, wood:400 },
 };
 
-// difficulty: scales the enemy's economy, training speed, wave aggression, and passive income
+// difficulty: scales the enemy's economy, training speed, wave aggression, and passive income.
+// recruit/veteran are CAMPAIGN-only steps (kept out of DIFF_PICKS): every chapter's intended curve
+// is recruit → captain → captain → veteran → warlord — without these keys setDifficulty silently
+// coerced both to captain, flattening missions 1 and 4 of all three campaigns.
 export const DIFFICULTY = {
-  skirmish: { label:'Skirmish', gold:400, wood:250, trainMul:1.35, waveMul:1.3, income:0, desc:'Relaxed — a weaker, slower enemy' },
-  captain:  { label:'Captain',  gold:600, wood:400, trainMul:1.0,  waveMul:1.0, income:0, desc:'A balanced, fair challenge' },
-  warlord:  { label:'Warlord',  gold:950, wood:650, trainMul:0.68, waveMul:0.7, income:7, desc:'Brutal — richer, faster, relentless' },
+  recruit:  { label:'Recruit',  gold:300, wood:180, trainMul:1.6,  waveMul:1.5,  income:0, desc:'Gentle — a green, slow enemy' },
+  skirmish: { label:'Skirmish', gold:400, wood:250, trainMul:1.35, waveMul:1.3,  income:0, desc:'Relaxed — a weaker, slower enemy' },
+  captain:  { label:'Captain',  gold:600, wood:400, trainMul:1.0,  waveMul:1.0,  income:0, desc:'A balanced, fair challenge' },
+  veteran:  { label:'Veteran',  gold:780, wood:520, trainMul:0.82, waveMul:0.85, income:3, desc:'Hard — a richer, quicker enemy' },
+  warlord:  { label:'Warlord',  gold:950, wood:650, trainMul:0.68, waveMul:0.7,  income:7, desc:'Brutal — richer, faster, relentless' },
 };
 export const DIFF_PICKS = ['skirmish','captain','warlord'];
 

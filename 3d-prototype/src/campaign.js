@@ -256,17 +256,18 @@ export const CAMPAIGN = [
       'Орда жжёт опушку древнего леса Эльдары. Дым стоит над кронами, что помнят рождение мира.',
       'Подними стражей леса: обучи лучников и сотри орочью заставу — пусть пепел падёт на тех, кто его принёс.',
     ],
-    player: { gold: 450, wood: 250, units: [{ type: 'archer', n: 2 }, { type: 'worker', n: 1 }] },
+    player: { gold: 450, wood: 250, units: [{ type: 'archer', n: 2 }] },
     enemy:  { units: [{ type: 'soldier', n: 2 }] },
     objectives: [
-      // archer is T1 (TIER_REQ) — trainable from the starting barracks immediately, so the muster
-      // objective works at mission start (the default base's 2 soldiers don't count toward it).
+      // archer is T1 (TIER_REQ) so the barracks can train it from the start, BUT the mission opens
+      // near the 22-food cap (base kit 12 + hero 5 + preset 4 = 21): the muster expects an early
+      // farm, and Лиэль's t=2 line tells the player so. Don't add preset units without re-doing this math.
       { id: 'wardens', text: 'Собери 6 лучников', kind: 'haveN', type: 'archer', n: 6 },
-      { id: 'raze',    text: 'Сотри орочью заставу', kind: 'razeEnemyKeep' },
+      { id: 'raze',    text: 'Снеси Ратушу орочьей заставы', kind: 'razeEnemyKeep' },
     ],
     fail: [{ id: 'base', text: 'Древо Эльдары пало', kind: 'keepLost' }],
     triggers: [
-      { at: 2,  kind: 'dialogue', who: 'Страж Лиэль', color: '#8fe8a8', text: 'Командир, лес кричит от боли. Каждый лучник на счету — подними стражей, и мы вернём опушке тишину.' },
+      { at: 2,  kind: 'dialogue', who: 'Страж Лиэль', color: '#8fe8a8', text: 'Командир, лес кричит от боли. Ставь ферму и поднимай лучников — каждый страж на счету, и мы вернём опушке тишину.' },
       { at: 28, kind: 'announce', text: '🪓 Орочьи поджигатели идут через реку', color: '#ff9a6a' },
       { at: 29, kind: 'spawnEnemy', units: [{ type: 'soldier', n: 3 }], front: 0.5 },
       { at: 95, kind: 'announce', text: '🪓 Вторая стая налётчиков', color: '#ff9a6a' },
@@ -285,7 +286,7 @@ export const CAMPAIGN = [
     protect: [{ type: 'cleric', label: 'Хранитель Рощи', dx: -6, dz: -6 }],
     objectives: [
       { id: 'ritual', text: 'Защити обряд Хранителя 160 секунд', kind: 'survive', sec: 160 },
-      { id: 'thin',   text: 'Перебей 12 старателей (трофеи)', kind: 'killN', n: 12, optional: true, reward: { gold: 300 } },
+      { id: 'thin',   text: 'Перебей 18 старателей (трофеи)', kind: 'killN', n: 18, optional: true, reward: { gold: 300 } },
     ],
     fail: [{ id: 'base', text: 'Древо Эльдары пало', kind: 'keepLost' }],
     triggers: [
@@ -310,7 +311,7 @@ export const CAMPAIGN = [
     objectives: [
       { id: 'gold',   text: 'Накопи 1400 золота', kind: 'collectGold', n: 1400 },
       { id: 'shrine', text: 'Воздвигни Святилище', kind: 'buildN', type: 'shrine', n: 1 },
-      { id: 'raze',   text: 'Выжги орочий лагерь', kind: 'razeEnemyKeep' },
+      { id: 'raze',   text: 'Сожги Ратушу орочьего лагеря', kind: 'razeEnemyKeep' },
       { id: 'farms',  text: 'Отстрой 2 фермы (бонус)', kind: 'buildN', type: 'farm', n: 2, optional: true, reward: { gold: 300 } },
     ],
     fail: [{ id: 'base', text: 'Древо Эльдары пало', kind: 'keepLost' }],
@@ -333,7 +334,7 @@ export const CAMPAIGN = [
     objectives: [
       { id: 'cull',  text: 'Перебей 25 захватчиков', kind: 'killN', n: 25 },
       { id: 'raze',  text: 'Обрушь Ратушу Стормгарда', kind: 'razeEnemyKeep' },
-      { id: 'mages', text: 'Обучи 3 магов (бонус)', kind: 'haveN', type: 'mage', n: 3, optional: true, reward: { gold: 400 } },
+      { id: 'mages', text: 'Обучи 3 магов (бонус)', kind: 'haveN', type: 'mage', n: 3, optional: true, reward: { gold: 550 } },
     ],
     fail: [{ id: 'base', text: 'Древо Эльдары пало', kind: 'keepLost' }],
     triggers: [
@@ -364,7 +365,7 @@ export const CAMPAIGN = [
       { at: 31,  kind: 'spawnEnemy', units: [{ type: 'raider', n: 4 }, { type: 'soldier', n: 2 }], front: 0.6 },
       { at: 85,  kind: 'announce', text: '☠ Второй вал — ведёт бегемот', color: '#ff6a6a' },
       { at: 86,  kind: 'spawnEnemy', units: [{ type: 'soldier', n: 4 }, { type: 'behemoth', n: 1 }], front: 0.6 },
-      { at: 100, kind: 'reinforce', text: '🏹 Последние стражи Эльдары с тобой', units: [{ type: 'archer', n: 3 }] },
+      { at: 100, kind: 'reinforce', text: '🏹 Последние стражи Эльдары с тобой', units: [{ type: 'knight', n: 2 }, { type: 'archer', n: 2 }, { type: 'cleric', n: 1 }] },
       { at: 150, kind: 'dialogue', who: 'Вождь Гром', color: '#ff7a4a', text: 'Лесные крысы встали между Ордой и Разломом?! РАЗДАВИТЕ ИХ — И ПУСТЬ ИХ ПЕСНЯ ЗАХЛЕБНЁТСЯ!' },
       { at: 151, kind: 'announce', text: '☠ Третий вал — всё или ничего!', color: '#ff6a6a' },
       { at: 152, kind: 'spawnEnemy', units: [{ type: 'raider', n: 5 }, { type: 'pikeman', n: 3 }, { type: 'behemoth', n: 1 }], front: 0.6 },
