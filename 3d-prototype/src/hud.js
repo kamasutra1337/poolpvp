@@ -192,6 +192,8 @@ export function updateCard(){
     }
     if (sel._auraDmg>0) d += ` · ⚑ +${Math.round(sel._auraDmg*100)}% dmg`;                         // under a Banneret command aura
     if (sel._vuln>0)    d += ` · ☠ +${Math.round(sel._vuln*100)}% dmg taken`;                       // under a Dreadhorn vulnerability aura
+    if (sel.rage) d += sel._raged ? ` · 😡 RAGE +${Math.round(sel.rage.dmg*100)}% dmg` : ` · 🪓 rage <${Math.round(sel.rage.below*100)}% hp`;   // Berserker: show the threshold, then the live buff
+    if (sel.evasion>0) d += ` · 💨 dodge ${Math.round(sel.evasion*100)}%`;                          // Glaivedancer evasion
     if (sel.kind==='building' && BUILDING[sel.type] && BUILDING[sel.type].healAura){ const ha = sel.healAura || BUILDING[sel.type].healAura; d += ` · ❤ +${ha.hps} hp/s aura`; }   // Shrine of Vigor (Sanctuary shows the boosted value)
     $('cdesc').textContent = d;
   }
