@@ -1156,7 +1156,7 @@ if (_params.get('leapdiag')){                     // ?leapdiag → force a Warde
 } else if (!_test){
   if (_params.get('moba')) chosenMode = 'moba';   // ?moba=1 → start the lane map
   if (_params.get('td')) chosenMode = 'td';       // ?td=1 → start Tower Defense
-  if (_params.get('skmap') && SKIRMISH_MAPS[_params.get('skmap')]) chosenSkirmishMap = _params.get('skmap');   // ?skmap=duel|valley|frontier|goldrush
+  if (_params.get('skmap') && SKIRMISH_MAPS[_params.get('skmap')]) chosenSkirmishMap = _params.get('skmap');   // ?skmap=duel|valley|frontier|goldrush|ironpass
   if (_params.get('tdmap') && TD_MAPS[_params.get('tdmap')]) chosenTdMap = _params.get('tdmap');   // ?tdmap=serpent|switchback|longmarch|spiral|crossroads|maw
   const _h = _params.get('hero');                 // ?hero=warden auto-picks (for screenshots / debug — skips auth)
   const _mp = _params.get('mp');                   // ?mp=auth|menu|lobby|room → jump to a multiplayer screen (debug/screenshots)
@@ -1559,13 +1559,14 @@ if (_test){
     const dh   = S.spawnUnit('dreadhorn', PLAYER, PB.x-66, PB.z-94);
     const dnear= S.spawnUnit('soldier', ENEMY, PB.x-63, PB.z-94);   // enemy inside the debuff aura
     const dfar = S.spawnUnit('soldier', ENEMY, PB.x-66, PB.z-118);  // enemy out of range
+    const dwork = S.spawnUnit('worker', ENEMY, PB.x-63, PB.z-92);   // enemy worker in range → must NOT be debuffed (anti-fighter only)
     S.applyAuras();
-    const auraOn = !!dh && (dnear._vuln||0) >= 0.13 && (dfar._vuln||0) === 0;
+    const auraOn = !!dh && (dnear._vuln||0) >= 0.13 && (dfar._vuln||0) === 0 && (dwork._vuln||0) === 0;
     let dmgUp=false;
     const datk = S.spawnUnit('soldier', PLAYER, PB.x-60, PB.z-94);
     if (dnear && dfar && datk){ const a=dnear.hp, b=dfar.hp; S.dealDamage(dnear,20,datk); S.dealDamage(dfar,20,datk); dmgUp=(a-dnear.hp)>(b-dfar.hp); }
     dreadhornOk = auraOn && dmgUp && (window.__errs||[]).length===_eDh;
-    [dh,dnear,dfar,datk].forEach(e=>{ if (e) e.alive=false; }); }
+    [dh,dnear,dfar,datk,dwork].forEach(e=>{ if (e) e.alive=false; }); }
   // SHRINE OF VIGOR: a built structure passively regenerates nearby friendly units (heal aura)
   let shrineOk=false; { const _eSh=(window.__errs||[]).length;
     const sh = S.spawnBuilding('shrine', PLAYER, PB.x-66, PB.z-58, true);   // instant-built

@@ -1690,7 +1690,7 @@ export function applyAuras(){
       const dx = u.mesh.position.x - src.mesh.position.x, dz = u.mesh.position.z - src.mesh.position.z;
       if (dx*dx + dz*dz > r2) continue;
       if (cfg.dmg && u.owner===src.owner && u.type!=='worker' && !u.isHero) u._auraDmg = Math.max(u._auraDmg, cfg.dmg);   // buff allied fighters
-      if (cfg.debuff && u.owner!==src.owner) u._vuln = Math.max(u._vuln, cfg.debuff);                                     // weaken nearby enemies (incl. neutrals)
+      if (cfg.debuff && u.owner!==src.owner && u.owner!==NEUTRAL && u.type!=='worker' && !u.isHero) u._vuln = Math.max(u._vuln, cfg.debuff);   // weaken enemy FIGHTERS only (PvP; mirrors the buff scope — not workers/heroes/neutral creeps/boss)
     }
   }
 }
