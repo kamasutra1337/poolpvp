@@ -230,7 +230,7 @@ wss.on('connection', ws => {
       if (w) send(w, { t: 'input', from: c.id, d: m.d }); } }
     else if (m.t === 'cast'){ const room = rooms.get(c.roomId); if (room){ const w = roomHostWs(room);   // peer ability cast → host applies it
       if (w) send(w, { t: 'cast', from: c.id, d: m.d }); } }
-    else if (m.t === 'skill' || m.t === 'buyback' || m.t === 'buy'){ const room = rooms.get(c.roomId); if (room){ const w = roomHostWs(room);   // peer skill-up / buyback / shop buy → host
+    else if (m.t === 'skill' || m.t === 'buyback' || m.t === 'buy' || m.t === 'active'){ const room = rooms.get(c.roomId); if (room){ const w = roomHostWs(room);   // peer skill-up / buyback / shop buy / active-item use → host
       if (w) send(w, { t: m.t, from: c.id, d: m.d }); } }
     else if (m.t === 'ping'){ const room = rooms.get(c.roomId); if (room)   // map ping → every other human in the room
       for (const w of roomPeers(room, c.id)) send(w, { t: 'ping', d: m.d }); }

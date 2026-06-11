@@ -30,16 +30,18 @@ export function startNetSync(hostId, myId){
   net.on('skill', onSkill);         // host ← peers: that peer's skill-rank choice
   net.on('buyback', onBuyback);     // host ← peers: that peer's buyback request
   net.on('buy', onBuy);             // host ← peers: that peer's shop purchase (authoritative gold + items)
+  net.on('active', onActive);       // host ← peers: that peer's active-item use (Smoke/potion/blink…) applied authoritatively
   net.on('host', onHostChange);     // authority migrated mid-match (host left)
 }
 // (re)apply host/peer role: peers stream casts to the host & treat HP/structures as host-authoritative; the host owns the sim
 function applyRole(){
   S.state.netPeer = !host;
-  if (host){ S.setCastRelay(null); S.setSkillRelay(null); S.setBuybackRelay(null); S.setBuyRelay(null); }
+  if (host){ S.setCastRelay(null); S.setSkillRelay(null); S.setBuybackRelay(null); S.setBuyRelay(null); S.setActiveRelay(null); }
   else { S.setCastRelay((id, x, z) => net.sendCast({ id, x, z }));
     S.setSkillRelay((id, rank) => net.sendSkill({ id, rank }));
     S.setBuybackRelay(() => net.sendBuyback({}));
-    S.setBuyRelay(key => net.sendBuy({ key })); }
+    S.setBuyRelay(key => net.sendBuy({ key }));
+    S.setActiveRelay(key => net.sendActive({ key })); }
 }
 // the previous host left → the server promoted us. Take over the authoritative sim.
 function onHostChange(m){
@@ -49,7 +51,7 @@ function onHostChange(m){
   for (const e of S.entities) if (e.isHero && !e.alive && e._netId!=null) S.queueRespawnFromEntity(e, 6);   // heroes dead at migration: give them a respawn so no one is stuck dead
   S.state.myNetRespawn = null;   // our hero's death/respawn is now locally authoritative again
 }
-export function stopNetSync(){ active = false; host = false; _myId = null; S.state.netPeer = false; S.state.myNetRespawn = null; S.setCastRelay(null); S.setSkillRelay(null); S.setBuybackRelay(null); }
+export function stopNetSync(){ active = false; host = false; _myId = null; S.state.netPeer = false; S.state.myNetRespawn = null; S.setCastRelay(null); S.setSkillRelay(null); S.setBuybackRelay(null); S.setActiveRelay(null); }
 
 const heroes = () => S.units().filter(u => u.isHero);
 const ghostByCid = n => S.entities.find(e => e._netGhost && e._cid === n);
@@ -155,5 +157,8 @@ function onBuyback(m){                        // HOST: a peer paid to respawn in
 }
 function onBuy(m){                            // HOST: a peer bought an item — apply authoritatively (gold + items stream back)
   if (!host || !m || !m.d) return; S.buyItemFor(m.from, m.d.key);
+}
+function onActive(m){                         // HOST: a peer used an active item — apply it authoritatively on the host-copy of its hero
+  if (!host || !m || !m.d) return; S.useActiveFor(m.from, m.d.key);
 }
 const r1 = v => Math.round(v*10)/10, r2 = v => Math.round(v*100)/100;

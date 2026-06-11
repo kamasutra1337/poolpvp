@@ -73,6 +73,7 @@ function handleServer(m){
     case 'skill':   emit('skill', m); break;
     case 'buyback': emit('buyback', m); break;
     case 'buy':     emit('buy', m); break;
+    case 'active':  emit('active', m); break;   // peer active-item use → host applies it
     case 'host':    emit('host', m); break;   // authority migrated to a new host mid-match
     case 'ping':    emit('ping', m.d); break;
   }
@@ -152,4 +153,5 @@ export const sendCast = d => sendWs({ t:'cast', d });   // peer ability cast →
 export const sendSkill = d => sendWs({ t:'skill', d }); // peer skill-rank choice → host
 export const sendBuyback = d => sendWs({ t:'buyback', d }); // peer buyback request → host
 export const sendBuy = d => sendWs({ t:'buy', d });         // peer shop purchase → host (authoritative gold + items)
+export const sendActive = d => sendWs({ t:'active', d });   // peer active-item use → host (applies it authoritatively, e.g. Smoke/potion/blink)
 export const myClientId = () => netState.playerId;

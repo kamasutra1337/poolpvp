@@ -98,6 +98,10 @@ export function buyItemFor(netOwner, key){
   const u = entities.find(e => e.isHero && e.alive && e._netOwner === netOwner); if (!u) return false;
   return buyItem(u, key);
 }
+export function useActiveFor(netOwner, key){   // HOST: apply a peer's active-item use on the host-copy of its hero (authoritative)
+  const u = entities.find(e => e.isHero && e.alive && e._netOwner === netOwner); if (!u) return false;
+  return useActive(u, key);
+}
 // host migration: a hero is dead but has no pending respawn (the old host owned it) — queue one from the entity's known state
 export function queueRespawnFromEntity(e, wait){
   if (!e || !e.isHero || state.respawns.some(r => r.snap && r.snap._netId===e._netId)) return;
@@ -503,6 +507,7 @@ export function useActive(hero, key){
   const a = ACTIVES[key], slot = (hero.actives||[]).find(x => x.key===key);
   if (!a || !slot || (slot.cd||0) > 0) return false;
   if (a.charges && (slot.charges||0) <= 0) return false;
+  if (state.netPeer && hero._isMine && _activeRelay) _activeRelay(key);   // peer: tell the host to apply this active for real (the local effect below is optimistic)
   if (key==='potion'){ hero.hp = Math.min(hero.maxHp, hero.hp + a.heal);
     FX.burst(hero.mesh.position.clone().setY(hero.mesh.position.y+1.5), '#7fe0a0', 14, 3, 4); }
   else if (key==='scroll'){ const keep = nearestKeep(hero); if (!keep) return false;
@@ -1010,7 +1015,8 @@ export function setHeroUltimate(hero, key){
 // mana cost per ability — explicit `mana` if set, else scaled from its cooldown (so it's always defined)
 export const abilityManaCost = ab => ab.mana != null ? ab.mana : Math.round((ab.cd || 8) * 6);
 // online: a PEER relays its casts / skill-ups / buyback / shop buys to the host, which applies them authoritatively (netsync sets these)
-let _castRelay = null, _skillRelay = null, _buybackRelay = null, _buyRelay = null;
+let _castRelay = null, _skillRelay = null, _buybackRelay = null, _buyRelay = null, _activeRelay = null;
+export const setActiveRelay = f => { _activeRelay = f; };
 export const setCastRelay = f => { _castRelay = f; };
 export const setSkillRelay = f => { _skillRelay = f; };
 export const setBuybackRelay = f => { _buybackRelay = f; };
