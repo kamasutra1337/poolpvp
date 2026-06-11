@@ -154,7 +154,7 @@ export function spawnUnit(type, owner, x, z, heroClass){
     cool:0, attackMove:false, bob:Math.random()*6, kills:0, vet:0, heal:s.heal||0,
     flying:!!s.flying, flyH, shield:0, stance:'aggressive', guard:null,
     atkType:ATK_TYPE[type]||'normal', armor:ARMOR[type]||'medium',
-    evasion:s.evasion||0, rage:s.rage||null };   // race-unit mechanics: Glaivedancer dodge / Berserker low-hp fury
+    evasion:s.evasion||0, rage:s.rage||null, formation:s.formation||null };   // race-unit mechanics: Glaivedancer dodge / Berserker fury / Legionnaire phalanx
   if (e.flying) e.barH = 4.0;
   if (s.hero){
     const HC = HERO_CLASSES[heroClass] || HERO_CLASSES.warden;
@@ -735,6 +735,11 @@ export function dealDamage(t, dmg, attacker, opts){
   if (t.kind==='unit') eff -= ((state.upg[t.owner]&&state.upg[t.owner].armor)||0) * FORGE_UP.armorBonus;  // researched armour
   if (t.stance==='brace' && t.kind==='unit') eff *= 0.7;   // Phalanx Brace: a braced unit holds ground and takes 30% less damage
   if (t._vuln) eff *= (1 + t._vuln);                        // Dreadhorn vulnerability aura: the target takes more damage
+  if (t.formation && t.kind==='unit'){                      // Legionnaire FORMATION: -dr per same-type ally shoulder-to-shoulder (capped)
+    let n = 0;
+    for (const o of units()){ if (o!==t && o.alive && o.owner===t.owner && o.type===t.type && d2(o,t)<=t.formation.range && ++n>=t.formation.cap) break; }
+    if (n>0) eff *= (1 - Math.min(n, t.formation.cap)*t.formation.dr);
+  }
   if (attacker){                                  // percentage damage buffs ADD together (so they don't compound multiplicatively on top of forge+veterancy)
     let pct = 0;
     if (state.warBuff[attacker.owner]) pct += (OBELISK.war.dmgMul - 1);   // held War Obelisk (+15%)

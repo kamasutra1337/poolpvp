@@ -3,7 +3,7 @@
 import { THREE } from './engine.js';
 import { assetsReady, makeCharacter, makeKayBuilding, makeKayNode } from './assets.js';
 
-const HUMANOID = ['worker','soldier','pikeman','raider','banneret','dreadhorn','berserker','glaivedancer','knight','champion','archer','mage','cleric','hero','creep','behemoth'];
+const HUMANOID = ['worker','soldier','pikeman','raider','banneret','dreadhorn','berserker','glaivedancer','legionnaire','knight','champion','archer','mage','cleric','hero','creep','behemoth'];
 
 const M = {
   stone:   new THREE.MeshStandardMaterial({ color:'#9098a6', roughness:0.92 }),

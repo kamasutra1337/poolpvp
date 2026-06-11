@@ -14,7 +14,7 @@ const unlockedBanner = (ru) => { if (!lastUnlock || !lastUnlock.length) return '
   const names = lastUnlock.map(id => { const a = ACHIEVEMENTS.find(x=>x.id===id); return a ? `${a.icon} ${a.name}` : id; }).join(' · ');
   return `<br><span style="color:#ffd24a;font-size:13px">🏆 ${ru?'Получено':'Unlocked'}: ${names}</span>`; };
 
-const ICON = { worker:'⛏', soldier:'⚔', pikeman:'🔱', raider:'🗡', banneret:'🚩', dreadhorn:'📯', berserker:'🪓', glaivedancer:'🌙', knight:'⛨', champion:'⚜', archer:'➶', mage:'✨', catapult:'◎', ballista:'🎯', cleric:'✚', galewing:'🦅', hero:'★',
+const ICON = { worker:'⛏', soldier:'⚔', pikeman:'🔱', raider:'🗡', banneret:'🚩', dreadhorn:'📯', berserker:'🪓', glaivedancer:'🌙', legionnaire:'🛡', knight:'⛨', champion:'⚜', archer:'➶', mage:'✨', catapult:'◎', ballista:'🎯', cleric:'✚', galewing:'🦅', hero:'★',
   keep:'⌂', barracks:'⚔', farm:'≋', forge:'⚒', tower:'♜', spire:'✦', shrine:'⛩', wall:'▮', gate:'╫' };
 const heroAlive = () => S.units().some(u => u.owner===PLAYER && u.isHero);
 const $ = id => document.getElementById(id);
@@ -194,6 +194,7 @@ export function updateCard(){
     if (sel._vuln>0)    d += ` · ☠ +${Math.round(sel._vuln*100)}% dmg taken`;                       // under a Dreadhorn vulnerability aura
     if (sel.rage) d += sel._raged ? ` · 😡 RAGE +${Math.round(sel.rage.dmg*100)}% dmg` : ` · 🪓 rage <${Math.round(sel.rage.below*100)}% hp`;   // Berserker: show the threshold, then the live buff
     if (sel.evasion>0) d += ` · 💨 dodge ${Math.round(sel.evasion*100)}%`;                          // Glaivedancer evasion
+    if (sel.formation) d += ` · 🛡 phalanx -${Math.round(sel.formation.dr*100)}%/ally (max ${sel.formation.cap})`;   // Legionnaire formation
     if (sel.kind==='building' && BUILDING[sel.type] && BUILDING[sel.type].healAura){ const ha = sel.healAura || BUILDING[sel.type].healAura; d += ` · ❤ +${ha.hps} hp/s aura`; }   // Shrine of Vigor (Sanctuary shows the boosted value)
     $('cdesc').textContent = d;
   }
