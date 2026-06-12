@@ -15,13 +15,8 @@ export async function loadAssets(){
   // units are now original procedural characters (characters.js) — KayKit char GLBs no longer loaded.
   // REG.chars stays a truthy {} so assetsReady() gates makeUnit onto the procedural character path.
   REG.chars = {};
-  // KayKit medieval buildings (blue = player, green = enemy)
+  // KayKit building models removed (unused — buildings are procedural makeOrc/Elf/HumanBuilding); decor below still loads
   REG.buildings = {};
-  for (const color of ['blue','green']) for (const name of KK_NAMES){
-    tasks.push(loadGLB(`./lib/models/kaykit/${color}/building_${name}_${color}.gltf`)
-      .then(g => { (REG.buildings[name] = REG.buildings[name]||{})[color] = g.scene; })
-      .catch(()=>{}));
-  }
   // KayKit decoration / nature / nodes
   REG.decor = {};
   for (const n of KK_DECOR) tasks.push(loadGLB(`./lib/models/kaykit/decor/${n}.gltf`).then(g=>{REG.decor[n]=g.scene;}).catch(()=>{}));

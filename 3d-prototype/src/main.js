@@ -2355,4 +2355,4 @@ if (_foc){ const [fx,fz] = _foc.split(',').map(Number); if (!isNaN(fx)&&!isNaN(f
 requestAnimationFrame(frame);
 
 // expose for headless verification
-window.__rb = { S, controls, camera, fogIsVisible, fogIsExplored };
+window.__rb = { S, controls, camera, cam, focusOn, updateCamera, fogIsVisible, fogIsExplored };
