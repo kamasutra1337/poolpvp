@@ -2660,29 +2660,74 @@ export function markVeterancy(mesh, vet){
 
 // ---------------- RESOURCE NODES ----------------
 export function makeGoldNode(rich){
-  let g = makeKayNode('gold');
-  if (!g){
-    g = new THREE.Group();
-    g.add(meshAt(new THREE.DodecahedronGeometry(2.2,0), new THREE.MeshStandardMaterial({color:'#5a4a2a',roughness:1}), 0,1.6,0));
-    for (let i=0;i<6;i++){ const a=i/6*Math.PI*2; g.add(meshAt(new THREE.IcosahedronGeometry(0.5,0), M.gold_ore, Math.cos(a)*1.6,1.6+Math.sin(i)*0.4,Math.sin(a)*1.6)); }
-    shadowAll(g);
-  }
-  if (rich){   // super-mine: bigger + a glowing gold crystal so it reads at a glance
-    g.scale.setScalar(1.7);
-    const crystal = new THREE.Mesh(new THREE.OctahedronGeometry(1.0,0),
-      new THREE.MeshStandardMaterial({ color:'#ffe07a', emissive:'#ffc23a', emissiveIntensity:2.0, metalness:0.6, roughness:0.2 }));
-    crystal.position.y = 4.2; g.add(crystal);
-  }
-  return g;
-}
-export function makeTreeNode(){
-  const kk = makeKayNode('wood'); if (kk) return kk;
   const g = new THREE.Group();
-  g.add(meshAt(new THREE.CylinderGeometry(0.45,0.6,3,7), MATS.wood, 0,1.5,0));
-  g.add(meshAt(new THREE.ConeGeometry(2.6,5,8), new THREE.MeshStandardMaterial({color:'#2f6a32',roughness:1}), 0,4.5,0));
-  g.add(meshAt(new THREE.ConeGeometry(1.9,3.6,8), new THREE.MeshStandardMaterial({color:'#357239',roughness:1}), 0,6.4,0));
+  const rock = new THREE.MeshStandardMaterial({ color:'#5b5246', roughness:1 });
+  const rockDk = new THREE.MeshStandardMaterial({ color:'#41392f', roughness:1 });
+  const dark = new THREE.MeshStandardMaterial({ color:'#16110a', roughness:1 });
+  const coreM = new THREE.MeshStandardMaterial({ color:'#ffe07a', emissive:'#ffc23a', emissiveIntensity:1.6, metalness:0.6, roughness:0.25 });
+  // clustered rocky mound
+  put(g, new THREE.DodecahedronGeometry(2.4,0), rock, 0,1.6,0, 0.3,0.5,0.2);
+  put(g, new THREE.DodecahedronGeometry(1.6,0), rockDk, 1.8,1.0,0.5, 0.6,1.0,0.4);
+  put(g, new THREE.DodecahedronGeometry(1.5,0), rock, -1.7,1.1,-0.7, 0.2,2.0,0.5);
+  put(g, new THREE.DodecahedronGeometry(1.2,0), rockDk, 0.4,2.7,-1.1, 0.8,0.3,0.6);
+  put(g, new THREE.DodecahedronGeometry(0.9,0), rock, -0.6,2.4,1.0, 0.4,1.4,0.2);
+  // gold ore chunks embedded in the rock
+  for (let i=0;i<11;i++){ const a=i/11*Math.PI*2, r=1.5+((i*7)%3)*0.35, y=0.9+((i*5)%4)*0.7;
+    put(g, new THREE.IcosahedronGeometry(0.32,0), M.gold_ore, Math.cos(a)*r, y, Math.sin(a)*r, a,i,a*0.5); }
+  // glowing gold seam
+  put(g, new THREE.OctahedronGeometry(0.5,0), coreM, 0.3,1.9,1.5, 0.4,0.6,0);
+  put(g, new THREE.OctahedronGeometry(0.34,0), coreM, -1.2,1.7,1.0, 0,1,0.4);
+  // timber mine-entrance frame at the front (+z) with a dark adit
+  for (const sx of [-1,1]) put(g, new THREE.BoxGeometry(0.36,2.4,0.42), M.wood, sx*1.0,1.2,2.35);
+  put(g, new THREE.BoxGeometry(2.7,0.42,0.46), M.wood, 0,2.45,2.35);
+  put(g, new THREE.BoxGeometry(2.9,0.3,0.5), M.woodLt, 0,2.7,2.3, 0,0,0);
+  put(g, new THREE.BoxGeometry(1.8,2.05,0.3), dark, 0,1.1,2.5);
+  // support beams + rail sleepers leading out
+  for (let i=0;i<3;i++) put(g, new THREE.BoxGeometry(1.6,0.1,0.18), M.woodLt, 0,0.12,2.9+i*0.7);
+  for (const sx of [-1,1]) put(g, new THREE.BoxGeometry(0.08,0.1,2.0), M.steel, sx*0.55,0.2,3.3);
+  // scattered gold nuggets + ore at base
+  for (let i=0;i<8;i++){ const a=i/8*Math.PI*2+0.3; put(g, new THREE.IcosahedronGeometry(0.17,0), M.gold, Math.cos(a)*2.7, 0.18, Math.sin(a)*2.7, a,i,0); }
+  // a pickaxe leaning on the frame
+  put(g, new THREE.CylinderGeometry(0.06,0.06,1.8,6), M.woodLt, 1.45,0.9,2.6, 0.3,0,0.18);
+  put(g, new THREE.BoxGeometry(0.72,0.14,0.14), M.steel, 1.62,1.74,2.6, 0,0,0.3);
+  if (rich){   // super-mine: bigger + a glowing gold crystal cluster so it reads at a glance
+    g.scale.setScalar(1.5);
+    const cm = new THREE.MeshStandardMaterial({ color:'#ffe07a', emissive:'#ffc23a', emissiveIntensity:2.2, metalness:0.6, roughness:0.2 });
+    const crystal = new THREE.Mesh(new THREE.OctahedronGeometry(1.0,0), cm); crystal.position.y=4.0; crystal.castShadow=false; g.add(crystal);
+    for (let i=0;i<4;i++){ const a=i/4*Math.PI*2; const sh=new THREE.Mesh(new THREE.OctahedronGeometry(0.42,0), cm); sh.position.set(Math.cos(a)*1.2,3.4,Math.sin(a)*1.2); sh.castShadow=false; g.add(sh); }
+  }
   return shadowAll(g);
 }
+export function makeTreeNode(){
+  const g = new THREE.Group();
+  const bark = new THREE.MeshStandardMaterial({ color:'#5a3f28', roughness:1 });
+  const barkDk = new THREE.MeshStandardMaterial({ color:'#42301f', roughness:1 });
+  const ring = new THREE.MeshStandardMaterial({ color:'#caa86a', roughness:1 });
+  const L1 = new THREE.MeshStandardMaterial({ color:'#2f6a32', roughness:1 });
+  const L2 = new THREE.MeshStandardMaterial({ color:'#3c7a3e', roughness:1 });
+  const L3 = new THREE.MeshStandardMaterial({ color:'#27572a', roughness:1 });
+  function tree(x,z,sc,lm){
+    put(g, new THREE.CylinderGeometry(0.3*sc,0.5*sc,3.2*sc,7), bark, x,1.6*sc,z);
+    for (let k=0;k<3;k++) put(g, new THREE.BoxGeometry(0.09,0.7*sc,0.09), barkDk, x+(k-1)*0.18*sc,1.4*sc,z+0.2*sc);   // bark grooves
+    put(g, new THREE.ConeGeometry(1.95*sc,2.6*sc,8), lm, x,3.7*sc,z);
+    put(g, new THREE.ConeGeometry(1.5*sc,2.2*sc,8), lm, x,5.0*sc,z);
+    put(g, new THREE.ConeGeometry(1.0*sc,1.7*sc,8), lm, x,6.3*sc,z);
+  }
+  tree(0,0,1.0,L1); tree(2.1,1.2,0.72,L2); tree(-1.7,1.5,0.82,L3);
+  // a felled stump with cut rings (lumber tell)
+  put(g, new THREE.CylinderGeometry(0.62,0.72,0.62,9), bark, 1.5,0.31,-1.9);
+  put(g, new THREE.CylinderGeometry(0.6,0.6,0.05,9), ring, 1.5,0.64,-1.9);
+  // a stack of cut logs
+  for (let i=0;i<3;i++) put(g, new THREE.CylinderGeometry(0.22,0.22,2.0,7), bark, -1.2+(i%2)*0.46,0.22+Math.floor(i/2)*0.42,-2.3, Math.PI/2,0,0.05);
+  for (let i=0;i<3;i++) put(g, new THREE.CylinderGeometry(0.2,0.2,0.06,7), ring, (i%2?-0.74:-0.28),0.22+Math.floor(i/2)*0.42,-1.32, 0,0,0);
+  // an axe buried in the stump
+  put(g, new THREE.CylinderGeometry(0.055,0.055,1.3,6), M.woodLt, 1.5,1.05,-1.9, 0.34);
+  put(g, new THREE.BoxGeometry(0.5,0.13,0.12), M.steel, 1.66,1.55,-1.9, 0,0,0.5);
+  // low bushes / undergrowth
+  for (let i=0;i<5;i++){ const a=i/5*Math.PI*2; put(g, new THREE.SphereGeometry(0.5,8,6), i%2?L3:L2, Math.cos(a)*2.7,0.42,Math.sin(a)*2.7); }
+  return shadowAll(g);
+}
+
 
 // ---------------- GHOST (placement preview) ----------------
 export function makeGhost(maker, owner){
