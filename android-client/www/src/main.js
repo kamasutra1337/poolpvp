@@ -16,7 +16,7 @@ import { updateTop, updateCard, drawMini, checkOverlay, checkAlert, jumpToAlert,
 import { makeRallyFlag } from './models.js';
 import { t, getLang, toggleLang, setLang } from './i18n.js';
 import { updateFx, updateHealthBars, burst as fxBurst, shockwave as fxShock, floatText as fxFloat } from './fx.js';
-import { startAudio, startAmbient, toggleMute, isMuted, sfx, getVolume, setVolume } from './audio.js';
+import { startAudio, startAmbient, startMusic, setMusicIntensity, toggleMute, isMuted, sfx, getVolume, setVolume } from './audio.js';
 import { loadAssets, animateCharacters, randTree, randRock } from './assets.js';
 import { CAMPAIGN, CHAPTERS, chapterMissions, missionPosition, campaignProgress, markMissionComplete, isMissionUnlocked, objectivesHTML, campaignCarryGold, setCampaignCarry, campaignHeroSnap, setCampaignHeroSnap } from './campaign.js';
 
@@ -650,6 +650,7 @@ function frame(now){
     if (fogT > 0.12){ fogT = 0; updateFog(); }
     hudT += dt;
     if (hudT > 0.18){ hudT = 0; updateTop(); drawMini(); updateCard(); checkOverlay(); checkAlert(); renderAnnounce(); updateRallyFlag(); updateHeroBtn(); updateTalentPopup();
+      setMusicIntensity(Math.min(1, S.units().filter(u=>u.alive && u._combatT>0).length / 6));   // music swells with the size of the fight
       renderObjectives();   // self-hides when not in campaign → panel never lingers after leaving a mission
       hudx.renderKillFeed(); hudx.renderTeamHP(); hudx.renderScoreboard(); hudx.renderHeroHUD(); hudx.updateVignette();
       if (S.state.mode==='moba' && S.state.status!=='play' && net.isOnline() && S.state.netMatch && !_resultSent){   // any client reports the winner once (consistent via building-sync); server dedups + ignores if the host already did
@@ -806,7 +807,7 @@ function chooseHero(ck){
   setTimeOfDay(chosenMode==='skirmish' ? chosenTOD : 'day');        // skirmish honours the pickers; other modes reset to clear day
   setWeather(chosenMode==='skirmish' ? chosenWeather : 'clear');
   const hp = document.getElementById('heropick'); if (hp) hp.style.display = 'none';
-  startAmbient();           // soft atmospheric drone under the match
+  startAmbient(); startMusic();    // soft atmospheric drone + adaptive battle music
   setMobilePlaying(true);   // show joystick + skill bar (touch only)
   clearSel(); updateCard();
   showModeHint(chosenMode); // brief 'how to play' tip for this mode
@@ -909,7 +910,7 @@ function chooseMission(idx){
   const hp = $id('heropick'); if (hp) hp.style.display = 'none';
   setTimeOfDay(def.tod || 'day');        // per-mission time-of-day (dawn assaults, the night before the Rift)
   setWeather(def.weather || 'clear');   // per-mission atmosphere (ashen wastes, misty groves, the storm at the Rift)
-  startAmbient(); setMobilePlaying(true); clearSel(); updateCard();
+  startAmbient(); startMusic(); setMobilePlaying(true); clearSel(); updateCard();
   renderObjectives();
   showBriefing(def);
 }

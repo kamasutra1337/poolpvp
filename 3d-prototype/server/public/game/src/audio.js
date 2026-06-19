@@ -8,7 +8,7 @@ export const getVolume = () => vol;
 export function setVolume(v){ vol = Math.max(0, Math.min(1, v)); try { localStorage.setItem('so_vol', String(vol)); } catch(e){}
   if (master) master.gain.value = vol; return vol; }
 export function toggleMute(){ muted = !muted; try { localStorage.setItem('so_muted', muted?'1':'0'); } catch(e){}
-  if (muted) stopAmbient(); else startAmbient(); return muted; }
+  if (muted){ stopAmbient(); stopMusic(); } else { startAmbient(); startMusic(); } return muted; }
 const dest = () => master || (AC && AC.destination);   // route through master gain when available
 export function startAudio(){ if (!AC){ try { AC = new (window.AudioContext||window.webkitAudioContext)(); } catch(e){} }
   if (AC && !master){ master = AC.createGain(); master.gain.value = vol; master.connect(AC.destination); }
@@ -76,3 +76,57 @@ export function startAmbient(){
   amb = { out, oscs, lfo };
 }
 export function stopAmbient(){ if (!amb || !AC) return; try { amb.out.gain.linearRampToValueAtTime(0.0001, AC.currentTime+1.2); } catch(e){} amb = null; }
+
+// ---- adaptive procedural MUSIC: chord progression + arpeggio, with a battle-intensity layer ----
+// Am – F – C – G : a warm minor-modal loop (all consonant, "epic fantasy" safe). A look-ahead
+// scheduler arpeggiates the chord (calm) and layers a soft kick + denser plucks as intensity rises.
+const CHORDS = [
+  [220.00, 261.63, 329.63],   // Am : A3 C4 E4
+  [174.61, 220.00, 261.63],   // F  : F3 A3 C4
+  [261.63, 329.63, 392.00],   // C  : C4 E4 G4
+  [196.00, 246.94, 293.66],   // G  : G3 B3 D4
+];
+let music = null;
+function mPluck(freq, t, gain, type='triangle'){
+  const o = AC.createOscillator(), g = AC.createGain();
+  o.type = type; o.frequency.setValueAtTime(freq, t);
+  g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(gain, t+0.014); g.gain.exponentialRampToValueAtTime(0.0001, t+0.85);
+  o.connect(g).connect(music.bus); o.start(t); o.stop(t+0.9);
+}
+function mPad(freqs, t, dur, gain){
+  for (const f of freqs){ const o = AC.createOscillator(), g = AC.createGain();
+    o.type = 'sine'; o.frequency.value = f*0.5;                                  // pad one octave below the arp
+    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(gain, t+0.5);
+    g.gain.setValueAtTime(gain, t+dur-0.5); g.gain.exponentialRampToValueAtTime(0.0001, t+dur);
+    o.connect(g).connect(music.bus); o.start(t); o.stop(t+dur+0.05); }
+}
+function mKick(t, gain){
+  const o = AC.createOscillator(), g = AC.createGain();
+  o.type = 'sine'; o.frequency.setValueAtTime(155, t); o.frequency.exponentialRampToValueAtTime(45, t+0.12);
+  g.gain.setValueAtTime(gain, t); g.gain.exponentialRampToValueAtTime(0.0001, t+0.18);
+  o.connect(g).connect(music.bus); o.start(t); o.stop(t+0.2);
+}
+export function startMusic(){
+  if (muted) return; startAudio(); if (!AC || music) return;
+  const bus = AC.createGain(); bus.gain.setValueAtTime(0.0001, AC.currentTime);
+  bus.gain.linearRampToValueAtTime(0.55, AC.currentTime+5); bus.connect(dest());   // slow fade-in
+  music = { bus, beat:0, bar:0, next: AC.currentTime+0.15, bpm:76, intensity:0, target:0 };
+  music.timer = setInterval(schedMusic, 30);
+}
+function schedMusic(){
+  if (!AC || !music) return;
+  const spb = 60/music.bpm;                                                        // seconds per beat
+  music.intensity += (music.target - music.intensity) * 0.04;                      // smooth ramp toward battle/calm
+  let guard = 0;
+  while (music.next < AC.currentTime + 0.25 && guard++ < 16){
+    const t = music.next, beat = music.beat % 4, chord = CHORDS[music.bar % CHORDS.length], I = music.intensity;
+    if (beat === 0) mPad(chord, t, spb*4, 0.05 + I*0.03);                          // sustained chord pad each bar
+    mPluck(chord[music.beat % chord.length]*2, t, 0.045 + I*0.03);                 // arpeggio melody (octave up)
+    if (I > 0.3 && beat % 2 === 1) mPluck(chord[(music.beat+2) % chord.length]*2, t + spb*0.5, 0.03 + I*0.02);   // off-beat fill when intense
+    if (I > 0.22){ mKick(t, 0.13*I); if (I > 0.55 && beat % 2 === 0) mKick(t + spb*0.5, 0.07*I); }               // battle percussion
+    music.beat++; if (music.beat % 4 === 0) music.bar++;
+    music.next += spb;
+  }
+}
+export function setMusicIntensity(x){ if (music) music.target = Math.max(0, Math.min(1, x)); }
+export function stopMusic(){ if (!music || !AC) return; try { music.bus.gain.linearRampToValueAtTime(0.0001, AC.currentTime+1); clearInterval(music.timer); } catch(e){} music = null; }
