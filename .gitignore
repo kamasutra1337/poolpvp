@@ -62,6 +62,6 @@ PhotonServerSettings.asset
 
 
 # compiled native client (rebuild from client/main.swift)
-3d-prototype/client/riftborne_client
+**/client/riftborne_client
 # served APK blob (built via gradle; not source)
 *.apk.bin
