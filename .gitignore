@@ -60,3 +60,8 @@ local.properties
 # Crashlytics / Photon secrets (keep AppIds out of source)
 PhotonServerSettings.asset
 
+
+# compiled native client (rebuild from client/main.swift)
+3d-prototype/client/riftborne_client
+# served APK blob (built via gradle; not source)
+*.apk.bin

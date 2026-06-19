@@ -6,6 +6,43 @@ distinct from any existing franchise.
 
 > **Status:** Phase 1 (Core RTS Framework) implemented. Phases 2–7 are specced in `docs/`.
 
+---
+
+## ▶️ Quick start — the ACTIVE game (STRATEGY-ONLINE, web, no build step)
+
+The game under active development is **`3d-prototype/`** — a Three.js 3D RTS that runs
+straight in a browser (vanilla ES modules, THREE vendored in `lib/`, **no build, no npm install** for the game itself):
+
+```bash
+git clone <this-repo-url>
+cd riftborne/3d-prototype
+python3 -m http.server 8000          # any static server works (or: npx serve .)
+# then open  http://localhost:8000/index.html  in Chrome
+```
+
+Debug shortcuts: `?hero=warden` skips the menu, `?showcase=orc|elf|human` lines up every unit,
+`?test=300` runs the headless self-test (writes results to the page title).
+
+**Optional — online / accounts server** (Node + WebSocket):
+
+```bash
+cd 3d-prototype/server && npm install && npm start     # http + ws on :8090
+```
+
+**Optional — Android APK** (Capacitor + Android Studio / JDK 17):
+
+```bash
+cd android-client && npx cap copy android
+cd android && ./gradlew assembleDebug                  # → app/build/outputs/apk/debug/app-debug.apk
+```
+
+Live build: https://strategy-online-production.up.railway.app/game/
+
+> The Unity project documented below (`Assets/`, `Riftborne.*` assemblies) is the earlier
+> mobile-RTS codebase. The actively-developed game is the `3d-prototype/` web build above.
+
+---
+
 ## Tech stack
 
 - **Unity 6** (6000.x) · **C#** · **URP** (mobile-first)
