@@ -13,7 +13,7 @@ import * as hudx from './hudx.js';
 import { updateAI, resetAI } from './ai.js';
 import { updateCameraControls, controls, clearSel, selection, selectEntity, selectAllArmy, updateTargetLock } from './controls.js';
 import { updateTop, updateCard, drawMini, checkOverlay, checkAlert, jumpToAlert, renderAnnounce, applyServerMMR } from './hud.js';
-import { makeRallyFlag } from './models.js';
+import { makeRallyFlag, makeStatue } from './models.js';
 import { t, getLang, toggleLang, setLang } from './i18n.js';
 import { updateFx, updateHealthBars, burst as fxBurst, shockwave as fxShock, floatText as fxFloat } from './fx.js';
 import { startAudio, startAmbient, startMusic, setMusicIntensity, toggleMute, isMuted, sfx, getVolume, setVolume } from './audio.js';
@@ -42,38 +42,38 @@ buildDecoration([
 // headless ?test harness (which never changes the map) keeps seeing the same world.
 const SKIRMISH_MAPS = {
   valley: { key:'valley', name:'Riftvalley', size:'Medium',
-    desc:'Balanced 1v1 — full feature set: 4 camps + Behemoth, 3 obelisks, 2 merc camps, 2 super mines',
+    desc:'Balanced 1v1 — full feature set: 5 camps + Behemoth + Stone Golem, 3 obelisks, 2 merc camps, 2 super mines',
     pb:{x:-100,z:100}, eb:{x:100,z:-100},
     nodes:[['gold',0,0],['wood',10,-8],['wood',-10,8],['gold',-35,35],['gold',35,-35]],
-    camps:[['creep',-35,35,3],['creep',35,-35,3],['creep',0,-7,2],['boss',0,7,1]],
+    camps:[['creep',-35,35,3],['creep',35,-35,3],['creep',0,-7,2],['boss',0,7,1],['golem',60,60,2]],
     merchants:[[52,52],[-52,-52]], obelisks:[['war',0,-42],['gold',42,18],['sight',-42,-18]],
     mercCamps:[[48,-48],[-48,48]], superMines:[[40,-60],[-40,60]] },
   duel: { key:'duel', name:'Clash Hollow', size:'Small',
     desc:'Tight rush map — close bases, one central Behemoth, a single super mine. Fast & bloody',
     pb:{x:-66,z:66}, eb:{x:66,z:-66},
     nodes:[['gold',0,0],['wood',12,-12],['wood',-12,12]],
-    camps:[['creep',-24,24,2],['creep',24,-24,2],['boss',0,0,1]],
+    camps:[['creep',-24,24,2],['creep',24,-24,2],['boss',0,0,1],['golem',40,40,1]],
     merchants:[[34,34],[-34,-34]], obelisks:[['war',0,-30],['gold',30,12]],
     mercCamps:[], superMines:[[0,44]] },
   frontier: { key:'frontier', name:'Wild Frontier', size:'Large',
     desc:'Sprawling map — far bases, rich edge expansions, TWIN Behemoths, double merc camps & obelisks',
     pb:{x:-135,z:135}, eb:{x:135,z:-135},
     nodes:[['gold',0,0],['wood',14,-10],['wood',-14,10],['gold',-52,52],['gold',52,-52],['gold',-95,5],['gold',95,-5],['wood',5,-95],['wood',-5,95]],
-    camps:[['creep',-52,52,3],['creep',52,-52,3],['creep',-95,5,3],['creep',95,-5,3],['creep',0,-22,2],['boss',-24,24,1],['boss',24,-24,1]],
+    camps:[['creep',-52,52,3],['creep',52,-52,3],['creep',-95,5,3],['creep',95,-5,3],['creep',0,-22,2],['boss',-24,24,1],['boss',24,-24,1],['golem',80,80,2],['golem',-80,-80,2]],
     merchants:[[66,66],[-66,-66],[0,0]], obelisks:[['war',0,-58],['gold',58,26],['sight',-58,-26],['gold',-26,58],['war',26,-58]],
     mercCamps:[[72,-72],[-72,72],[104,40],[-104,-40]], superMines:[[58,-84],[-58,84]] },
   goldrush: { key:'goldrush', name:'Goldrush Basin', size:'Medium',
     desc:'Economy map — extra gold expansions reward map control & macro; lighter on combat objectives',
     pb:{x:-105,z:105}, eb:{x:105,z:-105},
     nodes:[['gold',0,0],['wood',11,-9],['wood',-11,9],['gold',-40,40],['gold',40,-40],['gold',-80,24],['gold',80,-24],['gold',24,80],['gold',-24,-80]],
-    camps:[['creep',-40,40,3],['creep',40,-40,3],['creep',0,-20,2],['boss',0,16,1]],
+    camps:[['creep',-40,40,3],['creep',40,-40,3],['creep',0,-20,2],['boss',0,16,1],['golem',64,64,2]],
     merchants:[[56,56],[-56,-56]], obelisks:[['war',0,-44],['gold',44,18],['sight',-44,-18]],
     mercCamps:[[50,-50],[-50,50]], superMines:[[64,-64],[-64,64]] },
   ironpass: { key:'ironpass', name:'Ironpass', size:'Medium',
     desc:'Combat-focused — close bases, a central Behemoth guarding TWIN War Obelisks; few mines, all about the fight',
     pb:{x:-84,z:84}, eb:{x:84,z:-84},
     nodes:[['gold',0,20],['gold',0,-20],['wood',16,-6],['wood',-16,6]],
-    camps:[['creep',-30,30,3],['creep',30,-30,3],['boss',0,0,1]],
+    camps:[['creep',-30,30,3],['creep',30,-30,3],['boss',0,0,1],['golem',48,48,1]],
     merchants:[[44,44],[-44,-44]], obelisks:[['war',0,-28],['war',0,28],['sight',28,-28]],
     mercCamps:[[40,-40],[-40,40]], superMines:[] },
 };
@@ -110,6 +110,8 @@ function buildSkirmishMap(def){
   for (const [k,x,z] of (def.obelisks||[])) S.spawnObelisk(k, x, z);            // capturable Arcane Obelisks
   for (const [x,z] of (def.mercCamps||[])) S.spawnMercCamp(x, z);               // mercenary camps
   for (const [x,z] of (def.superMines||[])) S.spawnNode('gold', x, z, true);    // 4× super gold mines
+  for (const [sx,sz] of [[22,22],[-22,-22]]){ const st = makeStatue((sx*7+sz)|0);   // ancient warrior statues flanking the central field (pure scenery)
+    st.position.set(sx, worldHeight(sx,sz), sz); st.rotation.y = Math.atan2(-sx,-sz); st.scale.setScalar(1.1); scene.add(st); }
   S.recomputeFood();
   focusOn(def.pb.x, def.pb.z);
   _builtSkirmishMap = def.key;
@@ -1055,7 +1057,7 @@ function showBriefing(def){
 
 // ============ ACCOUNT → MENU → LOBBY → ROOM → MATCH ============
 const $id = id => document.getElementById(id);
-const hideScreens = () => { stopTips(); ['auth','menu','lobby','room','heropick'].forEach(s => { const e=$id(s); if (e){ e.style.display='none'; e.classList.remove('show'); } }); };
+const hideScreens = () => { stopTips(); ['auth','menu','lobby','room','heropick','friends'].forEach(s => { const e=$id(s); if (e){ e.style.display='none'; e.classList.remove('show'); } }); };
 let online = false;
 
 // ---- AUTH ----
@@ -1106,9 +1108,134 @@ function showMenu(){
     $id('mn-toggle').onclick = () => { online=!online; net.setServer(online ? (window.SO_SERVER||null) : null); refreshMenu(); };
     $id('mn-logout').onclick = () => { account.logout(); showAuth(); };
     $id('mn-play').onclick = () => { if (online) showLobby(); else { hideScreens(); showHeroPick(); } };
+    const fb = $id('mn-friends'); if (fb) fb.onclick = () => showFriends();
   }
-  refreshMenu(); m.classList.add('show'); m.style.display='flex';
+  wireFriends();   // attach social listeners early so requests/messages light up the badge even before the panel is opened
+  if (net.socialAvailable() && net.hasSession()) net.refreshFriends();
+  refreshMenu(); updateFriendBadge(); m.classList.add('show'); m.style.display='flex';
 }
+
+// ---- FRIENDS + CHAT (online social layer) ----
+let _friendsWired = false, _social = { friends: [], requests: [] };
+let _chatPeer = null, _chatPeerName = '', _chats = {}, _unread = {}, _friendsOpen = false;
+const myEmail = () => ((account.currentUser()||{}).email || '').toLowerCase();
+const friendName = email => { const f = _social.friends.find(x=>x.email===email); return f ? f.name : (email||'').split('@')[0]; };
+function totalUnread(){ return Object.values(_unread).reduce((a,b)=>a+(b||0),0); }
+function updateFriendBadge(){
+  const badge = $id('mn-fbadge'); if (!badge) return;
+  const n = totalUnread() + (_social.requests||[]).length;
+  badge.style.display = n>0 ? 'inline-block' : 'none'; badge.textContent = String(n);
+}
+function setFMsg(text, isErr){ const el=$id('fr-msg'); if (el){ el.textContent = text||''; el.style.color = isErr ? '#ff9ca0' : '#9ec7ff'; } }
+// one-time wiring of net listeners + DOM handlers (kept alive across panel open/close so pushes always land)
+function wireFriends(){
+  if (_friendsWired) return; _friendsWired = true;
+  net.on('friends', d => { _social = { friends: d.friends||[], requests: d.requests||[] };
+    if (_friendsOpen) renderFriends(); updateFriendBadge(); });
+  net.on('chat', m => {
+    const peer = m.with; (_chats[peer] ||= []).push({ from: m.from, fromName: m.fromName, text: m.text, ts: m.ts });
+    const focused = _friendsOpen && _chatPeer === peer;
+    if (m.from !== myEmail() && !focused){ _unread[peer] = (_unread[peer]||0) + 1; }
+    if (focused) renderChatLog(); else if (_friendsOpen) renderFriends();
+    updateFriendBadge();
+  });
+  net.on('chathistory', d => { _chats[d.with] = (d.msgs||[]).slice(); if (_friendsOpen && _chatPeer===d.with) renderChatLog(); });
+  net.on('finfo', msg => setFMsg(msg, false));
+  net.on('ferror', msg => setFMsg(msg, true));
+  $id('fr-close').onclick = () => { _friendsOpen = false; showMenu(); };
+  const addBtn = $id('fr-add-btn'), addInp = $id('fr-add-name');
+  const doAdd = () => { const n=(addInp.value||'').trim(); if (!n) return; net.addFriend(n); addInp.value=''; };
+  addBtn.onclick = doAdd; addInp.onkeydown = e => { if (e.key==='Enter') doAdd(); };
+  const send = $id('fc-send'), txt = $id('fc-text');
+  const doSend = () => { const t=(txt.value||'').trim(); if (!t || !_chatPeer) return;
+    net.sendChat(_chatPeer, t);
+    (_chats[_chatPeer] ||= []).push({ from: myEmail(), fromName: 'You', text: t, ts: Date.now() });
+    txt.value=''; renderChatLog(); };
+  send.onclick = doSend; txt.onkeydown = e => { if (e.key==='Enter') doSend(); };
+}
+async function showFriends(){
+  hideScreens(); wireFriends(); _friendsOpen = true;
+  const f = $id('friends'); if (f){ f.style.display='flex'; f.classList.add('show'); }
+  const st = $id('fr-status'); setFMsg('', false);
+  if (!net.socialAvailable()){
+    if (st) st.textContent = 'Friends & chat need the online server — turn ON ONLINE in the menu first.';
+    _social = { friends: [], requests: [] }; renderFriends(); return;
+  }
+  if (st) st.textContent = 'Connecting…';
+  if (!net.hasSession()){ const c = account.credentials();
+    if (c && c.pass){ const r = await net.ensureAuth(c.email, c.pass, c.name);
+      if (r.error){ if (st) st.textContent = 'Offline — ' + r.error; renderFriends(); return; } } }
+  await net.connect((account.currentUser()||{}).name || 'You').catch(()=>{});
+  if (st) st.textContent = 'Add friends by nickname. Green dot = online. Click a friend to chat.';
+  net.refreshFriends(); renderFriends();
+}
+function frRow(u, opts){
+  const row = document.createElement('div');
+  row.className = 'fr-row' + (u.online?' on':'') + (opts.sel?' sel':'');
+  const tier = ['Bronze','Silver','Gold','Platinum','Diamond','Master','Grandmaster'][Math.max(0,Math.min(6,Math.floor((u.mmr||1000)/100)))];
+  row.innerHTML = `<span class="dot"></span><div><div class="nm">${u.name}</div><div class="sub">${u.online?'online':'offline'} · ${tier}</div></div>`;
+  const rt = document.createElement('div'); rt.className='rt'; row.appendChild(rt);
+  opts.actions(rt, row);
+  return row;
+}
+function renderFriends(){
+  const reqWrap = $id('fr-requests'); const list = $id('fr-list');
+  if (!reqWrap || !list) return;
+  // incoming requests
+  reqWrap.innerHTML = '';
+  if ((_social.requests||[]).length){
+    const h = document.createElement('div'); h.className='fr-reqhead'; h.textContent = `REQUESTS (${_social.requests.length})`; reqWrap.appendChild(h);
+    for (const u of _social.requests){
+      const row = frRow(u, { actions: rt => {
+        const ok=document.createElement('div'); ok.className='fr-mini ok'; ok.textContent='Accept'; ok.onclick=e=>{ e.stopPropagation(); net.acceptFriend(u.email); };
+        const no=document.createElement('div'); no.className='fr-mini no'; no.textContent='✕'; no.onclick=e=>{ e.stopPropagation(); net.declineFriend(u.email); };
+        rt.append(ok, no); } });
+      reqWrap.appendChild(row);
+    }
+  }
+  // friends list
+  list.innerHTML = '';
+  if (!(_social.friends||[]).length){
+    const e = document.createElement('div'); e.className='fr-empty';
+    e.textContent = net.socialAvailable() ? 'No friends yet — add someone by their nickname above.' : 'Go online to use friends & chat.';
+    list.appendChild(e); return;
+  }
+  for (const u of _social.friends){
+    const row = frRow(u, { sel: u.email===_chatPeer, actions: rt => {
+      if (_unread[u.email]){ const b=document.createElement('div'); b.className='fr-unread'; b.textContent=String(_unread[u.email]); rt.appendChild(b); }
+      const rm=document.createElement('div'); rm.className='fr-mini no'; rm.textContent='Remove'; rm.title='Remove friend';
+      rm.onclick=e=>{ e.stopPropagation(); if (confirm('Remove '+u.name+' from friends?')){ net.removeFriend(u.email); if (_chatPeer===u.email) closeChat(); } };
+      rt.appendChild(rm); } });
+    row.onclick = () => openChat(u.email, u.name);
+    list.appendChild(row);
+  }
+}
+function closeChat(){ _chatPeer=null; const head=$id('fc-head'); if (head){ head.className='fc-head'; head.innerHTML='<span>Select a friend to start chatting</span>'; }
+  const log=$id('fc-log'); if (log) log.innerHTML='<div class="fc-empty">No conversation open</div>';
+  const t=$id('fc-text'); if (t){ t.disabled=true; t.value=''; } }
+function openChat(email, name){
+  _chatPeer = email; _chatPeerName = name; _unread[email] = 0; updateFriendBadge();
+  const u = _social.friends.find(x=>x.email===email) || { online:false };
+  const head = $id('fc-head'); if (head){ head.className = 'fc-head' + (u.online?' on':''); head.innerHTML = `<span class="dot"></span><span>${name}</span>`; }
+  const t = $id('fc-text'); if (t){ t.disabled=false; t.focus(); }
+  net.loadChat(email);                 // pull recent history from the server
+  renderChatLog(); renderFriends();    // re-render list so the selected row highlights + unread clears
+}
+function renderChatLog(){
+  const log = $id('fc-log'); if (!log) return;
+  const msgs = _chats[_chatPeer] || [];
+  if (!msgs.length){ log.innerHTML = '<div class="fc-empty">No messages yet — say hi 👋</div>'; return; }
+  log.innerHTML = '';
+  const me = myEmail();
+  for (const m of msgs){
+    const b = document.createElement('div'); b.className = 'fc-bub ' + (m.from===me ? 'out' : 'in');
+    const d = new Date(m.ts||Date.now()); const hh = String(d.getHours()).padStart(2,'0'), mm = String(d.getMinutes()).padStart(2,'0');
+    b.innerHTML = `${escapeHtml(m.text)}<span class="tm">${hh}:${mm}</span>`;
+    log.appendChild(b);
+  }
+  log.scrollTop = log.scrollHeight;
+}
+function escapeHtml(s){ return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 
 // ---- LOBBY (list of open games) ----
 let _lobbyWired = false;
@@ -1533,7 +1660,7 @@ if (_test){
   const eBld = S.buildings().find(b=>b.owner===ENEMY);                          // damaging buildings grants XP too
   const xpb0 = ph[2].xp; if (eBld) S.dealDamage(eBld, 60, ph[2]);
   const xpBldOk = ph[2].xp > xpb0;
-  const campOk = S.camps.length === 4;                                          // respawnable monster camps registered
+  const campOk = S.camps.length === 5;                                          // respawnable monster camps registered (4 creep/boss + 1 Stone Golem)
   // hero auto-casts its skill while auto-attacking (dedicated hero so ph[0] stays for the item test)
   let autoCastOk = false;
   const acTarget = S.units().find(u=>u.owner===2);

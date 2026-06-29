@@ -47,6 +47,8 @@ export const camera = new THREE.PerspectiveCamera(48, innerWidth/innerHeight, 0.
 
 // ---- post-processing (bloom for emissive glow) ----
 export const composer = new EffectComposer(renderer);
+composer.renderTarget1.samples = 4;   // 4× MSAA through the whole post chain → crisp geometry edges (bloom/grade otherwise alias)
+composer.renderTarget2.samples = 4;
 composer.addPass(new RenderPass(scene, camera));
 const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth*0.5, innerHeight*0.5), 0.62, 0.55, 0.80);   // half-res bloom (cheaper)
 composer.addPass(bloom);
@@ -91,11 +93,11 @@ scene.add(hemi);
 export const sun = new THREE.DirectionalLight('#fff1d6', 2.1);
 sun.position.set(70, 100, 50);
 sun.castShadow = true;
-sun.shadow.mapSize.set(1024, 1024);   // 1024 is plenty for this camera distance — 4× cheaper than 2048
+sun.shadow.mapSize.set(2048, 2048);   // crisper contact shadows (sharper unit/building silhouettes)
 sun.shadow.camera.near = 10; sun.shadow.camera.far = 360;
 const SH = 120;
 Object.assign(sun.shadow.camera, { left:-SH, right:SH, top:SH, bottom:-SH });
-sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.7;
+sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.55;
 scene.add(sun, sun.target);
 
 // ---- terrain ----

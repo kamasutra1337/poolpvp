@@ -4,6 +4,7 @@ import { UNIT, BUILDING, START, DIFFICULTY, NODE_AMOUNT, GATHER, PLAYER, ENEMY, 
   ATK_TYPE, ARMOR, ARMOR_MUL, RACE_LOCK, TOWER_ATK, TOWER_BRANCHES, TIER_REQ, KEEP_UP, FORGE_UP, SPIRE_UP, SELL_REFUND, BUILDING_UP,
   TOWER_GARRISON, GARRISON_DMG,
   ITEMS, ITEM_DROPS, ITEM_DROP_CHANCE, ITEM_MAX, SHOP_MERCS, SHOP_RANGE, ACTIVES,
+  HERO_UPGRADES, HERO_UPGRADE_KEYS,
   OBELISK, OBELISK_CAP_TIME, OBELISK_RANGE, CAMP_RESPAWN, ECON } from './data.js';
 import * as MODELS from './models.js';
 import * as FX from './fx.js';
@@ -96,6 +97,7 @@ export function buybackFor(netOwner){
 // host: apply a peer's relayed shop purchase on the host-copy of its hero (authoritative gold + items → streamed back)
 export function buyItemFor(netOwner, key){
   const u = entities.find(e => e.isHero && e.alive && e._netOwner === netOwner); if (!u) return false;
+  if (typeof key==='string' && key.startsWith('upg:')) return buyUpgrade(u, key.slice(4));   // permanent stat upgrade relayed over the same buy channel
   return buyItem(u, key);
 }
 export function useActiveFor(netOwner, key){   // HOST: apply a peer's active-item use on the host-copy of its hero (authoritative)
@@ -110,7 +112,7 @@ export function queueRespawnFromEntity(e, wait){
     ult:(e.ult&&e.ult.key)||null, race:e.race, actives:e.actives?e.actives.map(a=>({key:a.key,charges:a.charges,cd:0})):[],
     _isMine:!!e._isMine, _netId:e._netId, _netOwner:e._netOwner||null, _bot:!!e._bot,
     kills:e.kills||0, deaths:Math.max(1,e.deaths||1), assists:e.assists||0, _heroKey:e._heroKey, maxMana:e.maxMana, manaRegen:e.manaRegen,
-    skillLvl:Object.assign({}, e.skillLvl||{}), skillPts:e.skillPts||0 };
+    skillLvl:Object.assign({}, e.skillLvl||{}), skillPts:e.skillPts||0, upgrades:Object.assign({}, e.upgrades||{}) };
   const t = wait!=null ? wait : 6; state.respawns.push({ owner:e.owner, snap, t, total:t });
 }
 // display name for a hero (class name) — used by the kill feed + scoreboard
@@ -167,6 +169,7 @@ export function spawnUnit(type, owner, x, z, heroClass){
     e.maxMana = HC.mana || 300; e.mana = e.maxMana; e.manaRegen = HC.manaRegen || 8;   // ability resource (regenerates)
     e.kills = 0; e.deaths = 0; e.assists = 0; e._heroKey = ++_heroKeySeq;               // KDA + stable identity for the scoreboard (carried across respawns)
     e.skillPts = 1; e.skillLvl = {};                                                    // MOBA skill points: 1 at level 1, +1 per level; rank an ability to use/strengthen it
+    e.upgrades = {};                                                                    // permanent stat upgrades bought at the Merchant for gold (might/vigor/…)
   }
   e.dmg += ((state.upg[owner]&&state.upg[owner].weapon)||0) * FORGE_UP.weaponBonus;   // researched weapon bonus (players only)
   if (type==='mage' || type==='galewing') e.dmg += ((state.upg[owner]&&state.upg[owner].arcane)||0) * SPIRE_UP.arcaneBonus;
@@ -274,6 +277,9 @@ export const camps = [];
 function spawnCampMembers(c){
   c.members = [];
   if (c.kind==='boss'){ c.members.push(spawnCreep('behemoth', c.x, c.z, { x:c.x, z:c.z })); }
+  else if (c.kind==='golem'){ c.members.push(spawnCreep('golem', c.x, c.z, { x:c.x, z:c.z }));   // lone stone guardian (+ a couple of small creep escorts)
+    for (let i=0;i<Math.max(0,(c.count||1)-1);i++){ const a=i/Math.max(1,(c.count-1))*6.283, r=6;
+      c.members.push(spawnCreep('creep', c.x+Math.cos(a)*r, c.z+Math.sin(a)*r, { x:c.x, z:c.z })); } }
   else for (let i=0;i<c.count;i++){ const a=i/c.count*6.283, r=4+(i%2)*2;
     c.members.push(spawnCreep('creep', c.x+Math.cos(a)*r, c.z+Math.sin(a)*r, { x:c.x, z:c.z })); }
 }
@@ -456,6 +462,35 @@ export function buyItem(hero, key){
   state.res[hero.owner].gold -= it.cost; equipItem(hero, key);
   if (hero.owner===state.myOwner) sfx('buy');
   return true;
+}
+// ---- permanent hero upgrades (gold-only stat levels; persist through death via the stored maxHp/dmg/… ) ----
+export const upgradeCost = (key, lvl) => { const u=HERO_UPGRADES[key]; return u ? Math.round(u.base * Math.pow(u.grow, lvl)) : 0; };
+export const heroUpgradeLevel = (hero, key) => (hero && hero.upgrades && hero.upgrades[key]) || 0;
+function applyUpgradeStat(hero, u){
+  switch (u.stat){
+    case 'dmg':   hero.dmg += u.per; break;
+    case 'maxHp': hero.maxHp += u.per; hero.hp = Math.min(hero.maxHp, hero.hp + u.per); break;   // grant the new HP immediately
+    case 'armor': hero.armor = (hero.armor||0) + u.per; break;
+    case 'speed': hero.speed += u.per; break;
+    case 'aspd':  hero.aspd  = (hero.aspd||0)  + u.per; break;
+  }
+}
+export function buyUpgrade(hero, key){
+  if (!hero || !hero.isHero || !hero.alive || !nearMerchant(hero)) return false;
+  const u = HERO_UPGRADES[key]; if (!u) return false;
+  const lvl = heroUpgradeLevel(hero, key); if (lvl >= u.max) return false;
+  const cost = upgradeCost(key, lvl);
+  if (state.netPeer && hero._isMine && _buyRelay) _buyRelay('upg:'+key);   // host applies the authoritative purchase; gold streams back (local buy is optimistic)
+  if (state.res[hero.owner].gold < cost) return false;
+  state.res[hero.owner].gold -= cost;
+  hero.upgrades = hero.upgrades || {}; hero.upgrades[key] = lvl + 1;
+  applyUpgradeStat(hero, u);
+  if (hero.owner===state.myOwner){ sfx('buy'); FX.floatText(hero.mesh.position.clone().setY(hero.barH), u.icon+' '+u.name+' '+(lvl+1), '#7fe0ff'); }
+  return true;
+}
+export function buyUpgradeFor(netOwner, key){
+  const u = entities.find(e => e.isHero && e.alive && e._netOwner === netOwner); if (!u) return false;
+  return buyUpgrade(u, key);
 }
 // refund value for selling an equipped artifact (50% of its cost)
 export const itemSellValue = key => Math.round((ITEMS[key] && ITEMS[key].cost || 0) * SELL_REFUND);
@@ -829,7 +864,7 @@ function die(e, killer){
       ult:(e.ult&&e.ult.key)||null, race:e.race, actives:e.actives?e.actives.map(a=>({key:a.key,charges:a.charges,cd:0})):[],
       _isMine:!!e._isMine, _netId:e._netId, _netOwner:e._netOwner||null, _bot:!!e._bot,
       kills:e.kills||0, deaths:e.deaths, assists:e.assists||0, _heroKey:e._heroKey, maxMana:e.maxMana, manaRegen:e.manaRegen,
-      skillLvl:Object.assign({}, e.skillLvl), skillPts:e.skillPts||0 };   // full perk set + KDA + skill ranks + network identity, so revive restores everything
+      skillLvl:Object.assign({}, e.skillLvl), skillPts:e.skillPts||0, upgrades:Object.assign({}, e.upgrades||{}) };   // full perk set + KDA + skill ranks + bought upgrades + network identity, so revive restores everything
     if (state.mode==='moba'){
       if (e._aegis > 0){                                        // AEGIS: free instant revive at the death spot (consumed)
         const dx=e.mesh.position.x, dz=e.mesh.position.z, ow=e.owner;
@@ -837,7 +872,7 @@ function die(e, killer){
         FX.after(0.7, ()=>{ const keep=buildings().find(b=>b.owner===ow && b.type==='keep' && b.alive);
           spawnFromSnapshot(ow, keep, snap, 'AEGIS REBORN', { x:dx, z:dz }); });
       } else {                                                  // normal: revive on the escalating timer 10→20→40→80→160s
-        const wait = Math.min(160, 10 * Math.pow(2, e.deaths-1));
+        const wait = state.arena ? 4 : Math.min(160, 10 * Math.pow(2, e.deaths-1));   // 1v1 Arena: quick fixed respawn keeps the duel flowing
         state.respawns.push({ owner:e.owner, snap, t:wait, total:wait });
       }
     }
@@ -1335,6 +1370,7 @@ function heroAutoCast(u){
 }
 function checkKeeps(owner){
   if (state.mode==='campaign') return;   // campaign win/lose is objective-driven (tickCampaign owns S.state.status)
+  if (state.arena) return;               // 1v1 Arena: fountains are indestructible — the match is won on kills, not bases
   const has = buildings().some(b => b.owner===owner && b.type==='keep');
   if (!has){ state.status = owner===PLAYER ? 'lost' : 'won'; }
 }
@@ -1535,6 +1571,7 @@ export function applyHeroSnapshot(h, snap){
   if (snap._heroKey) h._heroKey = snap._heroKey;
   if (snap.maxMana){ h.maxMana = snap.maxMana; h.mana = snap.maxMana; h.manaRegen = snap.manaRegen||h.manaRegen; }
   if (snap.skillLvl){ h.skillLvl = Object.assign({}, snap.skillLvl); h.skillPts = snap.skillPts||0; }   // keep ranked skills + unspent points
+  h.upgrades = snap.upgrades ? Object.assign({}, snap.upgrades) : {};   // keep bought stat upgrades (the stat values themselves ride along in maxHp/dmg/…)
   return h;
 }
 // campaign hero-carry: a JSON-safe snapshot of a hero's progression (NO network identity, KDA reset) —

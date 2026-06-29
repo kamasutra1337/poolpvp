@@ -1,7 +1,7 @@
 {
-  "name": "STRATEGY-ONLINE",
-  "short_name": "STRATEGY",
-  "description": "3D real-time strategy — races, heroes, talents",
+  "name": "PoolPVP",
+  "short_name": "PoolPVP",
+  "description": "PoolPVP — 5v5 & 3v3 team MOBA battles",
   "start_url": "./index.html",
   "scope": "./",
   "display": "fullscreen",

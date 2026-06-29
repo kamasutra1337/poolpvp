@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<script>/* baked client version — bump BOTH this and version.json on every release */ window.APP_VERSION='1.17.0'; window.APP_BUILD=20260739;</script>
+<script>/* baked client version — bump BOTH this and version.json on every release */ window.APP_VERSION='1.22.0'; window.APP_BUILD=20260742;</script>
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -420,7 +420,9 @@
   #auth{position:fixed;inset:0;z-index:18;display:none;align-items:center;justify-content:center;padding:20px;
     background:radial-gradient(120% 90% at 50% 0%,#16213a,#080b12 70%)}
   #auth.show{display:flex}
-  .au-card{width:min(380px,94vw);background:linear-gradient(180deg,#141d2e,#0c1320);border:1px solid var(--line);border-radius:18px;
+  #auth-bg{position:absolute;inset:0;width:100%;height:100%;z-index:0;pointer-events:none;display:block}
+  .au-card{position:relative;z-index:1;width:min(380px,94vw);background:linear-gradient(180deg,rgba(20,29,46,.92),rgba(12,19,32,.92));
+    backdrop-filter:blur(4px);border:1px solid var(--line);border-radius:18px;
     padding:26px 24px;box-shadow:0 30px 80px rgba(0,0,0,.6)}
   .au-logo{font-weight:900;letter-spacing:3px;font-size:20px;text-align:center;margin-bottom:18px} .au-logo b{color:var(--gold)}
   .au-tabs{display:flex;gap:6px;background:#0a0e16;border-radius:11px;padding:4px;margin-bottom:16px}
@@ -495,12 +497,54 @@
   .lb-btn{padding:11px 18px;border-radius:11px;border:1px solid var(--line);background:linear-gradient(180deg,#1d273b,#141d2e);color:var(--ink);font-weight:700;font-size:13px;cursor:pointer}
   .lb-btn.primary{border-color:var(--gold);color:var(--gold)} .lb-btn.ghost{opacity:.8}
   .lb-btn:hover{transform:translateY(-1px)}
+  /* main-menu friends button */
+  .mn-friends{margin-top:6px;padding:10px 30px;border-radius:24px;border:1px solid var(--line);background:linear-gradient(180deg,#1d273b,#141d2e);color:var(--ink);font-weight:800;font-size:15px;cursor:pointer;transition:.14s}
+  .mn-friends:hover{transform:translateY(-1px);border-color:var(--gold)}
+  .mn-friends .fbadge{display:inline-block;min-width:18px;margin-left:6px;padding:0 5px;border-radius:9px;background:#e0484d;color:#fff;font-size:11px;font-weight:800;text-align:center}
+  /* friends + chat overlay */
+  #friends{position:fixed;inset:0;z-index:17;display:none;flex-direction:column;gap:12px;background:rgba(6,9,16,.94);backdrop-filter:blur(7px);padding:20px}
+  #friends.show{display:flex}
+  .fr-head{display:flex;align-items:center;gap:12px} .fr-head h2{font-size:24px;font-weight:900;letter-spacing:2px;margin:0} .fr-head h2 b{color:var(--gold)}
+  .fr-head #fr-close{margin-left:auto}
+  .fr-status{color:var(--muted);font-size:12px;margin-top:-6px}
+  .fr-add{display:flex;gap:8px;align-items:center}
+  .fr-add input{flex:0 1 280px;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:#0a0e16;color:var(--ink);font-size:13px}
+  .fr-msg{min-height:16px;font-size:12px;color:#9ec7ff}
+  .fr-body{display:flex;gap:14px;flex:1;min-height:0}
+  .fr-left{display:flex;flex-direction:column;gap:8px;width:min(340px,42vw);overflow-y:auto}
+  #fr-requests:empty{display:none}
+  .fr-reqhead,.fr-listhead{font-size:11px;letter-spacing:1.5px;color:var(--muted);font-weight:800;margin:4px 2px}
+  .fr-row{display:flex;align-items:center;gap:10px;padding:11px 13px;border-radius:12px;border:1px solid var(--line);background:linear-gradient(180deg,#161f30,#0e1521);cursor:pointer;transition:.14s}
+  .fr-row:hover{border-color:var(--gold)} .fr-row.sel{border-color:var(--gold);background:linear-gradient(180deg,#22304a,#15203200)}
+  .fr-row .dot{width:9px;height:9px;border-radius:50%;background:#445;flex:none} .fr-row.on .dot{background:#46d27a;box-shadow:0 0 7px #46d27a}
+  .fr-row .nm{font-weight:800;font-size:14px} .fr-row .sub{color:var(--muted);font-size:11px}
+  .fr-row .rt{margin-left:auto;display:flex;gap:6px}
+  .fr-mini{padding:6px 11px;border-radius:8px;font-size:12px;font-weight:800;cursor:pointer;border:1px solid var(--line)}
+  .fr-mini.ok{border-color:#46d27a;color:#9af0bf} .fr-mini.no{border-color:#e0484d;color:#ff9ca0} .fr-mini:hover{transform:translateY(-1px)}
+  .fr-unread{margin-left:auto;min-width:18px;padding:0 5px;border-radius:9px;background:#e0484d;color:#fff;font-size:11px;font-weight:800;text-align:center}
+  .fr-empty{color:var(--muted);font-size:12px;padding:14px 4px;text-align:center}
+  /* chat pane */
+  .fr-chat{flex:1;display:flex;flex-direction:column;border:1px solid var(--line);border-radius:14px;background:linear-gradient(180deg,#101725,#0b1019);overflow:hidden;min-width:0}
+  .fc-head{padding:12px 16px;font-weight:800;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:8px}
+  .fc-head .dot{width:8px;height:8px;border-radius:50%;background:#445} .fc-head.on .dot{background:#46d27a;box-shadow:0 0 7px #46d27a}
+  .fc-log{flex:1;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:7px}
+  .fc-bub{max-width:74%;padding:8px 12px;border-radius:13px;font-size:13px;line-height:1.35;word-wrap:break-word}
+  .fc-bub.in{align-self:flex-start;background:#1b2740;border:1px solid var(--line);border-bottom-left-radius:4px}
+  .fc-bub.out{align-self:flex-end;background:linear-gradient(180deg,#2b6cd0,#1f50a0);color:#fff;border-bottom-right-radius:4px}
+  .fc-bub .tm{display:block;font-size:9px;opacity:.6;margin-top:2px}
+  .fc-empty{margin:auto;color:var(--muted);font-size:12px;text-align:center}
+  .fc-input{display:flex;gap:8px;padding:10px;border-top:1px solid var(--line)}
+  .fc-input input{flex:1;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:#0a0e16;color:var(--ink);font-size:13px}
+  .fc-input input:disabled{opacity:.5}
+  @media (max-width:760px){ .fr-body{flex-direction:column} .fr-left{width:auto;max-height:34vh} .fr-chat{min-height:42vh} }
   #loading{position:fixed;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:10px;background:#0a0e16;color:var(--muted)}
   #loading .l{font-weight:900;letter-spacing:5px;color:var(--ink);font-size:24px} #loading .l b{color:var(--gold)}
 </style>
 <script type="importmap">{ "imports": { "three": "./lib/three.module.js" } }</script>
 <script>
-  window.SO_SERVER = 'wss://strategy-online-production.up.railway.app';   // online multiplayer backend (server/server.js on Railway)
+  // online multiplayer + social backend (server/server.js). On localhost talk to a locally-run ws server
+  // (cd server && npm start, default :8090); in production use the deployed Railway endpoint.
+  window.SO_SERVER = 'wss://strategy-online-production.up.railway.app';   // APK build: always the deployed Railway backend (the WebView origin is localhost, so no :8090 fallback)
   window.__errs = [];
   addEventListener('error', e => { window.__errs.push((e.message||e.error||'err') + (e.filename?(' @ '+e.filename.split('/').pop()+':'+e.lineno):'')); document.title = 'ERR: ' + window.__errs.join(' | '); });
   addEventListener('unhandledrejection', e => { window.__errs.push('promise: '+(e.reason&&e.reason.message||e.reason)); document.title = 'ERR: ' + window.__errs.join(' | '); });
@@ -595,6 +639,7 @@
 
 <!-- ===== AUTH: register / login (shown first) ===== -->
 <div id="auth">
+  <canvas id="auth-bg"></canvas>
   <div class="au-card">
     <div class="au-logo">STRATEGY-<b>ONLINE</b></div>
     <div class="au-tabs"><div class="au-tab on" data-tab="login">Sign in</div><div class="au-tab" data-tab="reg">Register</div></div>
@@ -617,6 +662,33 @@
     <div class="mn-status" id="mn-status">Offline — play vs bots</div>
     <div class="mn-profile" id="mn-profile"></div>
     <div class="mn-play" id="mn-play">▶ PLAY</div>
+    <div class="mn-friends" id="mn-friends">👥 Friends<span id="mn-fbadge" class="fbadge" style="display:none">0</span></div>
+  </div>
+</div>
+
+<!-- ===== FRIENDS + CHAT (online social layer) ===== -->
+<div id="friends">
+  <div class="fr-head"><h2>👥 <b>FRIENDS</b></h2><div id="fr-close" class="lb-btn ghost">✕ Back</div></div>
+  <div class="fr-status" id="fr-status"></div>
+  <div class="fr-add">
+    <input id="fr-add-name" maxlength="16" placeholder="Add a friend by nickname…">
+    <div id="fr-add-btn" class="lb-btn primary">＋ Add</div>
+  </div>
+  <div class="fr-msg" id="fr-msg"></div>
+  <div class="fr-body">
+    <div class="fr-left">
+      <div id="fr-requests"></div>
+      <div class="fr-listhead">FRIENDS</div>
+      <div id="fr-list"></div>
+    </div>
+    <div class="fr-chat">
+      <div class="fc-head" id="fc-head"><span>Select a friend to start chatting</span></div>
+      <div class="fc-log" id="fc-log"><div class="fc-empty">No conversation open</div></div>
+      <div class="fc-input">
+        <input id="fc-text" maxlength="500" placeholder="Type a message…" disabled>
+        <div id="fc-send" class="lb-btn primary">Send</div>
+      </div>
+    </div>
   </div>
 </div>
 
@@ -685,6 +757,85 @@
   if (('ontouchstart' in window) || navigator.maxTouchPoints > 0 || new URLSearchParams(location.search).get('touch'))
     document.body.classList.add('touch');
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(()=>{});
+
+  // ===== Animated auth background: drifting "constellation" of units (gold/blue) =====
+  (function authBackdrop(){
+    const auth = document.getElementById('auth'), cv = document.getElementById('auth-bg');
+    if (!auth || !cv) return;
+    const ctx = cv.getContext('2d');
+    let W=0, H=0, dpr=1, parts=[], raf=0, running=false, t=0;
+    const mouse = { x:0.5, y:0.5 };           // 0..1, gentle parallax
+    const reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    function resize(){
+      dpr = Math.min(window.devicePixelRatio||1, 2);
+      W = cv.clientWidth; H = cv.clientHeight;
+      cv.width = Math.max(1, W*dpr); cv.height = Math.max(1, H*dpr);
+      ctx.setTransform(dpr,0,0,dpr,0,0);
+      const target = Math.round(Math.min(72, Math.max(28, (W*H)/16000)));   // scale count to area
+      while (parts.length < target) parts.push(spawn());
+      parts.length = target;
+    }
+    function spawn(){
+      const gold = Math.random() < 0.4;
+      return { x:Math.random()*W, y:Math.random()*H,
+        vx:(Math.random()-0.5)*0.18, vy:(Math.random()-0.5)*0.18,
+        r:0.8+Math.random()*1.8, depth:0.4+Math.random()*0.9, gold };
+    }
+    function frame(){
+      if (!running) return;
+      t += 0.016;
+      ctx.clearRect(0,0,W,H);
+      // soft drifting glow that follows the slow pulse + cursor
+      const gx = W*(0.5 + (mouse.x-0.5)*0.25), gy = H*(0.32 + Math.sin(t*0.25)*0.06);
+      const glow = ctx.createRadialGradient(gx,gy,0, gx,gy, Math.max(W,H)*0.7);
+      glow.addColorStop(0,'rgba(40,70,120,0.30)'); glow.addColorStop(1,'rgba(8,11,18,0)');
+      ctx.fillStyle = glow; ctx.fillRect(0,0,W,H);
+
+      const px=(mouse.x-0.5), py=(mouse.y-0.5);
+      for (const p of parts){
+        p.x += p.vx*p.depth; p.y += p.vy*p.depth;
+        if (p.x<-20) p.x=W+20; else if (p.x>W+20) p.x=-20;
+        if (p.y<-20) p.y=H+20; else if (p.y>H+20) p.y=-20;
+      }
+      // links between nearby nodes (the "tactical net")
+      ctx.lineWidth = 1;
+      for (let i=0;i<parts.length;i++){
+        const a=parts[i], ax=a.x+px*18*a.depth, ay=a.y+py*18*a.depth;
+        for (let j=i+1;j<parts.length;j++){
+          const b=parts[j], dx=ax-(b.x+px*18*b.depth), dy=ay-(b.y+py*18*b.depth);
+          const d2=dx*dx+dy*dy;
+          if (d2 < 14400){                                  // within 120px
+            const al=(1-d2/14400)*0.22;
+            ctx.strokeStyle = (a.gold||b.gold) ? `rgba(231,198,106,${al})` : `rgba(120,160,220,${al})`;
+            ctx.beginPath(); ctx.moveTo(ax,ay); ctx.lineTo(b.x+px*18*b.depth, b.y+py*18*b.depth); ctx.stroke();
+          }
+        }
+      }
+      // nodes
+      for (const p of parts){
+        const x=p.x+px*18*p.depth, y=p.y+py*18*p.depth;
+        const tw=0.6+0.4*Math.sin(t*1.6 + p.x*0.03);       // twinkle
+        ctx.beginPath(); ctx.arc(x,y,p.r,0,6.2832);
+        ctx.fillStyle = p.gold ? `rgba(231,198,106,${0.85*tw})` : `rgba(150,185,235,${0.7*tw})`;
+        ctx.shadowColor = p.gold ? 'rgba(231,198,106,0.8)' : 'rgba(120,170,255,0.7)';
+        ctx.shadowBlur = 6*p.depth; ctx.fill(); ctx.shadowBlur = 0;
+      }
+      raf = requestAnimationFrame(frame);
+    }
+    function start(){ if (running) return; running=true; resize();
+      if (reduce){ frame(); running=false; cancelAnimationFrame(raf); return; }   // one static frame only
+      raf = requestAnimationFrame(frame); }
+    function stop(){ running=false; cancelAnimationFrame(raf); }
+
+    addEventListener('resize', () => { if (running) resize(); });
+    auth.addEventListener('pointermove', e => {
+      const r=cv.getBoundingClientRect(); mouse.x=(e.clientX-r.left)/r.width; mouse.y=(e.clientY-r.top)/r.height; });
+    // start/stop with the auth screen's visibility (toggled by main.js via the .show class)
+    new MutationObserver(() => auth.classList.contains('show') ? start() : stop())
+      .observe(auth, { attributes:true, attributeFilter:['class'] });
+    if (auth.classList.contains('show')) start();
+  })();
 </script>
 <script type="module" src="./src/main.js"></script>
 </body>

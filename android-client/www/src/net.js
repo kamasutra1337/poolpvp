@@ -76,6 +76,12 @@ function handleServer(m){
     case 'active':  emit('active', m); break;   // peer active-item use → host applies it
     case 'host':    emit('host', m); break;   // authority migrated to a new host mid-match
     case 'ping':    emit('ping', m.d); break;
+    // --- social layer (friends + chat) ---
+    case 'friends':      emit('friends', { friends: m.friends||[], requests: m.requests||[] }); break;
+    case 'chat':         emit('chat', { with: m.with, from: m.from, fromName: m.fromName, text: m.text, ts: m.ts }); break;
+    case 'chat_history': emit('chathistory', { with: m.with, msgs: m.msgs||[] }); break;
+    case 'finfo':        emit('finfo', m.msg); break;
+    case 'ferror':       emit('ferror', m.msg); break;
   }
 }
 const sendWs = msg => { if (ws && ws.readyState === 1) ws.send(JSON.stringify(msg)); };
@@ -155,3 +161,15 @@ export const sendBuyback = d => sendWs({ t:'buyback', d }); // peer buyback requ
 export const sendBuy = d => sendWs({ t:'buy', d });         // peer shop purchase → host (authoritative gold + items)
 export const sendActive = d => sendWs({ t:'active', d });   // peer active-item use → host (applies it authoritatively, e.g. Smoke/potion/blink)
 export const myClientId = () => netState.playerId;
+
+// ---------- social layer (friends + chat) — online only ----------
+// All friend/chat actions go straight to the server (no local mock); they no-op offline. Subscribe via
+// on('friends'|'chat'|'chathistory'|'finfo'|'ferror', fn) to receive pushes.
+export const socialAvailable = () => transport === 'ws';
+export function refreshFriends(){ if (liveWs()) sendWs({ t: 'friends' }); }
+export function addFriend(name){ if (liveWs()) sendWs({ t: 'friend_add', name }); }
+export function acceptFriend(email){ if (liveWs()) sendWs({ t: 'friend_accept', email }); }
+export function declineFriend(email){ if (liveWs()) sendWs({ t: 'friend_decline', email }); }
+export function removeFriend(email){ if (liveWs()) sendWs({ t: 'friend_remove', email }); }
+export function sendChat(to, text){ if (liveWs()) sendWs({ t: 'chat', to, text }); }
+export function loadChat(withEmail){ if (liveWs()) sendWs({ t: 'chat_history', with: withEmail }); }

@@ -2,7 +2,7 @@
 // + a hero skill bar (bottom). Active only on touch devices; desktop is untouched.
 import * as S from './sim.js';
 import { cam } from './engine.js';
-import { ABILITIES, ULTIMATES, ITEMS, SHOP_ITEMS, ITEM_MAX, RECIPE_ITEMS, ACTIVES, SHOP_ACTIVES } from './data.js';
+import { ABILITIES, ULTIMATES, ITEMS, SHOP_ITEMS, ITEM_MAX, RECIPE_ITEMS, ACTIVES, SHOP_ACTIVES, HERO_UPGRADES, HERO_UPGRADE_KEYS } from './data.js';
 import { skillIconURL } from './icons.js';
 import { armAbility, armedAbilityId, setCamFollow, setShopHandler, showAbilityAim, hideAbilityAim } from './controls.js';
 import * as hudx from './hudx.js';
@@ -224,6 +224,14 @@ export function openShopDialog(){
     const row=document.createElement('div'); row.className='sh-item'+(afford?'':' off');
     row.innerHTML=`<span class="ic">${a.icon}</span><div><div class="nm">${a.name}${owned&&owned.charges?` <span class="cmp">×${owned.charges}</span>`:''}</div><div class="st">${a.desc}</div></div><span class="pr">${a.cost}g</span>`;
     row.addEventListener('click', ()=>{ if (S.buyActive(h, k)) openShopDialog(); });
+    list.appendChild(row);
+  }
+  hdr('CHARACTER UPGRADES');
+  for (const k of HERO_UPGRADE_KEYS){ const up=HERO_UPGRADES[k];   // permanent stat levels for gold (don't use item slots; persist through death)
+    const lvl=S.heroUpgradeLevel(h,k), maxed=lvl>=up.max, cost=S.upgradeCost(k,lvl), afford=gold>=cost;
+    const row=document.createElement('div'); row.className='sh-item'+((!maxed&&afford)?'':' off');
+    row.innerHTML=`<span class="ic">${up.icon}</span><div><div class="nm">${up.name} <span class="cmp">Lv ${lvl}/${up.max}</span></div><div class="st">${up.desc}</div></div><span class="pr">${maxed?'MAX':cost+'g'}</span>`;
+    row.addEventListener('click', ()=>{ if (!maxed && S.buyUpgrade(h, k)) openShopDialog(); });
     list.appendChild(row);
   }
   $('sh-gold').textContent=Math.floor(S.state.res[h.owner].gold)+'g';

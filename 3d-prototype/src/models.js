@@ -3,7 +3,7 @@
 import { THREE } from './engine.js';
 import { assetsReady, makeCharacter, makeKayBuilding, makeKayNode } from './assets.js';
 
-const HUMANOID = ['worker','soldier','pikeman','raider','banneret','dreadhorn','berserker','glaivedancer','legionnaire','knight','champion','archer','mage','cleric','hero','creep','behemoth'];
+const HUMANOID = ['worker','soldier','pikeman','raider','banneret','dreadhorn','berserker','glaivedancer','legionnaire','knight','halberdier','champion','archer','mage','cleric','hero','creep','behemoth','golem'];
 
 const M = {
   stone:   new THREE.MeshStandardMaterial({ color:'#9098a6', roughness:0.92 }),
@@ -2690,6 +2690,16 @@ export function makeGoldNode(rich){
   // a pickaxe leaning on the frame
   put(g, new THREE.CylinderGeometry(0.06,0.06,1.8,6), M.woodLt, 1.45,0.9,2.6, 0.3,0,0.18);
   put(g, new THREE.BoxGeometry(0.72,0.14,0.14), M.steel, 1.62,1.74,2.6, 0,0,0.3);
+  // a wooden ore minecart sitting on the rails, heaped with gold
+  const cartM = new THREE.MeshStandardMaterial({ color:'#6b4a2b', roughness:0.95 });
+  put(g, new THREE.BoxGeometry(1.1,0.6,0.8), cartM, -0.55,0.6,3.4);
+  for (const [cx,cz] of [[-1.05,3.0],[-1.05,3.8],[-0.05,3.0],[-0.05,3.8]]){ const w=put(g, new THREE.CylinderGeometry(0.2,0.2,0.1,10), M.steel, cx,0.25,cz, 0,0,Math.PI/2); }
+  for (let i=0;i<5;i++){ const a=i/5*Math.PI*2; put(g, new THREE.IcosahedronGeometry(0.16,0), M.gold_ore, -0.55+Math.cos(a)*0.28,0.95,3.4+Math.sin(a)*0.2, a,i,0); }
+  // a hanging miner's lantern by the entrance, warm glow
+  const lanternM = new THREE.MeshStandardMaterial({ color:'#ffd98a', emissive:'#ffb84d', emissiveIntensity:2.0, roughness:0.3 });
+  put(g, new THREE.CylinderGeometry(0.04,0.04,0.55,5), M.steel, -1.35,2.0,2.55);
+  put(g, new THREE.BoxGeometry(0.22,0.3,0.22), lanternM, -1.35,1.6,2.55);
+  { const ll = new THREE.PointLight('#ffb84d', 1.1, 6); ll.position.set(-1.35,1.6,2.55); g.add(ll); }
   if (rich){   // super-mine: bigger + a glowing gold crystal cluster so it reads at a glance
     g.scale.setScalar(1.5);
     const cm = new THREE.MeshStandardMaterial({ color:'#ffe07a', emissive:'#ffc23a', emissiveIntensity:2.2, metalness:0.6, roughness:0.2 });
@@ -2706,14 +2716,22 @@ export function makeTreeNode(){
   const L1 = new THREE.MeshStandardMaterial({ color:'#2f6a32', roughness:1 });
   const L2 = new THREE.MeshStandardMaterial({ color:'#3c7a3e', roughness:1 });
   const L3 = new THREE.MeshStandardMaterial({ color:'#27572a', roughness:1 });
+  const L4 = new THREE.MeshStandardMaterial({ color:'#4f8a45', roughness:1 });   // lit highlight foliage
   function tree(x,z,sc,lm){
     put(g, new THREE.CylinderGeometry(0.3*sc,0.5*sc,3.2*sc,7), bark, x,1.6*sc,z);
     for (let k=0;k<3;k++) put(g, new THREE.BoxGeometry(0.09,0.7*sc,0.09), barkDk, x+(k-1)*0.18*sc,1.4*sc,z+0.2*sc);   // bark grooves
-    put(g, new THREE.ConeGeometry(1.95*sc,2.6*sc,8), lm, x,3.7*sc,z);
-    put(g, new THREE.ConeGeometry(1.5*sc,2.2*sc,8), lm, x,5.0*sc,z);
-    put(g, new THREE.ConeGeometry(1.0*sc,1.7*sc,8), lm, x,6.3*sc,z);
+    // flared roots gripping the soil
+    for (let r=0;r<5;r++){ const a=r/5*Math.PI*2; put(g, new THREE.ConeGeometry(0.16*sc,0.7*sc,5), bark, x+Math.cos(a)*0.42*sc,0.3*sc,z+Math.sin(a)*0.42*sc, Math.PI/2.4, a, 0); }
+    // a couple of side branches poking through the canopy
+    for (const bx of [-1,1]) put(g, new THREE.CylinderGeometry(0.06*sc,0.1*sc,1.1*sc,5), barkDk, x+bx*0.5*sc,3.0*sc,z, 0,0,bx*0.7);
+    put(g, new THREE.ConeGeometry(1.95*sc,2.6*sc,9), lm, x,3.7*sc,z);
+    put(g, new THREE.ConeGeometry(1.5*sc,2.2*sc,9), lm, x,5.0*sc,z);
+    put(g, new THREE.ConeGeometry(1.0*sc,1.7*sc,9), lm, x,6.3*sc,z);
+    // dappled highlight clumps on the sunny side
+    for (let c=0;c<4;c++){ const a=c/4*Math.PI*2; put(g, new THREE.IcosahedronGeometry(0.42*sc,0), L4, x+Math.cos(a)*1.1*sc,4.2*sc+ (c%2)*0.9*sc,z+Math.sin(a)*1.1*sc); }
+    put(g, new THREE.ConeGeometry(0.4*sc,0.7*sc,7), lm, x,7.4*sc,z);   // pointed crown tip
   }
-  tree(0,0,1.0,L1); tree(2.1,1.2,0.72,L2); tree(-1.7,1.5,0.82,L3);
+  tree(0,0,1.0,L1); tree(2.1,1.2,0.72,L2); tree(-1.7,1.5,0.82,L3); tree(0.6,-2.2,0.6,L4);
   // a felled stump with cut rings (lumber tell)
   put(g, new THREE.CylinderGeometry(0.62,0.72,0.62,9), bark, 1.5,0.31,-1.9);
   put(g, new THREE.CylinderGeometry(0.6,0.6,0.05,9), ring, 1.5,0.64,-1.9);
@@ -2725,6 +2743,19 @@ export function makeTreeNode(){
   put(g, new THREE.BoxGeometry(0.5,0.13,0.12), M.steel, 1.66,1.55,-1.9, 0,0,0.5);
   // low bushes / undergrowth
   for (let i=0;i<5;i++){ const a=i/5*Math.PI*2; put(g, new THREE.SphereGeometry(0.5,8,6), i%2?L3:L2, Math.cos(a)*2.7,0.42,Math.sin(a)*2.7); }
+  // mossy rocks tucked between the roots
+  const moss = new THREE.MeshStandardMaterial({ color:'#6b6256', roughness:1 });
+  for (const [rx,rz,rs] of [[-2.4,-0.6,0.55],[2.6,-1.0,0.42],[-0.4,2.6,0.48]]) put(g, new THREE.DodecahedronGeometry(rs,0), moss, rx,rs*0.6,rz, 0.4,1.1,0.2);
+  // little red toadstools (storybook detail)
+  const capM = new THREE.MeshStandardMaterial({ color:'#c0392b', roughness:0.7 });
+  const stemM = new THREE.MeshStandardMaterial({ color:'#efe6cf', roughness:0.9 });
+  for (const [mx,mz,ms] of [[-1.0,-1.6,1],[-0.6,-1.9,0.7],[2.0,-0.4,0.8]]){
+    put(g, new THREE.CylinderGeometry(0.07*ms,0.09*ms,0.34*ms,6), stemM, mx,0.17*ms,mz);
+    put(g, new THREE.SphereGeometry(0.18*ms,8,6,0,Math.PI*2,0,Math.PI*0.55), capM, mx,0.36*ms,mz); }
+  // fern fronds — thin angled blades
+  const fernM = new THREE.MeshStandardMaterial({ color:'#356b34', roughness:1, side:THREE.DoubleSide });
+  for (let i=0;i<6;i++){ const a=i/6*Math.PI*2; const fx=Math.cos(a)*1.6, fz=Math.sin(a)*1.6;
+    const f=put(g, new THREE.ConeGeometry(0.12,1.1,4), fernM, fx,0.55,fz, 0.5,a,0); }
   return shadowAll(g);
 }
 
@@ -2752,6 +2783,38 @@ export function makeObelisk(color){
     new THREE.MeshBasicMaterial({ color:'#8a8a8a', transparent:true, opacity:0.7, side:THREE.DoubleSide, depthWrite:false }));
   ring.rotation.x=-Math.PI/2; ring.position.y=0.12; g.add(ring);
   g.userData.spin = cry; g.userData.ownerRing = ring;
+  return shadowAll(g);
+}
+
+// decorative ancient warrior statue on a stepped pedestal — weathered stone with moss (pure scenery, no gameplay)
+export function makeStatue(seed=0){
+  const g = new THREE.Group();
+  const moss = new THREE.MeshStandardMaterial({ color:'#5a6e3a', roughness:1 });
+  // stepped pedestal
+  g.add(meshAt(new THREE.BoxGeometry(3.6,0.6,3.6), M.stoneDk, 0,0.3,0));
+  g.add(meshAt(new THREE.BoxGeometry(2.8,0.5,2.8), M.stone,   0,0.85,0));
+  g.add(meshAt(new THREE.BoxGeometry(2.1,0.4,2.1), M.stoneDk, 0,1.3,0));
+  // legs + skirt
+  for (const s of [-1,1]) g.add(meshAt(new THREE.CylinderGeometry(0.3,0.34,2.2,8), M.stone, s*0.42,2.6,0));
+  g.add(meshAt(new THREE.BoxGeometry(1.2,0.5,0.8), M.stoneDk, 0,3.6,0));
+  // torso + chest plate
+  g.add(meshAt(new THREE.CylinderGeometry(0.6,0.72,1.7,8), M.stone, 0,4.55,0));
+  g.add(meshAt(new THREE.BoxGeometry(0.7,0.7,0.16), M.stoneDk, 0,4.7,0.46));
+  // shoulders + straight arms resting on the sword
+  for (const s of [-1,1]) g.add(meshAt(new THREE.SphereGeometry(0.4,10,8), M.stone, s*0.72,5.3,0));
+  for (const s of [-1,1]) g.add(meshAt(new THREE.CylinderGeometry(0.2,0.22,1.9,8), M.stone, s*0.5,4.2,0.4));
+  // head + plumed helm
+  g.add(meshAt(new THREE.SphereGeometry(0.34,12,10), M.stone, 0,5.85,0));
+  g.add(meshAt(new THREE.SphereGeometry(0.36,12,8,0,Math.PI*2,0,Math.PI*0.6), M.stoneDk, 0,5.95,0));
+  g.add(meshAt(new THREE.ConeGeometry(0.16,0.7,6), M.stone, 0,6.45,0));
+  // a planted greatsword in front (blade point down) + gilt accents
+  g.add(meshAt(new THREE.BoxGeometry(0.2,3.0,0.12), M.stoneDk, 0,3.5,0.7));
+  g.add(meshAt(new THREE.BoxGeometry(0.95,0.18,0.22), M.stone, 0,5.0,0.7));
+  g.add(meshAt(new THREE.SphereGeometry(0.15,8,6), M.gold, 0,5.25,0.7));
+  // weathering: moss patches
+  g.add(meshAt(new THREE.BoxGeometry(0.8,0.1,0.8), moss, 0.5,1.55,0.3));
+  g.add(meshAt(new THREE.SphereGeometry(0.2,8,6), moss, -0.5,3.9,0.42));
+  g.add(meshAt(new THREE.SphereGeometry(0.16,8,6), moss, 0.55,4.9,0.1));
   return shadowAll(g);
 }
 

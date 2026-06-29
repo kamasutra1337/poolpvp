@@ -179,10 +179,37 @@ renderer.domElement.addEventListener('contextmenu', e => {
 });
 renderer.domElement.addEventListener('wheel', e => { cam.dist = THREE.MathUtils.clamp(cam.dist + Math.sign(e.deltaY)*5, cam.minDist, cam.maxDist); }, { passive:true });
 
+// ---------------- Dota-style hero ability hotkeys: Q/W/E = the 3 class abilities, R = the chosen ultimate ----
+const HERO_KEY_SLOT = { q:0, w:1, e:2, r:'ult' };
+// the hero whose abilities the letter keys should drive right now (null = let the keys run the RTS camera)
+function heroForKeys(){
+  const h = S.playerHero && S.playerHero();
+  if (!h || !h.alive || !h.isHero) return null;
+  if (S.state.mode === 'moba') return h;            // MOBA: you always drive your hero, so QWER are always abilities
+  return selection.includes(h) ? h : null;          // RTS: only when the hero itself is the/one-of the selection
+}
+function heroAbilityIdFor(h, slot){
+  if (slot === 'ult') return (h.ult && ULTIMATES[h.ult.key]) ? h.ult.key : null;
+  return (h.abilities || [])[slot] || null;
+}
+
 // ---------------- keyboard ----------------
 addEventListener('keydown', e => {
   const k = e.key.toLowerCase(); keys[k]=true;
   if (k==='escape'){ cancelPlacement(); cancelCast(); }
+  // Dota "controlling your hero" mode: while the hero is the one you drive, the letter keys become MOBA hotkeys
+  // (QWER abilities, A attack-move, S stop) instead of WASD/QE camera. Arrows + screen-edge + drag still pan.
+  if (!e.ctrlKey && !e.metaKey && !e.altKey){
+    const hk = heroForKeys();
+    if (hk){
+      if (k in HERO_KEY_SLOT){ const id = heroAbilityIdFor(hk, HERO_KEY_SLOT[k]);
+        if (id){ armAbility(hk, id); keys[k]=false; e.preventDefault(); return; } }   // keys[k]=false → camera stays put this frame
+      if (k==='a'){ armAttackMove(); keys[k]=false; e.preventDefault(); return; }      // A = attack-move (Dota)
+      if (k==='s'){ S.cmdStop(selection.filter(s=>s.kind==='unit'&&s.owner===0)); keys[k]=false; e.preventDefault(); return; }  // S = stop
+    }
+  }
+  if (k===' '||k==='spacebar'){ const h=S.playerHero&&S.playerHero(); if (h&&h.alive){ camFollow=true; cam.focus.x=h.mesh.position.x; cam.focus.z=h.mesh.position.z; cam.focus.y=worldHeight(cam.focus.x,cam.focus.z); updateCamera(); e.preventDefault(); } }  // Space = centre camera on hero
+  if (k==='f1'){ const h=S.playerHero&&S.playerHero(); if (h&&h.alive){ setSel([h]); camFollow=true; cam.focus.x=h.mesh.position.x; cam.focus.z=h.mesh.position.z; cam.focus.y=worldHeight(cam.focus.x,cam.focus.z); updateCamera(); } e.preventDefault(); }  // F1 = select your hero + centre (Dota)
   // unit commands on NON-camera keys so WASD/QE stay free for the camera
   if (k==='g' && selection.some(s=>s.kind==='unit'&&s.owner===0)){ armAttackMove(); }   // G = attack-move
   if (k==='p' && selection.some(s=>s.kind==='unit'&&s.owner===0&&s.type!=='worker')){ armPatrol(); }  // P = patrol
@@ -371,6 +398,20 @@ export function updateCameraControls(dt){
         if (pl.rangeRing){ pl.rangeRing.visible=true; pl.rangeRing.position.set(p.x, worldHeight(p.x,p.z)+0.3, p.z); } }
       else { g.visible=false; if (pl.rangeRing) pl.rangeRing.visible=false; }
     }
+  }
+
+  // desktop ability-aim indicator: while a ground-target ability is armed (Q/W/E/R), show its AoE at the cursor
+  // + a line from the hero, clamped to the ability's cast range. Touch is left alone — mobile drives its own drag-aim.
+  if (!document.body.classList.contains('touch')){
+    if (castArmed && castArmed.hero && castArmed.hero.alive){
+      const h = castArmed.hero, p = groundPoint(controls.mouse.x, controls.mouse.y);
+      if (p){
+        const ab = ABILITIES[castArmed.id] || ULTIMATES[castArmed.id];
+        let tx=p.x, tz=p.z; const rng = ab && ab.range;
+        if (rng){ const dx=tx-h.mesh.position.x, dz=tz-h.mesh.position.z, d=Math.hypot(dx,dz)||1; if (d>rng){ tx=h.mesh.position.x+dx/d*rng; tz=h.mesh.position.z+dz/d*rng; } }
+        showAbilityAim(h.mesh.position.x, h.mesh.position.z, tx, tz, (ab&&ab.radius)||4, ab&&ab.color);
+      } else hideAbilityAim();
+    } else hideAbilityAim();
   }
 
   // show a range ring around a SELECTED tower so you can see (and plan) its coverage

@@ -11,9 +11,9 @@ import * as account from './account.js';
 import * as netsync from './netsync.js';
 import * as hudx from './hudx.js';
 import { updateAI, resetAI } from './ai.js';
-import { updateCameraControls, controls, clearSel, selection, selectEntity, selectAllArmy, updateTargetLock } from './controls.js';
+import { updateCameraControls, controls, clearSel, selection, selectEntity, selectAllArmy, updateTargetLock, setCamFollow } from './controls.js';
 import { updateTop, updateCard, drawMini, checkOverlay, checkAlert, jumpToAlert, renderAnnounce, applyServerMMR } from './hud.js';
-import { makeRallyFlag } from './models.js';
+import { makeRallyFlag, makeStatue } from './models.js';
 import { t, getLang, toggleLang, setLang } from './i18n.js';
 import { updateFx, updateHealthBars, burst as fxBurst, shockwave as fxShock, floatText as fxFloat } from './fx.js';
 import { startAudio, startAmbient, startMusic, setMusicIntensity, toggleMute, isMuted, sfx, getVolume, setVolume } from './audio.js';
@@ -42,38 +42,38 @@ buildDecoration([
 // headless ?test harness (which never changes the map) keeps seeing the same world.
 const SKIRMISH_MAPS = {
   valley: { key:'valley', name:'Riftvalley', size:'Medium',
-    desc:'Balanced 1v1 — full feature set: 4 camps + Behemoth, 3 obelisks, 2 merc camps, 2 super mines',
+    desc:'Balanced 1v1 — full feature set: 5 camps + Behemoth + Stone Golem, 3 obelisks, 2 merc camps, 2 super mines',
     pb:{x:-100,z:100}, eb:{x:100,z:-100},
     nodes:[['gold',0,0],['wood',10,-8],['wood',-10,8],['gold',-35,35],['gold',35,-35]],
-    camps:[['creep',-35,35,3],['creep',35,-35,3],['creep',0,-7,2],['boss',0,7,1]],
+    camps:[['creep',-35,35,3],['creep',35,-35,3],['creep',0,-7,2],['boss',0,7,1],['golem',60,60,2]],
     merchants:[[52,52],[-52,-52]], obelisks:[['war',0,-42],['gold',42,18],['sight',-42,-18]],
     mercCamps:[[48,-48],[-48,48]], superMines:[[40,-60],[-40,60]] },
   duel: { key:'duel', name:'Clash Hollow', size:'Small',
     desc:'Tight rush map — close bases, one central Behemoth, a single super mine. Fast & bloody',
     pb:{x:-66,z:66}, eb:{x:66,z:-66},
     nodes:[['gold',0,0],['wood',12,-12],['wood',-12,12]],
-    camps:[['creep',-24,24,2],['creep',24,-24,2],['boss',0,0,1]],
+    camps:[['creep',-24,24,2],['creep',24,-24,2],['boss',0,0,1],['golem',40,40,1]],
     merchants:[[34,34],[-34,-34]], obelisks:[['war',0,-30],['gold',30,12]],
     mercCamps:[], superMines:[[0,44]] },
   frontier: { key:'frontier', name:'Wild Frontier', size:'Large',
     desc:'Sprawling map — far bases, rich edge expansions, TWIN Behemoths, double merc camps & obelisks',
     pb:{x:-135,z:135}, eb:{x:135,z:-135},
     nodes:[['gold',0,0],['wood',14,-10],['wood',-14,10],['gold',-52,52],['gold',52,-52],['gold',-95,5],['gold',95,-5],['wood',5,-95],['wood',-5,95]],
-    camps:[['creep',-52,52,3],['creep',52,-52,3],['creep',-95,5,3],['creep',95,-5,3],['creep',0,-22,2],['boss',-24,24,1],['boss',24,-24,1]],
+    camps:[['creep',-52,52,3],['creep',52,-52,3],['creep',-95,5,3],['creep',95,-5,3],['creep',0,-22,2],['boss',-24,24,1],['boss',24,-24,1],['golem',80,80,2],['golem',-80,-80,2]],
     merchants:[[66,66],[-66,-66],[0,0]], obelisks:[['war',0,-58],['gold',58,26],['sight',-58,-26],['gold',-26,58],['war',26,-58]],
     mercCamps:[[72,-72],[-72,72],[104,40],[-104,-40]], superMines:[[58,-84],[-58,84]] },
   goldrush: { key:'goldrush', name:'Goldrush Basin', size:'Medium',
     desc:'Economy map — extra gold expansions reward map control & macro; lighter on combat objectives',
     pb:{x:-105,z:105}, eb:{x:105,z:-105},
     nodes:[['gold',0,0],['wood',11,-9],['wood',-11,9],['gold',-40,40],['gold',40,-40],['gold',-80,24],['gold',80,-24],['gold',24,80],['gold',-24,-80]],
-    camps:[['creep',-40,40,3],['creep',40,-40,3],['creep',0,-20,2],['boss',0,16,1]],
+    camps:[['creep',-40,40,3],['creep',40,-40,3],['creep',0,-20,2],['boss',0,16,1],['golem',64,64,2]],
     merchants:[[56,56],[-56,-56]], obelisks:[['war',0,-44],['gold',44,18],['sight',-44,-18]],
     mercCamps:[[50,-50],[-50,50]], superMines:[[64,-64],[-64,64]] },
   ironpass: { key:'ironpass', name:'Ironpass', size:'Medium',
     desc:'Combat-focused — close bases, a central Behemoth guarding TWIN War Obelisks; few mines, all about the fight',
     pb:{x:-84,z:84}, eb:{x:84,z:-84},
     nodes:[['gold',0,20],['gold',0,-20],['wood',16,-6],['wood',-16,6]],
-    camps:[['creep',-30,30,3],['creep',30,-30,3],['boss',0,0,1]],
+    camps:[['creep',-30,30,3],['creep',30,-30,3],['boss',0,0,1],['golem',48,48,1]],
     merchants:[[44,44],[-44,-44]], obelisks:[['war',0,-28],['war',0,28],['sight',28,-28]],
     mercCamps:[[40,-40],[-40,40]], superMines:[] },
 };
@@ -110,6 +110,8 @@ function buildSkirmishMap(def){
   for (const [k,x,z] of (def.obelisks||[])) S.spawnObelisk(k, x, z);            // capturable Arcane Obelisks
   for (const [x,z] of (def.mercCamps||[])) S.spawnMercCamp(x, z);               // mercenary camps
   for (const [x,z] of (def.superMines||[])) S.spawnNode('gold', x, z, true);    // 4× super gold mines
+  for (const [sx,sz] of [[22,22],[-22,-22]]){ const st = makeStatue((sx*7+sz)|0);   // ancient warrior statues flanking the central field (pure scenery)
+    st.position.set(sx, worldHeight(sx,sz), sz); st.rotation.y = Math.atan2(-sx,-sz); st.scale.setScalar(1.1); scene.add(st); }
   S.recomputeFood();
   focusOn(def.pb.x, def.pb.z);
   _builtSkirmishMap = def.key;
@@ -119,13 +121,70 @@ buildSkirmishMap(SKIRMISH_MAPS.valley);   // default world (also what the headle
 // ---------------- MOBA mode (Rift Clash): hero-only lane push ----------------
 const ANCIENT = { [PLAYER]:{ x:PB.x, z:PB.z }, [ENEMY]:{ x:EB.x, z:EB.z } };
 let MOBA_LANES = null, mobaWaveT = 0, _creepSeq = 0, mobaRuneT = 40;   // _creepSeq = stable per-creep network id (host assigns; peers match ghosts by it)
+// game modes: 5v5 (full map), 3v3 (compact, 12-min limit), and 1v1 Arena (tiny map, no towers/creeps, first to 8 kills)
+let mobaTeam = 5, _mobaWaveEvery = 26, _mobaFirst = 6, _mobaTimeLimit = 0, mobaArena = false, _mobaWinKills = 0;
+const MOBA_LAYOUT = { 5:{ scale:1.0, wave:26, first:6, limit:0 }, 3:{ scale:0.6, wave:18, first:5, limit:720 } };
+const ARENA_WIN_KILLS = 8;
+// 1v1 Arena: a tiny duel pit — two indestructible respawn fountains + a central shop. NO towers, lanes, creeps or jungle.
+function buildArenaMap(){
+  const s = 0.34;                                              // very compact map
+  ANCIENT[PLAYER].x = PB.x*s; ANCIENT[PLAYER].z = PB.z*s;
+  ANCIENT[ENEMY].x  = EB.x*s; ANCIENT[ENEMY].z  = EB.z*s;
+  _mobaWaveEvery = 1e9; _mobaFirst = 1e9; _mobaTimeLimit = 0; _mobaWinKills = ARENA_WIN_KILLS;   // no creep waves / no clock; win on kills
+  const A = ANCIENT[PLAYER], B = ANCIENT[ENEMY];
+  const kp = S.spawnBuilding('keep', PLAYER, A.x, A.z, true), ke = S.spawnBuilding('keep', ENEMY, B.x, B.z, true);
+  for (const k of [kp,ke]) if (k){ k.maxHp = k.hp = 1e9; }       // fountains are indestructible respawn points
+  S.spawnBuilding('merchant', NEUTRAL, 0, 0, true);            // one central shop so both duelists can buy items
+  MOBA_LANES = null; S.state.obstacles.length = 0;
+  S.recomputeFood();
+}
+// arena scoreboard: each side's score = the OTHER hero's total deaths (carried across respawns)
+function arenaScore(){
+  const deaths = owner => { let d=0;
+    for (const u of S.units()) if (u.isHero && u.owner===owner) d+=(u.deaths||0);
+    for (const r of S.state.respawns) if (r.owner===owner && r.snap) d+=(r.snap.deaths||0);
+    return d; };
+  return { p: deaths(ENEMY), e: deaths(PLAYER) };               // your wins = enemy deaths, and vice-versa
+}
+// place the Ancients for the chosen team size (3v3 pulls them in for a compact map) and arm the pacing/timer; returns the map scale
+function applyMobaLayout(team){
+  const L = MOBA_LAYOUT[team] || MOBA_LAYOUT[5], s = L.scale;
+  ANCIENT[PLAYER].x = PB.x*s; ANCIENT[PLAYER].z = PB.z*s;
+  ANCIENT[ENEMY].x  = EB.x*s; ANCIENT[ENEMY].z  = EB.z*s;
+  _mobaWaveEvery = L.wave; _mobaFirst = L.first; _mobaTimeLimit = L.limit;
+  return s;
+}
+// match clock display (MM:SS); ↓ when 3v3's limit runs out, the match is decided on points (towers razed → kills → Ancient HP)
+function fmtClock(s){ s=Math.max(0,Math.floor(s)); const m=(s/60)|0, ss=s%60; return m+':'+(ss<10?'0':'')+ss; }
+function updateMatchClock(){
+  const el = document.getElementById('match-clock'); if (!el) return;
+  if (S.state.mode!=='moba' || S.state.status!=='play'){ if (el.style.display!=='none') el.style.display='none'; return; }
+  el.style.display='block';
+  if (mobaArena){ const sc=arenaScore(); el.textContent=`⚔ ${sc.p} : ${sc.e} · до ${_mobaWinKills}`;
+    el.classList.toggle('urgent', sc.p>=_mobaWinKills-1 || sc.e>=_mobaWinKills-1); return; }
+  if (_mobaTimeLimit>0){ const rem=Math.max(0,_mobaTimeLimit-S.state.time); el.textContent='⏱ '+fmtClock(rem); el.classList.toggle('urgent', rem<=60); }
+  else { el.textContent='⏱ '+fmtClock(S.state.time); el.classList.remove('urgent'); }
+}
+function resolveMobaByPoints(){
+  const tw = o => S.buildings().filter(b=>b.owner===o && b.type==='tower' && b.alive).length;
+  const kills = o => S.units().filter(u=>u.isHero && u.owner===o).reduce((s,u)=>s+(u.kills||0),0);
+  const ancientHp = o => { const k=S.buildings().find(b=>b.owner===o && b.type==='keep' && b.alive); return k?k.hp:0; };
+  const pT=tw(PLAYER), eT=tw(ENEMY), pK=kills(PLAYER), eK=kills(ENEMY);
+  let playerWins;
+  if (eT!==pT) playerWins = eT < pT;                 // your team razed MORE of the enemy's towers
+  else if (pK!==eK) playerWins = pK > eK;            // tiebreak: more hero kills
+  else playerWins = ancientHp(ENEMY) <= ancientHp(PLAYER);   // final tiebreak: enemy Ancient closer to death
+  S.state.status = playerWins ? 'won' : 'lost';
+  S.state.announce = { text:(playerWins?'⏱ ВРЕМЯ ВЫШЛО — ПОБЕДА ПО ОЧКАМ':'⏱ ВРЕМЯ ВЫШЛО — ПОРАЖЕНИЕ ПО ОЧКАМ'),
+    color:(playerWins?'#7fe0a0':'#ff6a6a'), owner:(S.state.myOwner!=null?S.state.myOwner:PLAYER), age:0 };
+}
 // sample a point at fraction f (0..1) along a polyline of {x,z} waypoints
 function alongPath(pts, f){
   const segs=[]; let tot=0; for (let i=1;i<pts.length;i++){ const L=Math.hypot(pts[i].x-pts[i-1].x, pts[i].z-pts[i-1].z); segs.push(L); tot+=L; }
   let d=f*tot; for (let i=0;i<segs.length;i++){ if (d<=segs[i] || i===segs.length-1){ const t=segs[i]?d/segs[i]:0; return { x:pts[i].x+(pts[i+1].x-pts[i].x)*t, z:pts[i].z+(pts[i+1].z-pts[i].z)*t }; } d-=segs[i]; }
   return pts[pts.length-1];
 }
-function buildMobaMap(){
+function buildMobaMap(scale=1){
   const A = ANCIENT[PLAYER], B = ANCIENT[ENEMY];                // A = bottom-left (Radiant), B = top-right (Dire)
   S.spawnBuilding('keep', PLAYER, A.x, A.z, true);
   S.spawnBuilding('keep', ENEMY, B.x, B.z, true);
@@ -135,7 +194,7 @@ function buildMobaMap(){
   S.spawnBuilding('merchant', NEUTRAL, B.x-22, B.z-22, true);
 
   // DOTA-style lanes: MID diagonal + TOP/BOT edge lanes that wrap opposite corners
-  const TL = { x:-124, z:-124 }, BR = { x:124, z:124 };
+  const TL = { x:-124*scale, z:-124*scale }, BR = { x:124*scale, z:124*scale };
   const lanePaths = {
     top: [A, { x:A.x-6, z:0 }, TL, { x:0, z:B.z-6 }, B],        // up the left edge, then across the top
     mid: [A, { x:0, z:0 }, B],                                  // straight diagonal
@@ -156,19 +215,19 @@ function buildMobaMap(){
   // impassable jungle ridges between the lanes — chains of rock/mountain clusters you must walk around
   S.state.obstacles.length = 0;
   const ux=(B.x-A.x), uz=(B.z-A.z), ul=Math.hypot(ux,uz), nx=ux/ul, nz=uz/ul, px=-nz, pz=nx;   // mid dir + perpendicular
-  for (const side of [1,-1]) for (const f of [0.28,0.4,0.52,0.64,0.76]) for (const off of [34,54]){
+  for (const side of [1,-1]) for (const f of [0.28,0.4,0.52,0.64,0.76]) for (const off of [34*scale,54*scale]){
     const mx=A.x+nx*ul*f+px*off*side, mz=A.z+nz*ul*f+pz*off*side;
-    S.state.obstacles.push({ x:mx, z:mz, r:15 });
+    S.state.obstacles.push({ x:mx, z:mz, r:15*Math.max(0.8,scale) });
     for (let k=0;k<3;k++){ const a=k/3*6.283; const m=randRock(((f*97+off+k+side*7)|0)); if (m){ m.position.set(mx+Math.cos(a)*5, worldHeight(mx,mz), mz+Math.sin(a)*5); m.scale.multiplyScalar(2.4+Math.random()*1.2); m.rotation.y=a; scene.add(m); } }
   }
 
-  S.registerCamp('creep', px*72, pz*72, 3); S.registerCamp('creep', -px*72, -pz*72, 3);   // jungle camps in the outer pockets
-  S.registerCamp('boss', px*22, pz*22, 1);                                                  // off-lane boss (Roshan-like)
+  S.registerCamp('creep', px*72*scale, pz*72*scale, 3); S.registerCamp('creep', -px*72*scale, -pz*72*scale, 3);   // jungle camps in the outer pockets
+  S.registerCamp('boss', px*22*scale, pz*22*scale, 1);                                       // off-lane boss (Roshan-like)
   // RIFT CONDUITS — capturable lane objectives (reuse the Obelisk capture system): hold them for team buffs.
   // Placed in verified-clear jungle (outside the impassable ridge ring + clear of towers) so a unit can stand on the centre.
-  S.spawnObelisk('war',  -px*88, -pz*88);                      // SW jungle pocket → +15% team damage while held
-  S.spawnObelisk('gold',  px*88,  pz*88);                      // NE jungle pocket → gold trickle
-  S.spawnObelisk('sight', px*22 - nx*ul*0.16, pz*22 - nz*ul*0.16);   // central river clearing → vision
+  S.spawnObelisk('war',  -px*88*scale, -pz*88*scale);          // SW jungle pocket → +15% team damage while held
+  S.spawnObelisk('gold',  px*88*scale,  pz*88*scale);          // NE jungle pocket → gold trickle
+  S.spawnObelisk('sight', px*22*scale - nx*ul*0.16, pz*22*scale - nz*ul*0.16);   // central river clearing → vision
   S.recomputeFood();
 }
 function spawnLaneWave(team){
@@ -223,7 +282,8 @@ function botShop(h){
 const OFFENSIVE = ['damage','dash','blink','slow','storm','knockback','chain','hook'];
 // smarter bot brain (DOTA/ML-style): retreat when low, support heals, focus low-HP heroes, last-hit creeps, back off when outnumbered
 function driveBotHero(h, dt){
-  h._botT = (h._botT||0) - dt; if (h._botT > 0) return; h._botT = 0.32;
+  h._botT = (h._botT||0) - dt; if (h._botT > 0) return;
+  h._botT = 0.32 * ((S.state.diff && S.state.diff.botReactMul) || 1);   // harder difficulty → faster reactions / sharper micro
   const own = ANCIENT[h.owner], foe = ANCIENT[h.owner===PLAYER?ENEMY:PLAYER];
   if (h.hp < h.maxHp*0.30 && !h._leap){
     const ch=(h.actives||[]).find(x=>x.key==='cheese'&&(x.charges||0)>0);
@@ -276,6 +336,14 @@ function driveBotHero(h, dt){
     if (h.target!==target) S.cmdAttack([h], target);
     botCast(h, target.mesh.position.x, target.mesh.position.z, OFFENSIVE);
     if (h.ult && (h.cds[h.ult.key]||0)<=0 && fhd < (h.range+12)) S.castAbility(h, h.ult.key, target.mesh.position.x, target.mesh.position.z);
+    // ranged kiting (captain+): a melee enemy hero in our face → stutter-step to the edge of our range while still firing
+    if ((S.state.diff && S.state.diff.botKite) && h.range>=6 && foeHero && fhd < h.range*0.6 && (foeHero.range||2) < h.range*0.7 && h.hp > h.maxHp*0.35){
+      const tx=foeHero.mesh.position.x, tz=foeHero.mesh.position.z;
+      let ax=hx-tx, az=hz-tz; const al=Math.hypot(ax,az)||1; ax/=al; az/=al;
+      const kx=THREE.MathUtils.clamp(tx+ax*h.range*0.9, -MAP/2+4, MAP/2-4);
+      const kz=THREE.MathUtils.clamp(tz+az*h.range*0.9, -MAP/2+4, MAP/2-4);
+      S.cmdMove([h], kx, kz, true);                                                          // attack-move backward → keeps shooting while repositioning
+    }
   } else if (creepLH){ if (h.target!==creepLH) S.cmdAttack([h], creepLH); }                 // last-hit a creep for gold
   else {                                                                                    // push: nearest structure/creep, else march on the enemy Ancient
     let best=null, bd=44;
@@ -287,6 +355,12 @@ function driveBotHero(h, dt){
 }
 function updateMoba(dt){
   if (S.state.mode!=='moba' || S.state.status!=='play') return;
+  if (mobaArena && _mobaWinKills>0){ const sc=arenaScore();   // 1v1 Arena: first to N kills wins
+    if (sc.p>=_mobaWinKills || sc.e>=_mobaWinKills){
+      const win = sc.p>=_mobaWinKills; S.state.status = win ? 'won' : 'lost';
+      S.state.announce = { text:(win?`🏆 АРЕНА — ПОБЕДА ${sc.p}:${sc.e}`:`☠ АРЕНА — ПОРАЖЕНИЕ ${sc.p}:${sc.e}`),
+        color:(win?'#ffd24a':'#ff6a6a'), owner:(S.state.myOwner!=null?S.state.myOwner:PLAYER), age:0 }; return; } }
+  if (_mobaTimeLimit>0 && S.state.time>=_mobaTimeLimit){ resolveMobaByPoints(); return; }   // 3v3 clock expired → decide on points
   S.state.res[PLAYER].gold += dt*ECON.passive; S.state.res[ENEMY].gold += dt*ECON.passive;   // small trickle — farming kills/towers now carries the economy
   const peer = netsync.isSyncing() && !netsync.amHost();
   const mine = S.playerHero();
@@ -296,7 +370,7 @@ function updateMoba(dt){
     if (u._bot || (u===mine && autoPlay)) driveBotHero(u, dt);   // bots always (host/offline); your own hero only in auto-play
   }
   // only the host advances creep waves online (peers receive units via the host); offline runs them normally
-  if (!peer){ mobaWaveT -= dt; if (mobaWaveT<=0){ mobaWaveT = 26; spawnLaneWave(PLAYER); spawnLaneWave(ENEMY); }
+  if (!peer){ mobaWaveT -= dt; if (mobaWaveT<=0){ mobaWaveT = _mobaWaveEvery; spawnLaneWave(PLAYER); spawnLaneWave(ENEMY); }
     mobaRuneT -= dt; if (mobaRuneT<=0){ mobaRuneT = 68;   // a rune every ~68s at a contested centre spot — random bounty/haste/double-dmg/regen/shield
       const spot = Math.random()<0.5 ? {x:14,z:-14} : {x:-14,z:14}; S.spawnRune(spot.x, spot.z);
       S.state.announce = { text:'⚡ RUNE SPAWNED', color:'#9fe8ff', owner:(S.state.myOwner!=null?S.state.myOwner:PLAYER), age:0 }; } }   // contest the centre
@@ -649,7 +723,7 @@ function frame(now){
     fogT += dt;
     if (fogT > 0.12){ fogT = 0; updateFog(); }
     hudT += dt;
-    if (hudT > 0.18){ hudT = 0; updateTop(); drawMini(); updateCard(); checkOverlay(); checkAlert(); renderAnnounce(); updateRallyFlag(); updateHeroBtn(); updateTalentPopup();
+    if (hudT > 0.18){ hudT = 0; updateTop(); drawMini(); updateCard(); checkOverlay(); checkAlert(); renderAnnounce(); updateMatchClock(); updateRallyFlag(); updateHeroBtn(); updateTalentPopup();
       setMusicIntensity(Math.min(1, S.units().filter(u=>u.alive && u._combatT>0).length / 6));   // music swells with the size of the fight
       renderObjectives();   // self-hides when not in campaign → panel never lingers after leaving a mission
       hudx.renderKillFeed(); hudx.renderTeamHP(); hudx.renderScoreboard(); hudx.renderHeroHUD(); hudx.updateVignette();
@@ -736,8 +810,8 @@ function applyLang(){
   const ld = document.querySelector('#loading div:last-child'); if (ld) ld.textContent = t('loading 3D engine…');
   const ob = document.getElementById('ov-btn'); if (ob) ob.textContent = t('Play again');
   const sub = document.querySelector('#heropick .sub'); if (sub) sub.textContent = t('Pick a race & difficulty, then a champion to lead your army');
-  const hph2 = document.querySelector('#heropick h2'); if (hph2) hph2.innerHTML = l==='ru' ? 'ВЫБЕРИ <b>ГЕРОЯ</b>' : 'CHOOSE YOUR <b>HERO</b>';
-  const al = document.getElementById('alert'); if (al) al.textContent = l==='ru' ? '⚠ Атака! — нажми посмотреть' : '⚠ Under attack! — click to view';
+  const hph2 = document.querySelector('#heropick h2'); if (hph2) hph2.innerHTML = t('CHOOSE YOUR')+' <b>'+t('HERO')+'</b>';
+  const al = document.getElementById('alert'); if (al) al.textContent = '⚠ '+t('Under attack! — click to view');
   const mf=document.getElementById('m-follow'); if (mf) mf.title = t('Follow hero');
   const ma=document.getElementById('m-auto'); if (ma) ma.title = t('Auto-battle');
   const mh=document.getElementById('m-hero'); if (mh) mh.title = t('Select your hero (jump camera to it)');
@@ -745,12 +819,28 @@ function applyLang(){
     ? '<b>3D RTS</b> · <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>/края — камера · <kbd>Q</kbd><kbd>E</kbd> поворот · колесо — зум · <kbd>G</kbd> атака-движ · <kbd>X</kbd> стоп<br>тап/ЛКМ — выбор · <b>ПКМ</b> движение/атака/добыча · <b>воркер</b> строит/чинит · <b>Шпиль</b>: Маг/Жрец/Вихрекрыл · <b>Ратуша</b> — найм героя'
     : _hintEN;
   updateTop(); updateCard();
+  translateAuth();
   if (document.getElementById('heropick') && document.getElementById('heropick').style.display==='flex') showHeroPick();
 }
+// translate the entry (auth) screen for the active language
+function translateAuth(){
+  const a = document.getElementById('auth'); if (!a) return;
+  const tabs = a.querySelectorAll('.au-tab'); if (tabs[0]) tabs[0].textContent = t('Sign in'); if (tabs[1]) tabs[1].textContent = t('Register');
+  const tag = a.querySelector('.au-tag'); if (tag) tag.textContent = t('Forge your legend');
+  const labs = a.querySelectorAll('.au-field label'); const lk = ['Nickname','Email','Password'];
+  labs.forEach((el,i) => { if (lk[i]) el.textContent = t(lk[i]); });
+  const sb = document.getElementById('au-submit'); if (sb) sb.textContent = t(_authTab==='reg' ? 'Create account' : 'Sign in');
+  const note = a.querySelector('.au-note'); if (note) note.textContent = t('No email confirmation needed while registration is open.');
+  const nm = document.getElementById('au-name'); if (nm) nm.placeholder = t('Your hero name');
+  a.querySelectorAll('.au-lang').forEach(b => b.classList.toggle('on', b.dataset.lang===getLang()));
+}
 const _langBtn = document.getElementById('langbtn'); if (_langBtn) _langBtn.onclick = ()=>{ toggleLang(); applyLang(); };
+// entry-screen flag selector → switch language live
+{ const al = document.getElementById('au-langs');
+  if (al) al.querySelectorAll('.au-lang').forEach(b => b.onclick = () => { setLang(b.dataset.lang); applyLang(); }); }
 
 // ---- intro: choose race + difficulty + your hero, then it spawns ----
-let chosenDiff = 'captain', chosenRace = 'human', chosenMode = 'skirmish', chosenUlt = 'valorleap', _matchRoster = null, selectedHero = 'warden';
+let chosenDiff = 'captain', chosenRace = 'human', chosenMode = 'moba', chosenUlt = 'valorleap', _matchRoster = null, selectedHero = 'warden';
 // hero/ult picks persist across page reloads — without this the hub silently reverts to warden/valorleap,
 // and in campaign the stale default would overwrite the chapter's banked hero with a fresh L1 on the next win
 try { const _ph = localStorage.getItem('so_pick_hero_v1'); if (_ph && HERO_CLASSES[_ph]) selectedHero = _ph;
@@ -763,7 +853,9 @@ function chooseHero(ck){
   document.body.classList.remove('mode-skirmish','mode-moba','mode-td','mode-campaign');   // per-mode UI: RTS/TD keep the command card; only MOBA gets the hero joystick/skillbar
   document.body.classList.add('mode-' + chosenMode);
   if (chosenMode!=='td'){ clearTdRoad(); tdActive = false; }   // leaving TD → remove the painted road + stop wave logic
-  if (chosenMode==='moba'){ S.resetWorld(); resetAI(); buildMobaMap(); }   // swap the skirmish world for the lane map
+  if (chosenMode==='moba'){ S.resetWorld(); resetAI(); S.state.arena = !!mobaArena;
+    if (mobaArena) buildArenaMap();                              // 1v1 Arena: tiny duel pit, no towers/creeps
+    else buildMobaMap(applyMobaLayout(mobaTeam)); }              // 5v5 full map / 3v3 compact map
   else if (chosenMode==='td'){ S.resetWorld(); resetAI(); buildTdMap(TD_MAPS[chosenTdMap]); }   // Tower Defense road + Core
   else if (chosenMode==='skirmish' && _builtSkirmishMap !== chosenSkirmishMap){   // rebuild only when a different skirmish map is picked (the harness keeps 'valley' → no rebuild)
     S.resetWorld(); resetAI(); buildSkirmishMap(SKIRMISH_MAPS[chosenSkirmishMap] || SKIRMISH_MAPS.valley); }
@@ -790,12 +882,14 @@ function chooseHero(ck){
       }
       const meSlot = roster.find(s=>s.isMe); S.state.myOwner = (meSlot && meSlot.team==='B') ? ENEMY : PLAYER;   // team B → the local player commands the ENEMY side (PvP)
     } else {
-      // single-player 3v3: your hero + 2 allied bots vs 3 enemy bots
+      // single-player vs bots: your hero + (team-1) allied bots vs (team) enemy bots — 5v5 or 3v3
+      const allies = (mobaTeam||5)-1, foes = (mobaTeam||5);
       const h = S.spawnUnit('hero', PLAYER, A.x+6, A.z-6, ck); S.linkPick(h); S.setHeroUltimate(h, chosenUlt);
-      for (let i=0;i<2;i++){ const ah = S.spawnUnit('hero', PLAYER, A.x+10+i*4, A.z-10-i*4, rndHero()); S.setHeroUltimate(ah, rndUlt()); ah._bot = true; }
-      for (let i=0;i<3;i++){ const eh = S.spawnUnit('hero', ENEMY, B.x-6-i*4, B.z+6+i*4, rndHero()); S.setHeroUltimate(eh, rndUlt()); eh._bot = true; }
+      for (let i=0;i<allies;i++){ const ah = S.spawnUnit('hero', PLAYER, A.x+10+i*4, A.z-10-i*4, rndHero()); S.setHeroUltimate(ah, rndUlt()); ah._bot = true; }
+      for (let i=0;i<foes;i++){ const eh = S.spawnUnit('hero', ENEMY, B.x-6-i*4, B.z+6+i*4, rndHero()); S.setHeroUltimate(eh, rndUlt()); eh._bot = true; }
     }
-    mobaWaveT = 6; _resultSent = false; const _mh = S.playerHero(); focusOn(_mh?_mh.mesh.position.x:A.x, _mh?_mh.mesh.position.z:A.z);   // centre the camera on the local player's hero (team B spawns at Ancient B)
+    mobaWaveT = _mobaFirst; _resultSent = false; const _mh = S.playerHero(); focusOn(_mh?_mh.mesh.position.x:A.x, _mh?_mh.mesh.position.z:A.z);   // centre the camera on the local player's hero (team B spawns at Ancient B)
+    if (mobaArena){ setCamFollow(true); cam.dist = 60; updateCamera(); }   // duel: keep the camera on your hero, pulled in a bit
   } else if (chosenMode==='td'){
     // Tower Defense: no hero — you only build & upgrade towers. Oversee the whole road.
     focusOn(0, 0); cam.dist = 165; cam.pitch = 1.02; cam.yaw = 0; updateCamera();
@@ -1055,7 +1149,7 @@ function showBriefing(def){
 
 // ============ ACCOUNT → MENU → LOBBY → ROOM → MATCH ============
 const $id = id => document.getElementById(id);
-const hideScreens = () => { stopTips(); ['auth','menu','lobby','room','heropick'].forEach(s => { const e=$id(s); if (e){ e.style.display='none'; e.classList.remove('show'); } }); };
+const hideScreens = () => { stopTips(); ['auth','menu','lobby','room','heropick','friends'].forEach(s => { const e=$id(s); if (e){ e.style.display='none'; e.classList.remove('show'); } }); };
 let online = false;
 
 // ---- AUTH ----
@@ -1063,10 +1157,10 @@ let _authWired = false, _authTab = 'login';
 function showAuth(){
   hideScreens(); const a=$id('auth'); if (!a) return;
   if (!_authWired){ _authWired = true;
-    a.querySelectorAll('.au-tab').forEach(t => t.onclick = () => { _authTab=t.dataset.tab;
-      a.querySelectorAll('.au-tab').forEach(x=>x.classList.toggle('on', x===t));
+    a.querySelectorAll('.au-tab').forEach(tb => tb.onclick = () => { _authTab=tb.dataset.tab;
+      a.querySelectorAll('.au-tab').forEach(x=>x.classList.toggle('on', x===tb));
       $id('au-name-wrap').style.display = _authTab==='reg' ? 'block' : 'none';
-      $id('au-submit').textContent = _authTab==='reg' ? 'Create account' : 'Sign in'; $id('au-err').textContent=''; });
+      $id('au-err').textContent=''; translateAuth(); });
     $id('au-submit').onclick = async () => {
       const email=$id('au-email').value, pass=$id('au-pass').value, name=$id('au-name').value;
       $id('au-err').textContent = 'Connecting…';
@@ -1085,6 +1179,7 @@ function showAuth(){
     };
   }
   a.classList.add('show'); a.style.display='flex';
+  translateAuth();   // render the entry screen in the saved language
 }
 
 // ---- MAIN MENU (online/offline toggle) ----
@@ -1106,9 +1201,134 @@ function showMenu(){
     $id('mn-toggle').onclick = () => { online=!online; net.setServer(online ? (window.SO_SERVER||null) : null); refreshMenu(); };
     $id('mn-logout').onclick = () => { account.logout(); showAuth(); };
     $id('mn-play').onclick = () => { if (online) showLobby(); else { hideScreens(); showHeroPick(); } };
+    const fb = $id('mn-friends'); if (fb) fb.onclick = () => showFriends();
   }
-  refreshMenu(); m.classList.add('show'); m.style.display='flex';
+  wireFriends();   // attach social listeners early so requests/messages light up the badge even before the panel is opened
+  if (net.socialAvailable() && net.hasSession()) net.refreshFriends();
+  refreshMenu(); updateFriendBadge(); m.classList.add('show'); m.style.display='flex';
 }
+
+// ---- FRIENDS + CHAT (online social layer) ----
+let _friendsWired = false, _social = { friends: [], requests: [] };
+let _chatPeer = null, _chatPeerName = '', _chats = {}, _unread = {}, _friendsOpen = false;
+const myEmail = () => ((account.currentUser()||{}).email || '').toLowerCase();
+const friendName = email => { const f = _social.friends.find(x=>x.email===email); return f ? f.name : (email||'').split('@')[0]; };
+function totalUnread(){ return Object.values(_unread).reduce((a,b)=>a+(b||0),0); }
+function updateFriendBadge(){
+  const badge = $id('mn-fbadge'); if (!badge) return;
+  const n = totalUnread() + (_social.requests||[]).length;
+  badge.style.display = n>0 ? 'inline-block' : 'none'; badge.textContent = String(n);
+}
+function setFMsg(text, isErr){ const el=$id('fr-msg'); if (el){ el.textContent = text||''; el.style.color = isErr ? '#ff9ca0' : '#9ec7ff'; } }
+// one-time wiring of net listeners + DOM handlers (kept alive across panel open/close so pushes always land)
+function wireFriends(){
+  if (_friendsWired) return; _friendsWired = true;
+  net.on('friends', d => { _social = { friends: d.friends||[], requests: d.requests||[] };
+    if (_friendsOpen) renderFriends(); updateFriendBadge(); });
+  net.on('chat', m => {
+    const peer = m.with; (_chats[peer] ||= []).push({ from: m.from, fromName: m.fromName, text: m.text, ts: m.ts });
+    const focused = _friendsOpen && _chatPeer === peer;
+    if (m.from !== myEmail() && !focused){ _unread[peer] = (_unread[peer]||0) + 1; }
+    if (focused) renderChatLog(); else if (_friendsOpen) renderFriends();
+    updateFriendBadge();
+  });
+  net.on('chathistory', d => { _chats[d.with] = (d.msgs||[]).slice(); if (_friendsOpen && _chatPeer===d.with) renderChatLog(); });
+  net.on('finfo', msg => setFMsg(msg, false));
+  net.on('ferror', msg => setFMsg(msg, true));
+  $id('fr-close').onclick = () => { _friendsOpen = false; showMenu(); };
+  const addBtn = $id('fr-add-btn'), addInp = $id('fr-add-name');
+  const doAdd = () => { const n=(addInp.value||'').trim(); if (!n) return; net.addFriend(n); addInp.value=''; };
+  addBtn.onclick = doAdd; addInp.onkeydown = e => { if (e.key==='Enter') doAdd(); };
+  const send = $id('fc-send'), txt = $id('fc-text');
+  const doSend = () => { const t=(txt.value||'').trim(); if (!t || !_chatPeer) return;
+    net.sendChat(_chatPeer, t);
+    (_chats[_chatPeer] ||= []).push({ from: myEmail(), fromName: 'You', text: t, ts: Date.now() });
+    txt.value=''; renderChatLog(); };
+  send.onclick = doSend; txt.onkeydown = e => { if (e.key==='Enter') doSend(); };
+}
+async function showFriends(){
+  hideScreens(); wireFriends(); _friendsOpen = true;
+  const f = $id('friends'); if (f){ f.style.display='flex'; f.classList.add('show'); }
+  const st = $id('fr-status'); setFMsg('', false);
+  if (!net.socialAvailable()){
+    if (st) st.textContent = 'Friends & chat need the online server — turn ON ONLINE in the menu first.';
+    _social = { friends: [], requests: [] }; renderFriends(); return;
+  }
+  if (st) st.textContent = 'Connecting…';
+  if (!net.hasSession()){ const c = account.credentials();
+    if (c && c.pass){ const r = await net.ensureAuth(c.email, c.pass, c.name);
+      if (r.error){ if (st) st.textContent = 'Offline — ' + r.error; renderFriends(); return; } } }
+  await net.connect((account.currentUser()||{}).name || 'You').catch(()=>{});
+  if (st) st.textContent = 'Add friends by nickname. Green dot = online. Click a friend to chat.';
+  net.refreshFriends(); renderFriends();
+}
+function frRow(u, opts){
+  const row = document.createElement('div');
+  row.className = 'fr-row' + (u.online?' on':'') + (opts.sel?' sel':'');
+  const tier = ['Bronze','Silver','Gold','Platinum','Diamond','Master','Grandmaster'][Math.max(0,Math.min(6,Math.floor((u.mmr||1000)/100)))];
+  row.innerHTML = `<span class="dot"></span><div><div class="nm">${u.name}</div><div class="sub">${u.online?'online':'offline'} · ${tier}</div></div>`;
+  const rt = document.createElement('div'); rt.className='rt'; row.appendChild(rt);
+  opts.actions(rt, row);
+  return row;
+}
+function renderFriends(){
+  const reqWrap = $id('fr-requests'); const list = $id('fr-list');
+  if (!reqWrap || !list) return;
+  // incoming requests
+  reqWrap.innerHTML = '';
+  if ((_social.requests||[]).length){
+    const h = document.createElement('div'); h.className='fr-reqhead'; h.textContent = `REQUESTS (${_social.requests.length})`; reqWrap.appendChild(h);
+    for (const u of _social.requests){
+      const row = frRow(u, { actions: rt => {
+        const ok=document.createElement('div'); ok.className='fr-mini ok'; ok.textContent='Accept'; ok.onclick=e=>{ e.stopPropagation(); net.acceptFriend(u.email); };
+        const no=document.createElement('div'); no.className='fr-mini no'; no.textContent='✕'; no.onclick=e=>{ e.stopPropagation(); net.declineFriend(u.email); };
+        rt.append(ok, no); } });
+      reqWrap.appendChild(row);
+    }
+  }
+  // friends list
+  list.innerHTML = '';
+  if (!(_social.friends||[]).length){
+    const e = document.createElement('div'); e.className='fr-empty';
+    e.textContent = net.socialAvailable() ? 'No friends yet — add someone by their nickname above.' : 'Go online to use friends & chat.';
+    list.appendChild(e); return;
+  }
+  for (const u of _social.friends){
+    const row = frRow(u, { sel: u.email===_chatPeer, actions: rt => {
+      if (_unread[u.email]){ const b=document.createElement('div'); b.className='fr-unread'; b.textContent=String(_unread[u.email]); rt.appendChild(b); }
+      const rm=document.createElement('div'); rm.className='fr-mini no'; rm.textContent='Remove'; rm.title='Remove friend';
+      rm.onclick=e=>{ e.stopPropagation(); if (confirm('Remove '+u.name+' from friends?')){ net.removeFriend(u.email); if (_chatPeer===u.email) closeChat(); } };
+      rt.appendChild(rm); } });
+    row.onclick = () => openChat(u.email, u.name);
+    list.appendChild(row);
+  }
+}
+function closeChat(){ _chatPeer=null; const head=$id('fc-head'); if (head){ head.className='fc-head'; head.innerHTML='<span>Select a friend to start chatting</span>'; }
+  const log=$id('fc-log'); if (log) log.innerHTML='<div class="fc-empty">No conversation open</div>';
+  const t=$id('fc-text'); if (t){ t.disabled=true; t.value=''; } }
+function openChat(email, name){
+  _chatPeer = email; _chatPeerName = name; _unread[email] = 0; updateFriendBadge();
+  const u = _social.friends.find(x=>x.email===email) || { online:false };
+  const head = $id('fc-head'); if (head){ head.className = 'fc-head' + (u.online?' on':''); head.innerHTML = `<span class="dot"></span><span>${name}</span>`; }
+  const t = $id('fc-text'); if (t){ t.disabled=false; t.focus(); }
+  net.loadChat(email);                 // pull recent history from the server
+  renderChatLog(); renderFriends();    // re-render list so the selected row highlights + unread clears
+}
+function renderChatLog(){
+  const log = $id('fc-log'); if (!log) return;
+  const msgs = _chats[_chatPeer] || [];
+  if (!msgs.length){ log.innerHTML = '<div class="fc-empty">No messages yet — say hi 👋</div>'; return; }
+  log.innerHTML = '';
+  const me = myEmail();
+  for (const m of msgs){
+    const b = document.createElement('div'); b.className = 'fc-bub ' + (m.from===me ? 'out' : 'in');
+    const d = new Date(m.ts||Date.now()); const hh = String(d.getHours()).padStart(2,'0'), mm = String(d.getMinutes()).padStart(2,'0');
+    b.innerHTML = `${escapeHtml(m.text)}<span class="tm">${hh}:${mm}</span>`;
+    log.appendChild(b);
+  }
+  log.scrollTop = log.scrollHeight;
+}
+function escapeHtml(s){ return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 
 // ---- LOBBY (list of open games) ----
 let _lobbyWired = false;
@@ -1118,7 +1338,8 @@ async function showLobby(){
     net.on('games', renderLobby);
     net.on('room', renderRoom);
     net.on('start', e => startFromRoom(e.roster, e.hostId, e.reconnect));
-    $id('lb-create').onclick = () => net.createRoom('Rift Clash');
+    $id('lb-create').onclick = () => net.createRoom('Rift Clash', 5);     // 5v5 room
+    { const c3 = $id('lb-create3'); if (c3) c3.onclick = () => net.createRoom('Rift Clash', 3); }   // 3v3 room
     const qm = $id('lb-quick'); if (qm) qm.onclick = () => net.autoConnect();   // join the fullest open game, else create one
     $id('lb-refresh').onclick = () => net.connect((account.currentUser()||{}).name).then(()=>renderLobby(net.listGames())).catch(()=>{});
     $id('lb-back').onclick = () => showMenu();
@@ -1197,6 +1418,8 @@ function startFromRoom(roster, hostId, reconnect){
     setMobilePlaying(true); return;
   }
   _matchRoster = roster;
+  mobaArena = false;                        // online rooms are team modes, never the 1v1 arena
+  mobaTeam = roster.length >= 8 ? 5 : 3;   // 10-slot room → 5v5 (full map, no timer); 6-slot → 3v3 (compact map + 12-min timer)
   chosenMode='moba'; chosenRace = me.race; chosenUlt = me.ult;
   chooseHero(me.hero);   // chooseHero's moba branch reads _matchRoster to spawn the exact line-up + tag heroes
   _matchRoster = null;
@@ -1259,9 +1482,15 @@ function showHeroPick(){
   };
   const mr = $sec('hp-mode');
   if (mr){ mr.innerHTML = '';
-    for (const mk of ['skirmish','campaign','moba','td']){ const M = GAME_MODES[mk]; if (!M) continue;
-      const info = MODE_INFO[mk] || { name:M.name, desc:M.desc };
-      optBtn(mr, mk===chosenMode, info.name, info.desc, () => { chosenMode = mk; syncSections(); renderHeroes(); });   // re-render: the carry badge only shows in campaign mode
+    // modes: 5v5 (full lane map), 3v3 (compact, faster), 1v1 Arena (tiny duel pit, first to 8 kills)
+    const TEAM_MODES = [
+      { team:5, arena:false, name:'5 × 5 · Rift Clash', desc:'Командный бой 5 на 5 на полной карте — три линии, разрушь вражеский Алтарь' },
+      { team:3, arena:false, name:'3 × 3 · Blitz',      desc:'Быстрый бой 3 на 3: компактная карта и ускоренный темп' },
+      { team:1, arena:true,  name:'1 × 1 · Arena',      desc:'Дуэль на маленькой карте: без башен и крипов, возрождение после смерти — до 8 побед' },
+    ];
+    for (const tm of TEAM_MODES){
+      const on = chosenMode==='moba' && !!mobaArena===tm.arena && mobaTeam===tm.team;
+      optBtn(mr, on, tm.name, tm.desc, () => { chosenMode='moba'; mobaTeam=tm.team; mobaArena=tm.arena; syncSections(); renderHeroes(); });
     }
     optBtn(mr, false, '🌐 Мультиплеер', 'Онлайн-лобби — игра против друзей или ботов', () => showLobby());
   }
@@ -1446,6 +1675,9 @@ if (_params.get('leapdiag')){                     // ?leapdiag → force a Warde
   cam.yaw = 0; cam.dist = 28; cam.pitch = 0.30; updateCamera();
 } else if (!_test){
   if (_params.get('moba')) chosenMode = 'moba';   // ?moba=1 → start the lane map
+  if (_params.get('team')) mobaTeam = (+_params.get('team')===3 ? 3 : 5);   // ?team=3 → 3v3 compact, else 5v5
+  if (_params.get('arena')){ chosenMode='moba'; mobaArena=true; mobaTeam=1; }   // ?arena=1 → 1v1 Arena
+  if (_params.get('clock')){ const c=+_params.get('clock')||0; MOBA_LAYOUT[3].limit=c; MOBA_LAYOUT[5].limit=c; }   // ?clock=N → debug: force the match time limit to N seconds
   if (_params.get('td')) chosenMode = 'td';       // ?td=1 → start Tower Defense
   if (_params.get('skmap') && SKIRMISH_MAPS[_params.get('skmap')]) chosenSkirmishMap = _params.get('skmap');   // ?skmap=duel|valley|frontier|goldrush|ironpass
   if (_params.get('tdmap') && TD_MAPS[_params.get('tdmap')]) chosenTdMap = _params.get('tdmap');   // ?tdmap=serpent|switchback|longmarch|spiral|crossroads|maw
@@ -1533,7 +1765,7 @@ if (_test){
   const eBld = S.buildings().find(b=>b.owner===ENEMY);                          // damaging buildings grants XP too
   const xpb0 = ph[2].xp; if (eBld) S.dealDamage(eBld, 60, ph[2]);
   const xpBldOk = ph[2].xp > xpb0;
-  const campOk = S.camps.length === 4;                                          // respawnable monster camps registered
+  const campOk = S.camps.length === 5;                                          // respawnable monster camps registered (4 creep/boss + 1 Stone Golem)
   // hero auto-casts its skill while auto-attacking (dedicated hero so ph[0] stays for the item test)
   let autoCastOk = false;
   const acTarget = S.units().find(u=>u.owner===2);

@@ -13,6 +13,7 @@ export const UNIT = {
   glaivedancer:{ hp:130, dmg:15, range:3.0, speed:11, atkCd:0.95, food:2, gold:110, wood:15, build:14, atk:'melee', evasion:0.3 },   // ELF-ONLY (RACE_LOCK): dodges 30% of physical (normal/pierce) hits; magic & siege always connect
   legionnaire:{ hp:170, dmg:14, range:2.5, speed:7.5, atkCd:1.1, food:2, gold:105, wood:20, build:14, atk:'melee', formation:{ range:6, dr:0.08, cap:3 } },   // HUMAN-ONLY (RACE_LOCK): FORMATION — -8% damage taken per nearby legionnaire (max 3 = -24%); rewards tight disciplined lines
   knight:   { hp:300, dmg:20, range:2.6, speed:7,   atkCd:1.15, food:3, gold:130, wood:20, build:15, atk:'melee'  },
+  halberdier:{ hp:210, dmg:24, range:3.2, speed:7.5, atkCd:1.2, food:3, gold:120, wood:25, build:14, atk:'melee'  },   // tier-2 elite polearm — long-reach PIERCE that shreds heavy knights & flyers-on-ground; a sturdier upgrade to the pikeman
   champion: { hp:560, dmg:52, range:2.9, speed:7.6, atkCd:1.1,  food:4, gold:210, wood:70, build:22, atk:'melee'  },   // tier-3 elite polearm
   archer:   { hp:90,  dmg:16, range:16,  speed:8,   atkCd:1.0,  food:2, gold:95,  wood:15, build:10, atk:'ranged' },
   mage:     { hp:85,  dmg:24, range:18,  speed:8,   atkCd:1.4,  food:3, gold:140, wood:30, build:14, atk:'ranged' },
@@ -23,6 +24,7 @@ export const UNIT = {
   hero:     { hp:520, dmg:36, range:2.8, speed:9,   atkCd:0.85, food:5, gold:220, wood:20, build:24, atk:'melee', hero:true },
   // neutral monsters (creep camps + boss) — not trainable; bounty/xp awarded to the killer
   creep:    { hp:220, dmg:18, range:2.6, speed:6,   atkCd:1.1,  food:0, gold:0, wood:0, build:1, atk:'melee', bounty:30, xp:14 },
+  golem:    { hp:1150,dmg:48, range:3.0, speed:4,   atkCd:1.7,  food:0, gold:0, wood:0, build:1, atk:'melee', bounty:130, xp:55 },   // ancient stone guardian — tanky elite camp guard; big bounty + item drop, but slow (kite it)
   behemoth: { hp:2600,dmg:78, range:3.2, speed:5,   atkCd:1.8,  food:0, gold:0, wood:0, build:1, atk:'melee', bounty:340, xp:90, boss:true },
 };
 
@@ -89,6 +91,10 @@ export const HERO_CLASSES = {
   dominator:  { key:'dominator',  name:'Dominator',  model:'Mage',   accent:'#a06ad0', visualAs:'archon', role:'Controller',
     hp:460, dmg:30, range:16, atk:'ranged', atkType:'magic', armor:'light', speed:8, mana:480, manaRegen:10,
     abilities:['enslave','mindspike','dominion'], desc:'Controller — ENSLAVES an enemy unit to fight for you, spikes minds, and unleashes Dominion' },
+  // ── NEW: holy knight with its OWN visual rig (no visualAs → cls resolves to 'templar' → dedicated model branch) ──
+  templar:    { key:'templar',    name:'Templar',    model:'Knight', accent:'#ffd76a', role:'Paladin',
+    hp:700, dmg:34, range:2.8, atk:'melee', atkType:'normal', armor:'heavy', speed:8.6, mana:300, manaRegen:8,
+    abilities:['warstrike','rally','bulwark'], desc:'Holy paladin — a gilded frontline guardian: smites, rallies allies & shields the line' },
 };
 // MOBA economy — gold from kills (last-hit/farm), hero bounties (+streak), structures, and recall
 export const ECON = {
@@ -109,7 +115,7 @@ export const ECON = {
   megaMax: 4,            // cap on mega-creep buff stacks
   multiKillWindow: 4.5,  // seconds between kills to chain a multi-kill
 };
-export const HERO_PICKS = ['warden','archon','nightshade','guardian','seraph','reaper','gunner','bruiser','sorceress','beastmaster','juggernaut','oracle','pyromancer','harbinger','revenant','ravager','dominator'];
+export const HERO_PICKS = ['warden','archon','nightshade','templar','guardian','seraph','reaper','gunner','bruiser','sorceress','beastmaster','juggernaut','oracle','pyromancer','harbinger','revenant','ravager','dominator'];
 // per-(class × race) ability sets — every hero of every race plays differently (human Warden stays the classic set)
 export const HERO_ABILITIES = {
   warden:     { human:['warstrike','rally','bulwark'], orc:['harpoon','bloodthirst','quakeslam'], elf:['bladedash','moonward','bladestorm'] },
@@ -337,7 +343,7 @@ export const BUILDING = {
 // what each producer can train / build
 export const TRAINS = {
   keep:     ['worker'],
-  barracks: ['soldier','pikeman','raider','banneret','dreadhorn','berserker','glaivedancer','legionnaire','archer','knight','catapult','ballista','champion'],
+  barracks: ['soldier','pikeman','raider','banneret','dreadhorn','berserker','glaivedancer','legionnaire','archer','knight','halberdier','catapult','ballista','champion'],
   spire:    ['mage','cleric','galewing'],
 };
 export const BUILDS = ['keep','barracks','farm','forge','tower','spire','shrine','wall','gate'];
@@ -371,8 +377,8 @@ export const NODE_AMOUNT = { gold: 6000, wood: 1500 };
 export const GATHER = { amount: 10, time: 1.4, capDist: 3.5 };
 
 // ---- counter system: attack type vs armour type multipliers (WC3-flavoured) ----
-export const ATK_TYPE = { worker:'normal', soldier:'normal', pikeman:'pierce', raider:'normal', berserker:'normal', glaivedancer:'normal', legionnaire:'normal', banneret:'normal', dreadhorn:'normal', knight:'normal', champion:'normal', archer:'pierce', mage:'magic', catapult:'siege', ballista:'siege', cleric:'magic', galewing:'pierce', hero:'normal', creep:'normal', behemoth:'siege' };
-export const ARMOR    = { worker:'light',  soldier:'medium', pikeman:'medium', raider:'light',  berserker:'medium', glaivedancer:'light',  legionnaire:'medium',  banneret:'heavy', dreadhorn:'medium', knight:'heavy',  champion:'heavy', archer:'light',  mage:'light', catapult:'medium', ballista:'medium', cleric:'light', galewing:'light', hero:'heavy', creep:'medium', behemoth:'heavy' };
+export const ATK_TYPE = { worker:'normal', soldier:'normal', pikeman:'pierce', raider:'normal', berserker:'normal', glaivedancer:'normal', legionnaire:'normal', banneret:'normal', dreadhorn:'normal', knight:'normal', halberdier:'pierce', champion:'normal', archer:'pierce', mage:'magic', catapult:'siege', ballista:'siege', cleric:'magic', galewing:'pierce', hero:'normal', creep:'normal', behemoth:'siege', golem:'siege' };
+export const ARMOR    = { worker:'light',  soldier:'medium', pikeman:'medium', raider:'light',  berserker:'medium', glaivedancer:'light',  legionnaire:'medium',  banneret:'heavy', dreadhorn:'medium', knight:'heavy', halberdier:'medium', champion:'heavy', archer:'light',  mage:'light', catapult:'medium', ballista:'medium', cleric:'light', galewing:'light', hero:'heavy', creep:'medium', behemoth:'heavy', golem:'heavy' };
 export const ARMOR_MUL = {
   normal: { light:1.0,  medium:1.0,  heavy:1.0,  fortified:0.7 },
   pierce: { light:1.5,  medium:1.0,  heavy:0.65, fortified:0.5 },
@@ -382,7 +388,7 @@ export const ARMOR_MUL = {
 export const TOWER_ATK = { dart:'pierce', cannon:'siege', tesla:'magic', flame:'magic', frost:'magic', sniper:'pierce', beacon:'magic' };
 
 // ---- tech tiers: keep → Fortress → Castle (gates higher units) ----
-export const TIER_REQ = { worker:1, soldier:1, pikeman:1, archer:1, hero:1, raider:2, berserker:2, glaivedancer:2, legionnaire:2, banneret:2, dreadhorn:2, knight:2, mage:2, cleric:2, galewing:2, catapult:3, ballista:3, champion:3 };
+export const TIER_REQ = { worker:1, soldier:1, pikeman:1, archer:1, hero:1, raider:2, berserker:2, glaivedancer:2, legionnaire:2, banneret:2, dreadhorn:2, knight:2, halberdier:2, mage:2, cleric:2, galewing:2, catapult:3, ballista:3, champion:3 };
 export const KEEP_UP  = { 2:{ gold:220, wood:120, time:28, label:'Fortress' }, 3:{ gold:380, wood:240, time:42, label:'Castle' } };
 
 // ---- forge research: weapon/armour upgrades applied army-wide ----
@@ -508,6 +514,17 @@ export const ACTIVES = {
   smoke:        { name:'Smoke of Deceit', icon:'💨', cost:100, charges:2, cd:10, radius:16, dur:8, haste:0.3, desc:'You & nearby allied heroes turn INVISIBLE (+30% speed) for 8s — breaks on attack/cast or near an enemy hero/tower/Sentry (2 charges, 10s between)' },
 };
 export const SHOP_ACTIVES = ['potion','scroll','blink','soulbolt','warhorn','forcestaff','fortify','smoke','glyph','observerward','sentryward'];   // cheese is a Rift Lord drop, not sold
+
+// ---- Permanent hero upgrades bought at the Merchant for gold (don't use item slots; persist through death) ----
+// cost for the NEXT level = round(base * grow^currentLevel). `stat` is applied straight onto the live hero each buy.
+export const HERO_UPGRADES = {
+  might:  { name:'Might',     icon:'⚔️', stat:'dmg',   per:7,   base:150, grow:1.55, max:8, desc:'+7 attack damage' },
+  vigor:  { name:'Vigor',     icon:'❤️', stat:'maxHp', per:130, base:170, grow:1.55, max:8, desc:'+130 max health' },
+  guard:  { name:'Guard',     icon:'🛡️', stat:'armor', per:2.5, base:150, grow:1.5,  max:6, desc:'+2.5 armor' },
+  swift:  { name:'Swiftness', icon:'🥾', stat:'speed', per:0.7, base:200, grow:1.6,  max:5, desc:'+move speed' },
+  haste:  { name:'Frenzy',    icon:'⚡', stat:'aspd',  per:0.12,base:220, grow:1.6,  max:5, desc:'+12% attack speed' },
+};
+export const HERO_UPGRADE_KEYS = ['might','vigor','guard','swift','haste'];
 
 // ---- GAME MODES (architecture hook for the upcoming DOTA-style maps) ----
 // 'skirmish' = the current full RTS. 'moba' = hero-only lane-push: every player drives ONE hero, no workers/

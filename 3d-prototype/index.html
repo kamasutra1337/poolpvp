@@ -2,14 +2,14 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<script>/* baked client version — bump BOTH this and version.json on every release */ window.APP_VERSION='1.17.0'; window.APP_BUILD=20260739;</script>
+<script>/* baked client version — bump BOTH this and version.json on every release */ window.APP_VERSION='1.22.0'; window.APP_BUILD=20260742;</script>
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#0a0e16">
 <link rel="manifest" href="./manifest.json">
-<title>STRATEGY-ONLINE</title>
+<title>PoolPVP</title>
 <style>
   :root{ --ink:#eaf1fb; --muted:#9fb0c8; --line:rgba(140,165,205,.22); --gold:#e0bb52;
     --panel:linear-gradient(180deg,rgba(22,30,46,.85),rgba(13,19,32,.92)); }
@@ -197,8 +197,11 @@
     color:var(--ink);font-size:12px;line-height:1.55}
   #tooltip b{font-size:13px;color:#ffe6a0} #tooltip i{color:var(--muted);font-style:normal;font-size:10px;text-transform:uppercase;letter-spacing:1px}
   #tooltip .tc{color:#f6c453;font-weight:700}
-  .cmd{border-radius:9px;border:1px solid var(--line);cursor:pointer;background:linear-gradient(180deg,#1d273b,#141d2e);color:var(--ink);
+  .cmd{position:relative;border-radius:9px;border:1px solid var(--line);cursor:pointer;background:linear-gradient(180deg,#1d273b,#141d2e);color:var(--ink);
     display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;transition:.12s;padding:2px}
+  .cmd .ck:empty{display:none}
+  .cmd .ck{position:absolute;top:2px;right:3px;font-size:8.5px;font-weight:800;line-height:1;color:#0c1220;background:var(--gold);
+    border-radius:3px;padding:1px 3px;letter-spacing:.3px;box-shadow:0 1px 2px rgba(0,0,0,.5);pointer-events:none}
   .cmd:hover{border-color:var(--gold);color:#fff;transform:translateY(-1px)}
   .cmd.off{opacity:.42;cursor:not-allowed} .cmd.off:hover{border-color:var(--line);transform:none;color:var(--ink)}
   .cmd .ci{font-size:16px;line-height:1} .cmd .cl{font-size:9.5px;font-weight:700} .cmd .cc{font-size:8px;color:var(--muted)}
@@ -306,6 +309,12 @@
     padding:8px 16px;border-radius:10px;background:rgba(58,14,14,.88);border:1px solid #ff6a4a;color:#ffd2c4;
     font-weight:800;font-size:13px;letter-spacing:.5px;cursor:pointer;box-shadow:0 8px 30px rgba(0,0,0,.5);animation:alertpulse 1.1s ease-in-out infinite}
   @keyframes alertpulse{0%,100%{box-shadow:0 0 0 0 rgba(255,106,74,.55)}50%{box-shadow:0 0 0 9px rgba(255,106,74,0)}}
+  #match-clock{position:fixed;top:52px;left:50%;transform:translateX(-50%);z-index:7;display:none;pointer-events:none;
+    font:800 17px ui-monospace,Menlo,monospace;letter-spacing:1px;color:#e9eefc;padding:3px 12px;border-radius:9px;
+    background:rgba(10,15,25,.7);border:1px solid var(--line);box-shadow:0 4px 14px rgba(0,0,0,.4)}
+  #match-clock.urgent{color:#ff7a6a;border-color:rgba(255,122,106,.6);animation:clockPulse 1s ease-in-out infinite}
+  @keyframes clockPulse{0%,100%{opacity:1}50%{opacity:.55}}
+  body.touch #match-clock{top:auto;bottom:8px;font-size:15px}
   #announce{position:fixed;top:21%;left:50%;transform:translateX(-50%);z-index:12;display:none;pointer-events:none;
     font-weight:900;font-size:clamp(28px,5vw,58px);letter-spacing:3px;text-transform:uppercase;
     text-shadow:0 3px 18px rgba(0,0,0,.7),0 0 28px currentColor;white-space:nowrap}
@@ -420,18 +429,55 @@
   #auth{position:fixed;inset:0;z-index:18;display:none;align-items:center;justify-content:center;padding:20px;
     background:radial-gradient(120% 90% at 50% 0%,#16213a,#080b12 70%)}
   #auth.show{display:flex}
-  .au-card{width:min(380px,94vw);background:linear-gradient(180deg,#141d2e,#0c1320);border:1px solid var(--line);border-radius:18px;
-    padding:26px 24px;box-shadow:0 30px 80px rgba(0,0,0,.6)}
-  .au-logo{font-weight:900;letter-spacing:3px;font-size:20px;text-align:center;margin-bottom:18px} .au-logo b{color:var(--gold)}
-  .au-tabs{display:flex;gap:6px;background:#0a0e16;border-radius:11px;padding:4px;margin-bottom:16px}
-  .au-tab{flex:1;text-align:center;padding:9px;border-radius:8px;font-weight:700;font-size:13px;color:var(--muted);cursor:pointer}
-  .au-tab.on{background:linear-gradient(180deg,#2a3550,#1a2336);color:#fff}
-  .au-field{margin-bottom:12px} .au-field label{display:block;font-size:11px;color:var(--muted);margin-bottom:5px;letter-spacing:1px}
-  .au-field input{width:100%;box-sizing:border-box;padding:11px 12px;border-radius:9px;border:1px solid var(--line);background:#0a0e16;color:var(--ink);font-size:14px;outline:none}
-  .au-field input:focus{border-color:var(--gold)}
-  .au-err{color:#ff7a6a;font-size:12px;min-height:16px;margin:2px 0 8px}
-  .au-btn{text-align:center;padding:13px;border-radius:10px;border:1px solid var(--gold);background:linear-gradient(180deg,#2f3d5c,#1d273e);color:#fff;font-weight:800;font-size:15px;cursor:pointer}
-  .au-btn:hover{filter:brightness(1.1)} .au-note{text-align:center;color:var(--muted);font-size:10.5px;margin-top:12px}
+  #auth-bg{position:absolute;inset:0;width:100%;height:100%;z-index:0;pointer-events:none;display:block}
+  @property --au-a{syntax:"<angle>";inherits:false;initial-value:0deg}
+  /* glass card with an animated gradient-glow border + spring entrance */
+  .au-card{position:relative;z-index:1;width:min(400px,94vw);border-radius:22px;padding:30px 28px 24px;
+    background:linear-gradient(180deg,rgba(22,31,50,.80),rgba(11,16,28,.88));
+    backdrop-filter:blur(14px) saturate(1.2);-webkit-backdrop-filter:blur(14px) saturate(1.2);
+    box-shadow:0 40px 110px rgba(0,0,0,.7),inset 0 1px 0 rgba(255,255,255,.06);
+    animation:auPop .5s cubic-bezier(.2,.9,.3,1.25) both}
+  .au-card::before{content:"";position:absolute;inset:-1.5px;border-radius:inherit;z-index:-1;padding:1.5px;
+    background:conic-gradient(from var(--au-a),#e7c66a,#5a86d0,#9a5cff,#e7c66a);opacity:.6;
+    -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;
+    mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);mask-composite:exclude;
+    animation:auSpin 9s linear infinite}
+  @keyframes auSpin{to{--au-a:360deg}}
+  @keyframes auPop{from{opacity:0;transform:translateY(16px) scale(.95)}to{opacity:1;transform:none}}
+  .au-langs{display:flex;justify-content:center;gap:8px;margin-bottom:14px}
+  .au-lang{font-size:20px;line-height:1;padding:5px 8px;border-radius:9px;cursor:pointer;background:rgba(8,12,20,.6);
+    border:1px solid var(--line);filter:grayscale(.55) opacity(.7);transition:.15s}
+  .au-lang:hover{filter:none;transform:translateY(-1px);border-color:var(--gold)}
+  .au-lang.on{filter:none;border-color:var(--gold);background:rgba(231,198,106,.16);box-shadow:0 0 0 2px rgba(231,198,106,.18)}
+  .au-crest{width:56px;height:56px;margin:0 auto 12px;border-radius:15px;display:flex;align-items:center;justify-content:center;
+    font-size:27px;background:linear-gradient(160deg,#2c3a5a,#161f33);border:1px solid rgba(231,198,106,.45);color:#ffd76a;
+    box-shadow:0 8px 24px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.08)}
+  .au-logo{font-weight:900;letter-spacing:3px;font-size:21px;text-align:center;margin-bottom:4px} .au-logo b{color:var(--gold)}
+  .au-tag{text-align:center;color:var(--muted);font-size:11px;letter-spacing:2.5px;text-transform:uppercase;margin-bottom:20px}
+  /* segmented tabs with a sliding pill (moves via :has — no JS change) */
+  .au-tabs{position:relative;display:flex;background:#0a0e16;border-radius:12px;padding:4px;margin-bottom:18px;border:1px solid rgba(255,255,255,.05)}
+  .au-tabs::before{content:"";position:absolute;z-index:0;top:4px;bottom:4px;left:4px;right:50%;border-radius:9px;
+    background:linear-gradient(180deg,#324063,#1a2336);box-shadow:0 4px 14px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.08);
+    transition:left .26s cubic-bezier(.3,.9,.3,1.1),right .26s cubic-bezier(.3,.9,.3,1.1)}
+  .au-tabs:has(.au-tab[data-tab="reg"].on)::before{left:50%;right:4px}
+  .au-tab{position:relative;z-index:1;flex:1;text-align:center;padding:10px;border-radius:9px;font-weight:800;font-size:13px;color:var(--muted);cursor:pointer;transition:color .2s}
+  .au-tab.on{color:#fff}
+  .au-field{margin-bottom:13px} .au-field label{display:block;font-size:10.5px;color:var(--muted);margin-bottom:6px;letter-spacing:1.5px;text-transform:uppercase}
+  .au-ip{position:relative;display:flex;align-items:center}
+  .au-ip .ic{position:absolute;left:12px;font-size:15px;opacity:.65;pointer-events:none}
+  .au-ip input{width:100%;box-sizing:border-box;padding:12px 12px 12px 40px;border-radius:11px;border:1px solid var(--line);
+    background:rgba(8,12,20,.85);color:var(--ink);font-size:14px;outline:none;transition:border-color .2s,box-shadow .2s,background .2s}
+  .au-ip input:focus{border-color:var(--gold);background:rgba(10,15,25,.95);box-shadow:0 0 0 3px rgba(231,198,106,.16)}
+  .au-ip:focus-within .ic{opacity:1;color:var(--gold)}
+  .au-err{color:#ff7a6a;font-size:12px;min-height:16px;margin:4px 0 10px;text-align:center}
+  .au-btn{position:relative;overflow:hidden;text-align:center;padding:14px;border-radius:12px;border:1px solid rgba(231,198,106,.7);
+    background:linear-gradient(180deg,#3a4a6e,#1d273e);color:#fff;font-weight:800;font-size:15px;letter-spacing:.5px;cursor:pointer;
+    box-shadow:0 10px 30px rgba(0,0,0,.45);transition:transform .15s,filter .2s}
+  .au-btn:hover{filter:brightness(1.12);transform:translateY(-1px)} .au-btn:active{transform:translateY(0)}
+  .au-btn::after{content:"";position:absolute;top:0;left:-60%;width:40%;height:100%;transform:skewX(-18deg);
+    background:linear-gradient(100deg,transparent,rgba(255,255,255,.33),transparent);animation:auShine 3.8s ease-in-out infinite}
+  @keyframes auShine{0%,62%{left:-60%}82%,100%{left:135%}}
+  .au-note{text-align:center;color:var(--muted);font-size:10.5px;margin-top:14px;line-height:1.5}
 
   #menu{position:fixed;inset:0;z-index:16;display:none;flex-direction:column;background:radial-gradient(120% 90% at 50% 10%,#16213a,#080b12 70%)}
   #menu.show{display:flex}
@@ -495,12 +541,56 @@
   .lb-btn{padding:11px 18px;border-radius:11px;border:1px solid var(--line);background:linear-gradient(180deg,#1d273b,#141d2e);color:var(--ink);font-weight:700;font-size:13px;cursor:pointer}
   .lb-btn.primary{border-color:var(--gold);color:var(--gold)} .lb-btn.ghost{opacity:.8}
   .lb-btn:hover{transform:translateY(-1px)}
+  /* main-menu friends button */
+  .mn-friends{margin-top:6px;padding:10px 30px;border-radius:24px;border:1px solid var(--line);background:linear-gradient(180deg,#1d273b,#141d2e);color:var(--ink);font-weight:800;font-size:15px;cursor:pointer;transition:.14s}
+  .mn-friends:hover{transform:translateY(-1px);border-color:var(--gold)}
+  .mn-friends .fbadge{display:inline-block;min-width:18px;margin-left:6px;padding:0 5px;border-radius:9px;background:#e0484d;color:#fff;font-size:11px;font-weight:800;text-align:center}
+  /* friends + chat overlay */
+  #friends{position:fixed;inset:0;z-index:17;display:none;flex-direction:column;gap:12px;background:rgba(6,9,16,.94);backdrop-filter:blur(7px);padding:20px}
+  #friends.show{display:flex}
+  .fr-head{display:flex;align-items:center;gap:12px} .fr-head h2{font-size:24px;font-weight:900;letter-spacing:2px;margin:0} .fr-head h2 b{color:var(--gold)}
+  .fr-head #fr-close{margin-left:auto}
+  .fr-status{color:var(--muted);font-size:12px;margin-top:-6px}
+  .fr-add{display:flex;gap:8px;align-items:center}
+  .fr-add input{flex:0 1 280px;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:#0a0e16;color:var(--ink);font-size:13px}
+  .fr-msg{min-height:16px;font-size:12px;color:#9ec7ff}
+  .fr-body{display:flex;gap:14px;flex:1;min-height:0}
+  .fr-left{display:flex;flex-direction:column;gap:8px;width:min(340px,42vw);overflow-y:auto}
+  #fr-requests:empty{display:none}
+  .fr-reqhead,.fr-listhead{font-size:11px;letter-spacing:1.5px;color:var(--muted);font-weight:800;margin:4px 2px}
+  .fr-row{display:flex;align-items:center;gap:10px;padding:11px 13px;border-radius:12px;border:1px solid var(--line);background:linear-gradient(180deg,#161f30,#0e1521);cursor:pointer;transition:.14s}
+  .fr-row:hover{border-color:var(--gold)} .fr-row.sel{border-color:var(--gold);background:linear-gradient(180deg,#22304a,#15203200)}
+  .fr-row .dot{width:9px;height:9px;border-radius:50%;background:#445;flex:none} .fr-row.on .dot{background:#46d27a;box-shadow:0 0 7px #46d27a}
+  .fr-row .nm{font-weight:800;font-size:14px} .fr-row .sub{color:var(--muted);font-size:11px}
+  .fr-row .rt{margin-left:auto;display:flex;gap:6px}
+  .fr-mini{padding:6px 11px;border-radius:8px;font-size:12px;font-weight:800;cursor:pointer;border:1px solid var(--line)}
+  .fr-mini.ok{border-color:#46d27a;color:#9af0bf} .fr-mini.no{border-color:#e0484d;color:#ff9ca0} .fr-mini:hover{transform:translateY(-1px)}
+  .fr-unread{margin-left:auto;min-width:18px;padding:0 5px;border-radius:9px;background:#e0484d;color:#fff;font-size:11px;font-weight:800;text-align:center}
+  .fr-empty{color:var(--muted);font-size:12px;padding:14px 4px;text-align:center}
+  /* chat pane */
+  .fr-chat{flex:1;display:flex;flex-direction:column;border:1px solid var(--line);border-radius:14px;background:linear-gradient(180deg,#101725,#0b1019);overflow:hidden;min-width:0}
+  .fc-head{padding:12px 16px;font-weight:800;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:8px}
+  .fc-head .dot{width:8px;height:8px;border-radius:50%;background:#445} .fc-head.on .dot{background:#46d27a;box-shadow:0 0 7px #46d27a}
+  .fc-log{flex:1;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:7px}
+  .fc-bub{max-width:74%;padding:8px 12px;border-radius:13px;font-size:13px;line-height:1.35;word-wrap:break-word}
+  .fc-bub.in{align-self:flex-start;background:#1b2740;border:1px solid var(--line);border-bottom-left-radius:4px}
+  .fc-bub.out{align-self:flex-end;background:linear-gradient(180deg,#2b6cd0,#1f50a0);color:#fff;border-bottom-right-radius:4px}
+  .fc-bub .tm{display:block;font-size:9px;opacity:.6;margin-top:2px}
+  .fc-empty{margin:auto;color:var(--muted);font-size:12px;text-align:center}
+  .fc-input{display:flex;gap:8px;padding:10px;border-top:1px solid var(--line)}
+  .fc-input input{flex:1;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:#0a0e16;color:var(--ink);font-size:13px}
+  .fc-input input:disabled{opacity:.5}
+  @media (max-width:760px){ .fr-body{flex-direction:column} .fr-left{width:auto;max-height:34vh} .fr-chat{min-height:42vh} }
   #loading{position:fixed;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:10px;background:#0a0e16;color:var(--muted)}
   #loading .l{font-weight:900;letter-spacing:5px;color:var(--ink);font-size:24px} #loading .l b{color:var(--gold)}
 </style>
 <script type="importmap">{ "imports": { "three": "./lib/three.module.js" } }</script>
 <script>
-  window.SO_SERVER = 'wss://strategy-online-production.up.railway.app';   // online multiplayer backend (server/server.js on Railway)
+  // online multiplayer + social backend (server/server.js). On localhost talk to a locally-run ws server
+  // (cd server && npm start, default :8090); in production use the deployed Railway endpoint.
+  window.SO_SERVER = (location.hostname === 'localhost' || location.hostname === '127.0.0.1')
+    ? 'ws://' + location.hostname + ':8090'
+    : 'wss://strategy-online-production.up.railway.app';
   window.__errs = [];
   addEventListener('error', e => { window.__errs.push((e.message||e.error||'err') + (e.filename?(' @ '+e.filename.split('/').pop()+':'+e.lineno):'')); document.title = 'ERR: ' + window.__errs.join(' | '); });
   addEventListener('unhandledrejection', e => { window.__errs.push('promise: '+(e.reason&&e.reason.message||e.reason)); document.title = 'ERR: ' + window.__errs.join(' | '); });
@@ -512,7 +602,7 @@
 <div id="fxlayer"></div>
 
 <div id="top">
-  <div class="logo">STRATEGY-<b>ONLINE</b></div>
+  <div class="logo">Pool<b>PVP</b></div>
   <div id="res-gold" class="res" style="color:#f6c453"><span class="dot" style="background:#f6c453"></span><span id="r-gold">0</span></div>
   <div id="res-wood" class="res" style="color:#86c98e"><span class="dot" style="background:#86c98e"></span><span id="r-wood">0</span></div>
   <div id="res-food" class="res" style="color:#9ec7ff"><span class="dot" style="background:#9ec7ff"></span><span id="r-food">0 / 0</span></div>
@@ -560,6 +650,7 @@
 <div id="herobtn" title="Select your hero (jump camera to it)"><div class="hi">★</div><div class="ht"><b>Hero</b><small>Lv 1</small></div></div>
 
 <div id="alert">⚠ Under attack! — click to view</div>
+<div id="match-clock"></div>
 <div id="announce"></div>
 <div id="tooltip"></div>
 
@@ -595,12 +686,21 @@
 
 <!-- ===== AUTH: register / login (shown first) ===== -->
 <div id="auth">
+  <canvas id="auth-bg"></canvas>
   <div class="au-card">
-    <div class="au-logo">STRATEGY-<b>ONLINE</b></div>
+    <div class="au-langs" id="au-langs">
+      <button class="au-lang" data-lang="en" title="English">🇬🇧</button>
+      <button class="au-lang" data-lang="ru" title="Русский">🇷🇺</button>
+      <button class="au-lang" data-lang="hy" title="Հայերեն">🇦🇲</button>
+      <button class="au-lang" data-lang="tr" title="Türkçe">🇹🇷</button>
+    </div>
+    <div class="au-crest">⚔️</div>
+    <div class="au-logo">Pool<b>PVP</b></div>
+    <div class="au-tag">Forge your legend</div>
     <div class="au-tabs"><div class="au-tab on" data-tab="login">Sign in</div><div class="au-tab" data-tab="reg">Register</div></div>
-    <div id="au-name-wrap" class="au-field" style="display:none"><label>Nickname</label><input id="au-name" maxlength="16" placeholder="Your hero name"></div>
-    <div class="au-field"><label>Email</label><input id="au-email" type="email" placeholder="you@example.com" autocomplete="username"></div>
-    <div class="au-field"><label>Password</label><input id="au-pass" type="password" placeholder="••••••••" autocomplete="current-password"></div>
+    <div id="au-name-wrap" class="au-field" style="display:none"><label>Nickname</label><div class="au-ip"><span class="ic">🛡️</span><input id="au-name" maxlength="16" placeholder="Your hero name"></div></div>
+    <div class="au-field"><label>Email</label><div class="au-ip"><span class="ic">✉️</span><input id="au-email" type="email" placeholder="you@example.com" autocomplete="username"></div></div>
+    <div class="au-field"><label>Password</label><div class="au-ip"><span class="ic">🔒</span><input id="au-pass" type="password" placeholder="••••••••" autocomplete="current-password"></div></div>
     <div id="au-err" class="au-err"></div>
     <div id="au-submit" class="au-btn">Sign in</div>
     <div class="au-note">No email confirmation needed while registration is open.</div>
@@ -613,10 +713,37 @@
     <div class="mn-toggle" id="mn-toggle"><span class="mt-off">OFFLINE</span><span class="mt-knob"></span><span class="mt-on">ONLINE</span></div>
     <div class="mn-logout" id="mn-logout">Log out</div></div>
   <div class="mn-center">
-    <h1>STRATEGY-<b>ONLINE</b></h1>
+    <h1>Pool<b>PVP</b></h1>
     <div class="mn-status" id="mn-status">Offline — play vs bots</div>
     <div class="mn-profile" id="mn-profile"></div>
     <div class="mn-play" id="mn-play">▶ PLAY</div>
+    <div class="mn-friends" id="mn-friends">👥 Friends<span id="mn-fbadge" class="fbadge" style="display:none">0</span></div>
+  </div>
+</div>
+
+<!-- ===== FRIENDS + CHAT (online social layer) ===== -->
+<div id="friends">
+  <div class="fr-head"><h2>👥 <b>FRIENDS</b></h2><div id="fr-close" class="lb-btn ghost">✕ Back</div></div>
+  <div class="fr-status" id="fr-status"></div>
+  <div class="fr-add">
+    <input id="fr-add-name" maxlength="16" placeholder="Add a friend by nickname…">
+    <div id="fr-add-btn" class="lb-btn primary">＋ Add</div>
+  </div>
+  <div class="fr-msg" id="fr-msg"></div>
+  <div class="fr-body">
+    <div class="fr-left">
+      <div id="fr-requests"></div>
+      <div class="fr-listhead">FRIENDS</div>
+      <div id="fr-list"></div>
+    </div>
+    <div class="fr-chat">
+      <div class="fc-head" id="fc-head"><span>Select a friend to start chatting</span></div>
+      <div class="fc-log" id="fc-log"><div class="fc-empty">No conversation open</div></div>
+      <div class="fc-input">
+        <input id="fc-text" maxlength="500" placeholder="Type a message…" disabled>
+        <div id="fc-send" class="lb-btn primary">Send</div>
+      </div>
+    </div>
   </div>
 </div>
 
@@ -627,7 +754,8 @@
   <div id="lb-list"></div>
   <div class="lb-actions">
     <div id="lb-quick" class="lb-btn primary">⚡ Quick Match</div>
-    <div id="lb-create" class="lb-btn">＋ Create game</div>
+    <div id="lb-create" class="lb-btn">＋ Создать 5×5</div>
+    <div id="lb-create3" class="lb-btn">＋ Создать 3×3</div>
     <div id="lb-refresh" class="lb-btn">⟳ Refresh</div>
     <div id="lb-back" class="lb-btn ghost">← Back</div>
   </div>
@@ -651,7 +779,7 @@
 </div>
 
 <div id="heropick">
-  <h2>STRATEGY <b>ONLINE</b></h2>
+  <h2>Pool<b>PVP</b></h2>
   <div class="sub">Выбери режим, карту и героя — и в бой</div>
   <div class="hp-scroll">
     <div class="hp-sec"><div class="hp-lab">Режим игры</div><div id="hp-mode" class="opt-row"></div></div>
@@ -678,13 +806,92 @@
   <div class="um-skip" id="um-skip">Позже</div>
 </div></div>
 
-<div id="loading"><div class="l">STRATEGY-<b>ONLINE</b></div><div>loading 3D engine…</div></div>
+<div id="loading"><div class="l">Pool<b>PVP</b></div><div>loading 3D engine…</div></div>
 
 <script>
   // touch devices (or ?touch=1) get the mobile control layer; register the PWA service worker
   if (('ontouchstart' in window) || navigator.maxTouchPoints > 0 || new URLSearchParams(location.search).get('touch'))
     document.body.classList.add('touch');
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(()=>{});
+
+  // ===== Animated auth background: drifting "constellation" of units (gold/blue) =====
+  (function authBackdrop(){
+    const auth = document.getElementById('auth'), cv = document.getElementById('auth-bg');
+    if (!auth || !cv) return;
+    const ctx = cv.getContext('2d');
+    let W=0, H=0, dpr=1, parts=[], raf=0, running=false, t=0;
+    const mouse = { x:0.5, y:0.5 };           // 0..1, gentle parallax
+    const reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    function resize(){
+      dpr = Math.min(window.devicePixelRatio||1, 2);
+      W = cv.clientWidth; H = cv.clientHeight;
+      cv.width = Math.max(1, W*dpr); cv.height = Math.max(1, H*dpr);
+      ctx.setTransform(dpr,0,0,dpr,0,0);
+      const target = Math.round(Math.min(72, Math.max(28, (W*H)/16000)));   // scale count to area
+      while (parts.length < target) parts.push(spawn(true));
+      parts.length = target;
+    }
+    function spawn(){
+      const gold = Math.random() < 0.4;
+      return { x:Math.random()*W, y:Math.random()*H,
+        vx:(Math.random()-0.5)*0.18, vy:(Math.random()-0.5)*0.18,
+        r:0.8+Math.random()*1.8, depth:0.4+Math.random()*0.9, gold };
+    }
+    function frame(){
+      if (!running) return;
+      t += 0.016;
+      ctx.clearRect(0,0,W,H);
+      // soft drifting glow that follows the slow pulse + cursor
+      const gx = W*(0.5 + (mouse.x-0.5)*0.25), gy = H*(0.32 + Math.sin(t*0.25)*0.06);
+      const glow = ctx.createRadialGradient(gx,gy,0, gx,gy, Math.max(W,H)*0.7);
+      glow.addColorStop(0,'rgba(40,70,120,0.30)'); glow.addColorStop(1,'rgba(8,11,18,0)');
+      ctx.fillStyle = glow; ctx.fillRect(0,0,W,H);
+
+      const px=(mouse.x-0.5), py=(mouse.y-0.5);
+      for (const p of parts){
+        p.x += p.vx*p.depth; p.y += p.vy*p.depth;
+        if (p.x<-20) p.x=W+20; else if (p.x>W+20) p.x=-20;
+        if (p.y<-20) p.y=H+20; else if (p.y>H+20) p.y=-20;
+      }
+      // links between nearby nodes (the "tactical net")
+      ctx.lineWidth = 1;
+      for (let i=0;i<parts.length;i++){
+        const a=parts[i], ax=a.x+px*18*a.depth, ay=a.y+py*18*a.depth;
+        for (let j=i+1;j<parts.length;j++){
+          const b=parts[j], dx=ax-(b.x+px*18*b.depth), dy=ay-(b.y+py*18*b.depth);
+          const d2=dx*dx+dy*dy;
+          if (d2 < 14400){                                  // within 120px
+            const al=(1-d2/14400)*0.22;
+            ctx.strokeStyle = (a.gold||b.gold) ? `rgba(231,198,106,${al})` : `rgba(120,160,220,${al})`;
+            ctx.beginPath(); ctx.moveTo(ax,ay); ctx.lineTo(b.x+px*18*b.depth, b.y+py*18*b.depth); ctx.stroke();
+          }
+        }
+      }
+      // nodes
+      for (const p of parts){
+        const x=p.x+px*18*p.depth, y=p.y+py*18*p.depth;
+        const tw=0.6+0.4*Math.sin(t*1.6 + p.x*0.03);       // twinkle
+        ctx.beginPath(); ctx.arc(x,y,p.r,0,6.2832);
+        ctx.fillStyle = p.gold ? `rgba(231,198,106,${0.85*tw})` : `rgba(150,185,235,${0.7*tw})`;
+        ctx.shadowColor = p.gold ? 'rgba(231,198,106,0.8)' : 'rgba(120,170,255,0.7)';
+        ctx.shadowBlur = 6*p.depth; ctx.fill(); ctx.shadowBlur = 0;
+      }
+      raf = requestAnimationFrame(frame);
+    }
+    function start(){ if (running) return; running=true; resize();
+      if (reduce){ frame(); running=false; cancelAnimationFrame(raf); return; }   // one static frame only
+      raf = requestAnimationFrame(frame); }
+    function stop(){ running=false; cancelAnimationFrame(raf); }
+
+    addEventListener('resize', () => { if (running) resize(); });
+    auth.addEventListener('pointermove', e => {
+      const r=cv.getBoundingClientRect(); mouse.x=(e.clientX-r.left)/r.width; mouse.y=(e.clientY-r.top)/r.height; });
+    // start/stop with the auth screen's visibility (toggled by main.js via the .show class)
+    new MutationObserver(() => auth.classList.contains('show') ? start() : stop())
+      .observe(auth, { attributes:true, attributeFilter:['class'] });
+    if (auth.classList.contains('show')) start();
+  })();
 </script>
 <script type="module" src="./src/main.js"></script>
 </body>

@@ -5,7 +5,7 @@ import { UNIT, BUILDING, TRAINS, BUILDS, PLAYER, ENEMY, RACE_LOCK } from './data
 import { selection, enterPlacement, armAttackMove, armPatrol, armAbility, armRepair, selectAllArmy, selectIdleWorkers, setCamFollow } from './controls.js';
 import { t, getLang } from './i18n.js';
 import { sfx, stopAmbient } from './audio.js';
-import { HERO, HERO_CLASSES, HERO_PICKS, ABILITIES, ULTIMATES, TIER_REQ, ITEMS, SHOP_ITEMS, SHOP_MERCS, ITEM_MAX, TOWER_GARRISON, ACTIVES, SHOP_ACTIVES } from './data.js';
+import { HERO, HERO_CLASSES, HERO_PICKS, ABILITIES, ULTIMATES, TIER_REQ, ITEMS, SHOP_ITEMS, SHOP_MERCS, ITEM_MAX, TOWER_GARRISON, ACTIVES, SHOP_ACTIVES, HERO_UPGRADES, HERO_UPGRADE_KEYS } from './data.js';
 import { skillIconURL, itemIconURL } from './icons.js';
 import { recordMatch, getProfile, lastUnlock, ACHIEVEMENTS } from './profile.js';
 const profileLine = (ru) => { const p = getProfile(); return `${ru?'Игр':'Games'} ${p.games} · ${ru?'побед':'wins'} ${p.wins} · ${ru?'фрагов всего':'total kills'} ${p.kills}`; };
@@ -14,7 +14,7 @@ const unlockedBanner = (ru) => { if (!lastUnlock || !lastUnlock.length) return '
   const names = lastUnlock.map(id => { const a = ACHIEVEMENTS.find(x=>x.id===id); return a ? `${a.icon} ${a.name}` : id; }).join(' · ');
   return `<br><span style="color:#ffd24a;font-size:13px">🏆 ${ru?'Получено':'Unlocked'}: ${names}</span>`; };
 
-const ICON = { worker:'⛏', soldier:'⚔', pikeman:'🔱', raider:'🗡', banneret:'🚩', dreadhorn:'📯', berserker:'🪓', glaivedancer:'🌙', legionnaire:'🛡️', knight:'⛨', champion:'⚜', archer:'➶', mage:'✨', catapult:'◎', ballista:'🎯', cleric:'✚', galewing:'🦅', hero:'★',
+const ICON = { worker:'⛏', soldier:'⚔', pikeman:'🔱', raider:'🗡', banneret:'🚩', dreadhorn:'📯', berserker:'🪓', glaivedancer:'🌙', legionnaire:'🛡️', knight:'⛨', halberdier:'🪖', champion:'⚜', archer:'➶', mage:'✨', catapult:'◎', ballista:'🎯', cleric:'✚', galewing:'🦅', hero:'★',
   keep:'⌂', barracks:'⚔', farm:'≋', forge:'⚒', tower:'♜', spire:'✦', shrine:'⛩', wall:'▮', gate:'╫' };
 const heroAlive = () => S.units().some(u => u.owner===PLAYER && u.isHero);
 const $ = id => document.getElementById(id);
@@ -33,7 +33,7 @@ function costStr(type){ const t = UNIT[type]||BUILDING[type]; return (t.gold?`${
 // ---- command buttons: signature-based in-place update so DOM nodes persist between frames ----
 // (rebuilding innerHTML every frame destroyed nodes mid-click → clicks were "lost"; this fixes it).
 let _sig = '';
-function makeBtnEl(){ const d=document.createElement('div'); d.innerHTML='<span class="ci"></span><span class="cl"></span><span class="cc"></span>'; return d; }
+function makeBtnEl(){ const d=document.createElement('div'); d.innerHTML='<span class="ci"></span><span class="cl"></span><span class="cc"></span><span class="ck"></span>'; return d; }
 function applyBtn(d, s){
   d.className = 'cmd' + (s.enabled?'':' off') + (s.img?' art':'');
   const ci=d.children[0], cl=d.children[1], cc=d.children[2];
@@ -41,6 +41,7 @@ function applyBtn(d, s){
   else { if (ci.style.backgroundImage) ci.style.backgroundImage=''; if (ci.textContent!==s.icon) ci.textContent=s.icon; }
   if (cl.textContent!==s.label) cl.textContent=s.label;
   if (cc.textContent!==(s.cost||'')) cc.textContent=s.cost||'';
+  const ck=d.children[3]; if (ck){ const hk=s.hk||''; if (ck.textContent!==hk) ck.textContent=hk; }   // Dota hotkey badge (Q/W/E/R) on hero abilities
   d.onclick = s.enabled ? s.fn : null;        // always a fresh, valid handler when enabled
   d.dataset.tip = s.tip || '';                // rich hover tooltip (artifacts show full buff stats)
   d.title = (!s.enabled && !s.tip) ? 'Unavailable' : '';
@@ -280,15 +281,18 @@ export function updateCard(){
   // ---- single hero: class abilities (+ Merchant trade when nearby) ----
   if (selection.length===1 && sel.isHero){
     $('cname').textContent = t((HERO_CLASSES[sel.heroClass]||{}).name) + ` · Lv ${sel.level}`;
+    const _ABK = ['Q','W','E']; let _abk = 0;                                 // Dota ability hotkeys shown on the bar
     for (const id of (sel.abilities||HERO.abilities)){
       const ab = ABILITIES[id], cd = sel.cds[id]||0, locked = sel.level < ab.unlock;
       const label = locked ? `Lv${ab.unlock}` : (cd>0 ? Math.ceil(cd)+'s' : ab.name.split(' ')[0]);
       add('ab:'+id, label, ab.icon, !locked && cd<=0, locked?'locked':'', ()=> armAbility(sel, id), abilityTip(id, sel), skillIconURL(id, ab.color, ab.art));
+      specs[specs.length-1].hk = _ABK[_abk++] || '';
     }
     if (sel.ult && ULTIMATES[sel.ult.key]){                                   // chosen SUPER ABILITY (active ultimate)
       const uk=sel.ult.key, ua=ULTIMATES[uk], ucd=sel.cds[uk]||0;
       const ulabel = ucd>0 ? Math.ceil(ucd)+'s' : ua.name.split(' ')[0];
       add('ult:'+uk, ulabel, '★', ucd<=0, ucd>0?'':'ULT', ()=> armAbility(sel, uk), abilityTip(uk, sel), skillIconURL(uk, ua.color, ua.art));
+      specs[specs.length-1].hk = 'R';
     }
     for (const act of (sel.actives||[])){ const a = ACTIVES[act.key];      // USE owned active items
       const label = act.cd>0 ? Math.ceil(act.cd)+'s' : a.name.split(' ')[0];
@@ -304,6 +308,10 @@ export function updateCard(){
         add('ba:'+k, a.name.split(' ')[0], a.icon, S.state.res[0].gold>=a.cost, a.cost+'g', ()=> S.buyActive(sel, k), '', itemIconURL(k, a)); }
       for (const m of SHOP_MERCS){
         add('merc:'+m.type, 'Hire', ICON[m.type], S.state.res[0].gold>=m.gold, m.gold+'g', ()=> S.hireMerc(0, m.type, shop)); }
+      if (sel.isHero) for (const k of HERO_UPGRADE_KEYS){ const up=HERO_UPGRADES[k];   // permanent stat upgrades — don't use item slots, persist through death
+        const lvl=S.heroUpgradeLevel(sel,k), maxed=lvl>=up.max, cost=S.upgradeCost(k,lvl);
+        add('upg:'+k, up.name+(lvl?(' '+lvl):''), up.icon, !maxed && S.state.res[0].gold>=cost, maxed?'MAX':cost+'g',
+          ()=> S.buyUpgrade(sel, k), up.desc+(maxed?' · maxed':` → Lv ${lvl+1} (${lvl}/${up.max})`)); }
     }
     add('stop','Stop','■', true, 'X', ()=> S.cmdStop(mine));
     return renderCmds(specs);

@@ -1,12 +1,19 @@
-// i18n.js — bilingual (EN/RU) layer. t(en) returns the Russian string when lang==='ru', else the English source.
-// UI/data code wraps displayed strings in t(...); a 🌐 toggle in the top bar flips the language.
+// i18n.js — multilingual layer: English source + Russian / Armenian / Turkish.
+// t(en) returns the active language's string (falls back to the English source). UI/data wrap displayed strings in t(...).
+const SUPPORTED = ['en','ru','hy','tr'];
+export const LANGS = [
+  { code:'en', flag:'🇬🇧', name:'English'  },
+  { code:'ru', flag:'🇷🇺', name:'Русский'  },
+  { code:'hy', flag:'🇦🇲', name:'Հայերեն' },
+  { code:'tr', flag:'🇹🇷', name:'Türkçe'  },
+];
 let lang = 'en';
-try { lang = localStorage.getItem('so_lang') || 'en'; } catch (e) {}
-try { const p = new URLSearchParams(location.search).get('lang'); if (p==='ru' || p==='en') lang = p; } catch (e) {}
+try { const s = localStorage.getItem('so_lang'); if (s && SUPPORTED.includes(s)) lang = s; } catch (e) {}
+try { const p = new URLSearchParams(location.search).get('lang'); if (p && SUPPORTED.includes(p)) lang = p; } catch (e) {}
 
 export const getLang = () => lang;
-export function setLang(l){ lang = (l==='ru') ? 'ru' : 'en'; try { localStorage.setItem('so_lang', lang); } catch(e){} }
-export function toggleLang(){ setLang(lang==='ru' ? 'en' : 'ru'); return lang; }
+export function setLang(l){ lang = SUPPORTED.includes(l) ? l : 'en'; try { localStorage.setItem('so_lang', lang); } catch(e){} }
+export function toggleLang(){ setLang(SUPPORTED[(SUPPORTED.indexOf(lang)+1) % SUPPORTED.length]); return lang; }   // cycles en→ru→hy→tr
 
 // English source string -> Russian
 const RU = {
@@ -74,6 +81,136 @@ const RU = {
   'Choose':'Выбрать','HERO TALENT':'ТАЛАНТ ГЕРОЯ','LEVEL':'УРОВЕНЬ','Choose one permanent perk for your hero':'Выбери постоянный перк для героя',
   'loading 3D engine…':'загрузка 3D-движка…','Under attack! — click to view':'Атака! — нажми, чтобы посмотреть',
   'Select your hero (jump camera to it)':'Выбрать героя (камера к нему)','Follow hero':'Следить за героем','Auto-battle':'Авто-бой',
+  // ---- auth / entry screen ----
+  'Sign in':'Вход','Register':'Регистрация','Create account':'Создать аккаунт','Nickname':'Никнейм','Email':'Эл. почта','Password':'Пароль',
+  'Forge your legend':'Создай свою легенду','Your hero name':'Имя героя','Language':'Язык',
+  'No email confirmation needed while registration is open.':'Подтверждение почты не требуется, пока регистрация открыта.',
 };
 
-export function t(s){ if (lang!=='ru' || s==null) return s; return RU[s] || s; }
+// English source string -> Armenian (Հայերեն)
+const HY = {
+  'Selection':'Ընտրություն','Left-drag to box-select · right-click to move':'Ձախ քաշ՝ ընտրել · աջ սեղմ՝ շարժվել',
+  'units':'միավոր','Group selected':'Խումբն ընտրված է','enemy':'թշնամի','queue':'հերթ','building':'կառուցվում է',
+  'Train':'Մարզել','Build':'Կառուցել','Repair':'Վերանորոգել','Sell':'Վաճառել','refund':'վերադարձ','send worker':'ուղարկել բանվոր',
+  'Stop':'Կանգ','Hold':'Պահել','Attack':'Հարձակում','Gather':'Հավաքել','Hire':'Վարձել','Empty':'Դատարկել','unload':'բեռնաթափել',
+  'Revive':'Վերակենդանացնել','Hero':'Հերոս','locked':'փակ','max':'առավ.','Max':'Առավ.','Weapon':'Զենք','Armor':'Զրահ',
+  'Arcane':'Կախարդանք','Divine':'Սուրբ','Granary I':'Ամբար I','Granary II':'Ամբար II','Granary III':'Ամբար III',
+  'Drill Grounds':'Զորավարժարան','War Banner':'Մարտադրոշ','Reinforce':'Ամրապնդել','Portcullis':'Վանդակապատ',
+  'Fortress':'Ամրոց','Castle':'Դղյակ','at Merchant':'Վաճառականի մոտ','ready':'պատրաստ',
+  'Bring your HERO next to the merchant to buy items, actives & hire mercs':'Տար ՀԵՐՈՍԻՆ վաճառականի մոտ՝ իրեր/ակտիվներ գնելու և վարձկաններ վարձելու',
+  'Bring a HERO here to buy items & hire mercs':'Բեր ՀԵՐՈՍԻՆ այստեղ՝ իրեր գնելու և վարձկաններ վարձելու',
+  'neutral':'չեզոք',
+  'Worker':'Բանվոր','Soldier':'Զինվոր','Knight':'Ասպետ','Archer':'Աղեղնավոր','Mage':'Մոգ','Cleric':'Քահանա',
+  'Galewing':'Քամեթև','Catapult':'Քարաձիգ','Town Hall':'Քաղաքապետարան','Barracks':'Զորանոց','Farm':'Ֆերմա',
+  'Forge':'Դարբնոց','Tower':'Աշտարակ','Arcane Spire':'Մոգական Սյուն','Wall':'Պարիսպ','Gate':'Դարպաս',
+  'Pikeman':'Նիզակավոր','Raider':'Ասպատակ','Banneret':'Դրոշակիր','Dreadhorn':'Սարսափեղջյուր','Ballista':'Բալիստա','Behemoth':'Հսկա',
+  'Berserker':'Մոլեմարտիկ','Glaivedancer':'Սայրապար','Warbringer':'Պատերազմաբեր','Legionnaire':'Լեգեոնական',
+  'Clear':'Պարզ','Rain':'Անձրև','Snow':'Ձյուն','Overcast':'Ամպամած',
+  'Day':'Ցերեկ','Dawn':'Արշալույս','Dusk':'Մթնշաղ','Night':'Գիշեր',
+  'Shrine of Vigor':'Կենսուժի Սրբատեղի','Sanctuary':'Ապաստան',
+  'Mystic Merchant':'Առեղծվածային Վաճառական','Gold Mine':'Ոսկու հանք','Super Gold Mine':'Սուպեր ոսկու հանք','Forest':'Անտառ','gold':'ոսկի',
+  'Warden':'Պահապան','Archon':'Արքոն','Nightshade':'Գիշերաստվեր',
+  'Frontline guardian — strikes, heals & shields':'Առաջնագծի պահապան — հարվածներ, բուժում, վահաններ',
+  'Storm caster — chain lightning & frost':'Փոթորկի մոգ — շղթայակապ կայծակ և սառնամանիք',
+  'Shadow ranger — volleys, roots & shadow':'Ստվերի նետաձիգ — համազարկեր, արմատներ, ստվեր',
+  'War Strike':'Մարտական Հարված','Rally':'Համախմբում','Bulwark':'Պատվար','Chain Bolt':'Շղթայակապ Կայծ','Frost Nova':'Սառցե Նովա',
+  'Tempest':'Փոթորիկ','Arrow Volley':'Նետերի Համազարկ','Ensnare':'Ծուղակ','Shadowstorm':'Ստվերի Փոթորիկ',
+  'AoE burst that damages & briefly stuns enemies':'AoE պայթյուն՝ վնասում և կարճ ապշեցնում է թշնամիներին',
+  'Heals nearby allied units':'Բուժում է մոտակա դաշնակիցներին',
+  'ULTIMATE: shields & heals all nearby allies':'ՈՒԼՏ: վահան և բուժում բոլոր մոտակա դաշնակիցներին',
+  'Lightning that arcs between enemies':'Կայծակ, որ ցատկում է թշնամիների միջև',
+  'AoE frost: damages & slows enemies':'AoE սառնամանիք՝ վնաս և դանդաղեցում',
+  'ULTIMATE: a storm devastates a wide area':'ՈՒԼՏ: փոթորիկը ավերում է լայն տարածք',
+  'Rain of arrows over an area':'Նետերի անձրև տարածքի վրա',
+  'Roots enemies in place':'Արմատավորում է թշնամիներին տեղում',
+  'ULTIMATE: shadow blades shred a wide area':'ՈՒԼՏ: ստվերի սայրերը կտրտում են լայն տարածք',
+  'Humans':'Մարդիկ','Orcs':'Օրքեր','Elves':'Էլֆեր',
+  'Disciplined — +15% gold from mining':'Կարգապահ — +15% ոսկի հանքից',
+  'Brutal — +24% HP, +8% dmg, units regenerate HP, but slower':'Դաժան — +24% HP, +8% վնաս, վերականգնում, բայց դանդաղ',
+  'Agile — +18% move speed, +2 ranged range, but fragile':'Արագ — +18% արագություն, +2 հեռահարություն, բայց փխրուն',
+  'Skirmish':'Մարտնչում','Captain':'Կապիտան','Warlord':'Զորավար','Recruit':'Նորակոչիկ','Veteran':'Վետերան',
+  'Gentle — a green, slow enemy':'Մեղմ — անփորձ, դանդաղ թշնամի','Hard — a richer, quicker enemy':'Դժվար — հարուստ, արագ թշնամի',
+  'Relaxed — a weaker, slower enemy':'Հանգիստ — թույլ, դանդաղ թշնամի',
+  'A balanced, fair challenge':'Հավասարակշռված, արդար մարտահրավեր','Brutal — richer, faster, relentless':'Դաժան — հարուստ, արագ, անողոք',
+  'Bloodthirst':'Արյունարբուություն','Vitality':'Կենսունակություն','Lifesteal':'Կյանքի գողություն','Swiftness':'Արագաշարժություն',
+  'Arcane Focus':'Կախարդական Կենտրոնացում','Wide Magic':'Լայն Մոգություն','Deadly Strikes':'Մահացու Հարվածներ','Spiked Aegis':'Փշոտ Վահան',
+  '+8 attack damage':'+8 հարձակման վնաս','+150 max HP':'+150 առավ. HP','Heal for 18% of all damage you deal':'Բուժում՝ հասցրած վնասի 18%-ի չափով',
+  '+2.5 move speed':'+2.5 շարժ. արագություն','-25% ability cooldown':'-25% ունակության վերաբեռնում','+30% ability area':'+30% ունակության տարածք',
+  '25% chance to crit for ×2 damage':'25% շանս կրիտ ×2 վնաս','Reflect 30% of damage taken':'Անդրադարձնում է ստացած վնասի 30%',
+  'War Blade':'Մարտական Սայր','Aegis':'Վահան','Swift Boots':'Արագ Կոշիկներ','Blood Gem':'Արյան Քար','Riftcrown':'Ճեղքի Թագ',
+  'Healing Potion':'Բուժիչ Խմիչք','Town Portal':'Քաղաքի Պորտալ','Blink Charm':'Թռիչքի Հմայիլ',
+  'VICTORY':'ՀԱՂԹԱՆԱԿ','DEFEAT':'ՊԱՐՏՈՒԹՅՈՒՆ','Play again':'Խաղալ կրկին','Kills':'Սպանություններ','Losses':'Կորուստներ',
+  'CHOOSE YOUR':'ԸՆՏՐԻՐ ՔՈ','HERO':'ՀԵՐՈՍԻՆ','Pick a race & difficulty, then a champion to lead your army':'Ընտրիր ռասա և բարդություն, ապա հերոս՝ բանակդ առաջնորդելու',
+  'Choose':'Ընտրել','HERO TALENT':'ՀԵՐՈՍԻ ՇՆՈՐՀ','LEVEL':'ՄԱԿԱՐԴԱԿ','Choose one permanent perk for your hero':'Ընտրիր մեկ մշտական հատկություն հերոսիդ համար',
+  'loading 3D engine…':'3D շարժիչի բեռնում…','Under attack! — click to view':'Հարձակում է! — սեղմիր դիտելու',
+  'Select your hero (jump camera to it)':'Ընտրիր հերոսիդ (տեսախցիկը նրա մոտ)','Follow hero':'Հետևել հերոսին','Auto-battle':'Ավտո-մարտ',
+  'Sign in':'Մուտք','Register':'Գրանցում','Create account':'Ստեղծել հաշիվ','Nickname':'Մականուն','Email':'Էլ. փոստ','Password':'Գաղտնաբառ',
+  'Forge your legend':'Կերտիր քո լեգենդը','Your hero name':'Հերոսիդ անունը','Language':'Լեզու',
+  'No email confirmation needed while registration is open.':'Գրանցումը բաց է — էլ. փոստի հաստատում պետք չէ։',
+};
+
+// English source string -> Turkish (Türkçe)
+const TR = {
+  'Selection':'Seçim','Left-drag to box-select · right-click to move':'Sol sürükle: seç · sağ tık: hareket',
+  'units':'birim','Group selected':'Grup seçildi','enemy':'düşman','queue':'sıra','building':'inşa ediliyor',
+  'Train':'Eğit','Build':'İnşa et','Repair':'Onar','Sell':'Sat','refund':'iade','send worker':'işçi gönder',
+  'Stop':'Dur','Hold':'Tut','Attack':'Saldır','Gather':'Topla','Hire':'Kirala','Empty':'Boşalt','unload':'boşalt',
+  'Revive':'Dirilt','Hero':'Kahraman','locked':'kilitli','max':'maks','Max':'Maks','Weapon':'Silah','Armor':'Zırh',
+  'Arcane':'Büyü','Divine':'Kutsal','Granary I':'Ambar I','Granary II':'Ambar II','Granary III':'Ambar III',
+  'Drill Grounds':'Talim Alanı','War Banner':'Savaş Sancağı','Reinforce':'Takviye et','Portcullis':'Kapı Kafesi',
+  'Fortress':'Kale','Castle':'Şato','at Merchant':'Tüccarda','ready':'hazır',
+  'Bring your HERO next to the merchant to buy items, actives & hire mercs':'KAHRAMANINI tüccara getir: eşya/aktif al ve paralı asker kirala',
+  'Bring a HERO here to buy items & hire mercs':'Eşya almak ve paralı asker kiralamak için buraya bir KAHRAMAN getir',
+  'neutral':'tarafsız',
+  'Worker':'İşçi','Soldier':'Asker','Knight':'Şövalye','Archer':'Okçu','Mage':'Büyücü','Cleric':'Rahip',
+  'Galewing':'Fırtınakanat','Catapult':'Mancınık','Town Hall':'Belediye Binası','Barracks':'Kışla','Farm':'Çiftlik',
+  'Forge':'Demirhane','Tower':'Kule','Arcane Spire':'Büyü Sütunu','Wall':'Duvar','Gate':'Kapı',
+  'Pikeman':'Mızrakçı','Raider':'Akıncı','Banneret':'Sancaktar','Dreadhorn':'Korkuboynuz','Ballista':'Balista','Behemoth':'Behemot',
+  'Berserker':'Çılgın Savaşçı','Glaivedancer':'Pala Dansçısı','Warbringer':'Savaş Getiren','Legionnaire':'Lejyoner',
+  'Clear':'Açık','Rain':'Yağmur','Snow':'Kar','Overcast':'Bulutlu',
+  'Day':'Gündüz','Dawn':'Şafak','Dusk':'Alacakaranlık','Night':'Gece',
+  'Shrine of Vigor':'Dinçlik Tapınağı','Sanctuary':'Sığınak',
+  'Mystic Merchant':'Gizemli Tüccar','Gold Mine':'Altın Madeni','Super Gold Mine':'Süper Altın Madeni','Forest':'Orman','gold':'altın',
+  'Warden':'Muhafız','Archon':'Arkon','Nightshade':'Gecegölge',
+  'Frontline guardian — strikes, heals & shields':'Ön saf koruyucusu — vuruş, şifa ve kalkan',
+  'Storm caster — chain lightning & frost':'Fırtına büyücüsü — zincir şimşek ve ayaz',
+  'Shadow ranger — volleys, roots & shadow':'Gölge avcısı — ok yağmuru, kök ve gölge',
+  'War Strike':'Savaş Vuruşu','Rally':'Toparlanma','Bulwark':'Siper','Chain Bolt':'Zincir Şimşek','Frost Nova':'Ayaz Patlaması',
+  'Tempest':'Kasırga','Arrow Volley':'Ok Yağmuru','Ensnare':'Tuzak','Shadowstorm':'Gölge Fırtınası',
+  'AoE burst that damages & briefly stuns enemies':'Düşmanlara hasar veren ve kısaca sersemleten AoE patlaması',
+  'Heals nearby allied units':'Yakındaki müttefik birimleri iyileştirir',
+  'ULTIMATE: shields & heals all nearby allies':'ULTİ: yakındaki tüm müttefiklere kalkan ve şifa',
+  'Lightning that arcs between enemies':'Düşmanlar arasında sıçrayan şimşek',
+  'AoE frost: damages & slows enemies':'AoE ayaz: hasar verir ve yavaşlatır',
+  'ULTIMATE: a storm devastates a wide area':'ULTİ: bir fırtına geniş bir alanı harap eder',
+  'Rain of arrows over an area':'Bir alana ok yağmuru',
+  'Roots enemies in place':'Düşmanları yerine çakar',
+  'ULTIMATE: shadow blades shred a wide area':'ULTİ: gölge bıçakları geniş bir alanı parçalar',
+  'Humans':'İnsanlar','Orcs':'Orklar','Elves':'Elfler',
+  'Disciplined — +15% gold from mining':'Disiplinli — madencilikten +%15 altın',
+  'Brutal — +24% HP, +8% dmg, units regenerate HP, but slower':'Acımasız — +%24 CAN, +%8 hasar, can yenilenir ama yavaş',
+  'Agile — +18% move speed, +2 ranged range, but fragile':'Çevik — +%18 hız, +2 menzil ama kırılgan',
+  'Skirmish':'Çatışma','Captain':'Kaptan','Warlord':'Savaş Lordu','Recruit':'Acemi','Veteran':'Veteran',
+  'Gentle — a green, slow enemy':'Yumuşak — acemi, yavaş düşman','Hard — a richer, quicker enemy':'Zor — zengin, hızlı düşman',
+  'Relaxed — a weaker, slower enemy':'Rahat — zayıf, yavaş düşman',
+  'A balanced, fair challenge':'Dengeli, adil bir mücadele','Brutal — richer, faster, relentless':'Acımasız — zengin, hızlı, amansız',
+  'Bloodthirst':'Kan Susuzluğu','Vitality':'Canlılık','Lifesteal':'Can Çalma','Swiftness':'Çeviklik',
+  'Arcane Focus':'Büyü Odağı','Wide Magic':'Geniş Büyü','Deadly Strikes':'Ölümcül Vuruşlar','Spiked Aegis':'Dikenli Kalkan',
+  '+8 attack damage':'+8 saldırı hasarı','+150 max HP':'+150 maks CAN','Heal for 18% of all damage you deal':'Verdiğin hasarın %18\'i kadar iyileş',
+  '+2.5 move speed':'+2.5 hareket hızı','-25% ability cooldown':'-%25 yetenek bekleme','+30% ability area':'+%30 yetenek alanı',
+  '25% chance to crit for ×2 damage':'%25 kritik şansı ×2 hasar','Reflect 30% of damage taken':'Alınan hasarın %30\'unu yansıtır',
+  'War Blade':'Savaş Bıçağı','Aegis':'Aegis','Swift Boots':'Hızlı Çizmeler','Blood Gem':'Kan Taşı','Riftcrown':'Yarık Tacı',
+  'Healing Potion':'İyileştirme İksiri','Town Portal':'Şehir Portalı','Blink Charm':'Işınlanma Tılsımı',
+  'VICTORY':'ZAFER','DEFEAT':'YENİLGİ','Play again':'Tekrar oyna','Kills':'Öldürme','Losses':'Kayıplar',
+  'CHOOSE YOUR':'SEÇ','HERO':'KAHRAMANINI','Pick a race & difficulty, then a champion to lead your army':'Bir ırk ve zorluk seç, sonra ordunu yönetecek bir kahraman',
+  'Choose':'Seç','HERO TALENT':'KAHRAMAN YETENEĞİ','LEVEL':'SEVİYE','Choose one permanent perk for your hero':'Kahramanın için kalıcı bir özellik seç',
+  'loading 3D engine…':'3D motoru yükleniyor…','Under attack! — click to view':'Saldırı altında! — görmek için tıkla',
+  'Select your hero (jump camera to it)':'Kahramanını seç (kamerayı ona atla)','Follow hero':'Kahramanı takip et','Auto-battle':'Otomatik savaş',
+  'Sign in':'Giriş','Register':'Kayıt ol','Create account':'Hesap oluştur','Nickname':'Takma ad','Email':'E-posta','Password':'Şifre',
+  'Forge your legend':'Efsaneni yarat','Your hero name':'Kahraman adın','Language':'Dil',
+  'No email confirmation needed while registration is open.':'Kayıt açıkken e-posta onayı gerekmez.',
+};
+
+const DICT = { ru:RU, hy:HY, tr:TR };
+
+export function t(s){ if (s==null) return s; const d = DICT[lang]; return (d && d[s]) || s; }

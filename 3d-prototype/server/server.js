@@ -38,7 +38,7 @@ function register(email, pass, name){
   if (String(pass||'').length < 4) return { error: 'Password needs at least 4 characters' };
   if (users[email]) return { error: 'This email is already registered' };
   const salt = crypto.randomBytes(8).toString('hex');
-  const user = { email, name: (String(name||'').trim() || email.split('@')[0]).slice(0,16), salt, ph: hash(pass, salt), mmr: 1000, wins: 0, losses: 0 };
+  const user = { email, name: (String(name||'').trim() || email.split('@')[0]).slice(0,16), salt, ph: hash(pass, salt), mmr: 1000, wins: 0, losses: 0, friends: [], requests: [] };
   users[email] = user; persist();
   return { user: { email, name: user.name, mmr: user.mmr, wins: user.wins, losses: user.losses } };
 }
@@ -47,6 +47,35 @@ function login(email, pass){
   const u = users[email];
   if (!u || u.ph !== hash(pass, u.salt)) return { error: 'Wrong email or password' };
   return { user: { email, name: u.name, mmr: u.mmr||1000, wins: u.wins||0, losses: u.losses||0 } };
+}
+
+// ---------- friends + chat ----------
+// Each user carries { friends:[email], requests:[email-of-incoming-request] }. Presence is derived
+// from live sockets. Chat is relayed live to online recipients and buffered in memory so reopening
+// a conversation shows recent history (lost on server restart — fine for a social-layer demo).
+const chatLog = new Map();                                   // "emailA|emailB" (sorted) -> [{from,fromName,text,ts}]
+const pairKey = (a, b) => [a, b].sort().join('|');
+function pushChat(a, b, msg){ const k = pairKey(a, b); const arr = chatLog.get(k) || [];
+  arr.push(msg); while (arr.length > 60) arr.shift(); chatLog.set(k, arr); }
+function ensureFriendFields(u){ if (!u) return u; if (!Array.isArray(u.friends)) u.friends = []; if (!Array.isArray(u.requests)) u.requests = []; return u; }
+const emailOnline = email => { for (const c of clients.values()) if (c.email === email) return true; return false; };
+const socketsOf = email => { const out = []; for (const [ws, c] of clients) if (c.email === email) out.push(ws); return out; };
+const byName = name => { name = String(name||'').trim().toLowerCase(); if (!name) return null;
+  for (const e in users) if ((users[e].name||'').toLowerCase() === name) return e; return null; };
+const pubUser = email => { const u = users[email]; return u
+  ? { email, name: u.name, mmr: u.mmr||1000, online: emailOnline(email) }
+  : { email, name: (email||'?').split('@')[0], mmr: 1000, online: false }; };
+function friendsPayload(email){ const u = ensureFriendFields(users[email]); if (!u) return { friends: [], requests: [] };
+  return { friends: u.friends.map(pubUser).sort((a, b) => (b.online - a.online) || a.name.localeCompare(b.name)),
+           requests: u.requests.map(pubUser) }; }
+const sendFriends = email => { const p = friendsPayload(email); for (const ws of socketsOf(email)) send(ws, { t: 'friends', ...p }); };
+function notifyFriendsOf(email){ const u = ensureFriendFields(users[email]); if (!u) return; for (const fe of u.friends) sendFriends(fe); }
+function acceptFriendship(aEmail, bEmail){
+  const a = ensureFriendFields(users[aEmail]), b = ensureFriendFields(users[bEmail]); if (!a || !b) return;
+  a.requests = a.requests.filter(e => e !== bEmail); b.requests = b.requests.filter(e => e !== aEmail);
+  if (!a.friends.includes(bEmail)) a.friends.push(bEmail);
+  if (!b.friends.includes(aEmail)) b.friends.push(aEmail);
+  sendFriends(aEmail); sendFriends(bEmail);
 }
 
 // ---------- sessions / lobby / rooms ----------
@@ -60,18 +89,19 @@ const RACES = ['human','orc','elf'], HEROES = ['warden','archon','nightshade'];
 const ULTS = ['valorleap','secondwind','sprint','warstomp','aegis','phaseshift','berserk','meteor','frostfield'];
 const pick = a => a[(Math.random()*a.length)|0];
 
-function newRoom(hostClient, map){
+function newRoom(hostClient, map, size){
+  const per = (size === 5 ? 5 : 3), cap = per * 2;   // 5v5 (10 slots) or 3v3 (6 slots)
   const id = 'g' + (seq++);
   const slots = [];
-  for (let i = 0; i < CAP; i++) slots.push(botSlot(i));
-  const room = { id, map: map || 'Rift Clash', mode: 'moba', cap: CAP, hostId: hostClient.id, slots, started: false };
+  for (let i = 0; i < cap; i++) slots.push(botSlot(i, per));
+  const room = { id, map: map || 'Rift Clash', mode: 'moba', cap, per, hostId: hostClient.id, slots, started: false };
   // seat the host in team-A slot 0
   seatHuman(room, hostClient, 0);
   rooms.set(id, room);
   return room;
 }
-const botSlot = i => ({ clientId: null, bot: true, ready: true, name: BOT_NAMES[i % BOT_NAMES.length],
-  team: i < PER_TEAM ? 'A' : 'B', race: pick(RACES), hero: pick(HEROES), ult: pick(ULTS) });
+const botSlot = (i, per) => ({ clientId: null, bot: true, ready: true, name: BOT_NAMES[i % BOT_NAMES.length],
+  team: i < per ? 'A' : 'B', race: pick(RACES), hero: pick(HEROES), ult: pick(ULTS) });
 const dcTimers = new Map();        // clientId → grace timer (reconnect window)
 const RECONNECT_GRACE = 45000;     // ms a disconnected player's slot is held for them to rejoin
 function seatHuman(room, client, idx){
@@ -80,7 +110,15 @@ function seatHuman(room, client, idx){
   s.race = 'human'; s.hero = 'warden'; s.ult = 'valorleap'; s.disconnected = false;
   client.roomId = room.id;
 }
-function freeSlotIndex(room){ return room.slots.findIndex(s => s.bot && s.team === 'A'); }   // co-op v1: humans fill team A; team B stays bots
+// PvP team-balancing: seat the next human into whichever team has fewer humans (ties → A), so both sides fill with real players
+function freeSlotIndex(room){
+  const humA = room.slots.filter(s => !s.bot && s.team === 'A').length;
+  const humB = room.slots.filter(s => !s.bot && s.team === 'B').length;
+  const want = humA <= humB ? 'A' : 'B';
+  let idx = room.slots.findIndex(s => s.bot && s.team === want);
+  if (idx < 0) idx = room.slots.findIndex(s => s.bot);   // chosen side full → take any open bot slot
+  return idx;
+}
 
 const view = s => ({ name: s.name, bot: s.bot, ready: s.ready, team: s.team, race: s.race, hero: s.hero, ult: s.ult,
   isHost: false, clientId: s.clientId });
@@ -170,6 +208,7 @@ wss.on('connection', ws => {
       const id = 'c' + (seq++); clients.set(ws, { id, email: r.user.email, name: r.user.name, roomId: null });
       send(ws, { t: 'auth', token, name: r.user.name, email: r.user.email, mmr: r.user.mmr, wins: r.user.wins, losses: r.user.losses });
       send(ws, { t: 'games', games: openGames() });
+      sendFriends(r.user.email); notifyFriendsOf(r.user.email);   // tell me my friends + tell my friends I'm online
       return;
     }
     if (m.t === 'hello'){   // reconnect with a token
@@ -189,16 +228,18 @@ wss.on('connection', ws => {
           send(ws, { t: 'start', roster: r2, seed: reRoom.seed || 0, hostId: reRoom.hostId, reconnect: true });
         } else send(ws, { t: 'room', room: roomView(reRoom, clients.get(ws)) });
         broadcastRoom(reRoom); broadcastLobby();
+        sendFriends(u.email); notifyFriendsOf(u.email);
         return;
       }
       const id = 'c' + (seq++); clients.set(ws, { id, email: u.email, name: u.name, roomId: null });
       send(ws, { t: 'welcome', playerId: id, name: u.name, mmr: u.mmr||1000, wins: u.wins||0, losses: u.losses||0 }); send(ws, { t: 'games', games: openGames() });
+      sendFriends(u.email); notifyFriendsOf(u.email);
       return;
     }
     if (!c) return;   // everything below needs a session
 
     if (m.t === 'list'){ send(ws, { t: 'games', games: openGames() }); }
-    else if (m.t === 'create'){ const room = newRoom(c, m.map); send(ws, { t: 'room', room: roomView(room, c) }); broadcastLobby(); }
+    else if (m.t === 'create'){ const room = newRoom(c, m.map, m.size); send(ws, { t: 'room', room: roomView(room, c) }); broadcastLobby(); }
     else if (m.t === 'join'){ const room = rooms.get(m.id); if (!room || room.started){ send(ws, { t: 'error', msg: 'Game unavailable' }); return; }
       const idx = freeSlotIndex(room); if (idx < 0){ send(ws, { t: 'error', msg: 'Game is full' }); return; }
       leaveRoom(c, false); seatHuman(room, c, idx); broadcastRoom(room); broadcastLobby(); }
@@ -243,8 +284,37 @@ wss.on('connection', ws => {
         u.mmr = Math.max(0, (u.mmr||1000) + delta); if (won) u.wins = (u.wins||0)+1; else u.losses = (u.losses||0)+1;
         const w = wsOf(s.clientId); if (w) send(w, { t: 'mmr', mmr: u.mmr, delta, wins: u.wins, losses: u.losses }); }
       persist(); }
+    // --- friends ---
+    else if (m.t === 'friends'){ sendFriends(c.email); }
+    else if (m.t === 'friend_add'){
+      const target = byName(m.name);
+      if (!target){ send(ws, { t: 'ferror', msg: 'No player named “' + (m.name||'') + '”' }); return; }
+      if (target === c.email){ send(ws, { t: 'ferror', msg: "You can't add yourself" }); return; }
+      const me = ensureFriendFields(users[c.email]), them = ensureFriendFields(users[target]);
+      if (me.friends.includes(target)){ send(ws, { t: 'finfo', msg: 'Already friends with ' + them.name }); return; }
+      if (me.requests.includes(target)){ acceptFriendship(c.email, target); persist(); send(ws, { t: 'finfo', msg: 'You are now friends with ' + them.name }); return; }  // they'd already asked me → accept
+      if (them.requests.includes(c.email)){ send(ws, { t: 'finfo', msg: 'Request already pending' }); return; }
+      them.requests.push(c.email); persist();
+      send(ws, { t: 'finfo', msg: 'Friend request sent to ' + them.name }); sendFriends(target);
+    }
+    else if (m.t === 'friend_accept'){ const me = ensureFriendFields(users[c.email]);
+      if (!me.requests.includes(m.email)) return; acceptFriendship(c.email, m.email); persist(); }
+    else if (m.t === 'friend_decline'){ const me = ensureFriendFields(users[c.email]);
+      me.requests = me.requests.filter(e => e !== m.email); persist(); sendFriends(c.email); }
+    else if (m.t === 'friend_remove'){ const me = ensureFriendFields(users[c.email]), them = ensureFriendFields(users[m.email]);
+      me.friends = me.friends.filter(e => e !== m.email); if (them) them.friends = them.friends.filter(e => e !== c.email);
+      persist(); sendFriends(c.email); if (them) sendFriends(m.email); }
+    // --- direct chat (friends only) ---
+    else if (m.t === 'chat'){ const to = String(m.to||''); const text = String(m.text||'').trim().slice(0, 500);
+      const me = ensureFriendFields(users[c.email]); if (!text || !users[to] || !me.friends.includes(to)) return;
+      const msg = { from: c.email, fromName: me.name, text, ts: Date.now() }; pushChat(c.email, to, msg);
+      for (const w of socketsOf(to)) send(w, { t: 'chat', with: c.email, from: c.email, fromName: me.name, text, ts: msg.ts });
+      for (const w of socketsOf(c.email)) if (w !== ws) send(w, { t: 'chat', with: to, from: c.email, fromName: me.name, text, ts: msg.ts }); }
+    else if (m.t === 'chat_history'){ const arr = chatLog.get(pairKey(c.email, m.with)) || [];
+      send(ws, { t: 'chat_history', with: m.with, msgs: arr.map(x => ({ from: x.from, fromName: x.fromName, text: x.text, ts: x.ts })) }); }
   });
   ws.on('close', () => { const c = clients.get(ws); clients.delete(ws); if (!c) return;
+    notifyFriendsOf(c.email);   // last socket closed → friends see me go offline (recomputed from remaining sockets)
     const room = rooms.get(c.roomId);
     const slot = room && room.slots.find(s => s.clientId === c.id && !s.bot);
     if (room && slot){                                   // hold the slot for a grace period so they can reconnect

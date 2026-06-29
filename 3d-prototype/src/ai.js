@@ -49,7 +49,8 @@ export function updateAI(dt){
     ai.trainT = (5 + Math.random()*4) * S.state.diff.trainMul;
     const food = S.state.food[ENEMY];
     const workerCount = S.units().filter(u=>u.owner===ENEMY && u.type==='worker').length;
-    if (keep && workerCount < 6 && S.canAfford(ENEMY,'worker')) S.queueTrain(keep, 'worker');
+    const workerTarget = (S.state.diff && S.state.diff.workers) || 6;   // economy saturation scales with difficulty
+    if (keep && workerCount < workerTarget && S.canAfford(ENEMY,'worker')) S.queueTrain(keep, 'worker');
     else if (food.used < food.cap - 2){
       if (barracks && S.ownerTier(ENEMY)>=3 && Math.random()<0.3 && S.canAfford(ENEMY,'champion')){
         S.queueTrain(barracks, 'champion');                  // elite once the enemy reaches Castle

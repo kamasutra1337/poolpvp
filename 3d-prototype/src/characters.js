@@ -11,14 +11,14 @@ const MM = (color, r=0.9, m=0, e=null, ei=0) => new THREE.MeshStandardMaterial({
 const SKIN = { human:'#e7be93', orc:'#7c9a4c', elf:'#ecdcc0' };
 const HAIR = { human:'#5a3f25', orc:'#2f2a1e', elf:'#d8c98a' };
 // role base cloth colour (gets blended toward the faction tint so sides still read)
-const CLOTH = { worker:'#9a7340', soldier:'#5f6770', pikeman:'#6b5f48', raider:'#6e4434', banneret:'#6a6f7e', dreadhorn:'#3a2f3e', berserker:'#5a3a26', glaivedancer:'#2a5a44', legionnaire:'#8a3a2e', knight:'#7c8290', champion:'#6f7a8c', archer:'#3f5a36',
-  mage:'#3b3f86', cleric:'#e6ddc4', hero:'#7b6f9a', creep:'#6a5238', behemoth:'#574634' };
+const CLOTH = { worker:'#9a7340', soldier:'#5f6770', pikeman:'#6b5f48', raider:'#6e4434', banneret:'#6a6f7e', dreadhorn:'#3a2f3e', berserker:'#5a3a26', glaivedancer:'#2a5a44', legionnaire:'#8a3a2e', knight:'#7c8290', halberdier:'#566054', champion:'#6f7a8c', archer:'#3f5a36',
+  mage:'#3b3f86', cleric:'#e6ddc4', hero:'#7b6f9a', creep:'#6a5238', behemoth:'#574634', golem:'#6b6660' };
 const STEEL = '#b3bcca', IRON = '#5b626e', WOOD = '#6b4a2a', GOLD = '#d8b44a';
 // per-type canonical map height (× race scale); matches the old tuning so bars/rings line up
-const TARGET = { behemoth:5.6, hero:3.7, champion:3.35, knight:3.1, worker:2.5, creep:2.9 };
+const TARGET = { behemoth:5.6, hero:3.7, golem:4.4, champion:3.35, knight:3.1, halberdier:3.05, worker:2.5, creep:2.9 };
 const RANGED = { archer:1, mage:1, cleric:1 };
 // melee weapon-bearers rest with the weapon SHOULDERED (raised right arm) so blades never drag on the floor
-const RESTARM = { soldier:-1.15, pikeman:-1.15, raider:-1.1, banneret:-1.2, dreadhorn:-1.15, berserker:-1.1, glaivedancer:-1.15, legionnaire:-1.15, knight:-1.2, champion:-1.2, hero:-1.25, creep:-1.0, behemoth:-1.05 };
+const RESTARM = { soldier:-1.15, pikeman:-1.15, raider:-1.1, banneret:-1.2, dreadhorn:-1.15, berserker:-1.1, glaivedancer:-1.15, legionnaire:-1.15, knight:-1.2, halberdier:-1.18, champion:-1.2, hero:-1.25, creep:-1.0, behemoth:-1.05, golem:-0.9 };
 const NH = 2.55;   // nominal built height (feet at 0) before scaling to TARGET
 
 // metal/wood materials are colour-constant → share one instance across every unit
@@ -76,6 +76,10 @@ export function makeProcChar(type, owner, heroClass, race){
   add(head, new THREE.SphereGeometry(0.27,10,8,0,Math.PI*2,0,Math.PI*0.62), hair, 0,0.24,0);                 // hair cap
   add(head, new THREE.SphereGeometry(0.05,6,6), MM('#22252b'), 0.1,0.2,0.20);                                // eyes (flush with sphere)
   add(head, new THREE.SphereGeometry(0.05,6,6), MM('#22252b'), -0.1,0.2,0.20);
+  add(head, new THREE.SphereGeometry(0.026,5,5), MM('#f2f6ff'), 0.115,0.215,0.235);                          // tiny eye catch-lights → faces read as alive
+  add(head, new THREE.SphereGeometry(0.026,5,5), MM('#f2f6ff'), -0.085,0.215,0.235);
+  add(head, new THREE.ConeGeometry(0.045,0.12,5), skin, 0,0.16,0.235, Math.PI/2);                            // nose
+  add(head, new THREE.BoxGeometry(0.16,0.022,0.03), MM(rk==='orc'?'#3a5a32':'#5a4636'), 0,0.30,0.205, -0.1); // brow line
   if (rk==='elf') for (const e of [-1,1]) add(head, new THREE.ConeGeometry(0.07,0.34,5), skin, e*0.27,0.22,0, 0,0,e*-0.5);  // pointed ears
   if (rk==='orc'){ for (const e of [-1,1]) add(head, new THREE.ConeGeometry(0.05,0.22,5), MM('#efe6cf'), e*0.1,0.06,0.2, Math.PI);  // tusks
     add(head, new THREE.BoxGeometry(0.4,0.07,0.18), skin, 0,0.32,0.16, -0.3); }                              // heavy brow
@@ -84,7 +88,9 @@ export function makeProcChar(type, owner, heroClass, race){
   const armW = 0.17*bulk;
   const lArm = hang(body, -shx, shoY, 0, armW, armLen, armW, cloth);
   const rArm = hang(body,  shx, shoY, 0, armW, armLen, armW, cloth);
-  for (const ar of [lArm,rArm]) add(ar, new THREE.SphereGeometry(armW*0.7,7,6), skin, 0,-armLen+0.02,0);     // hands
+  for (const ar of [lArm,rArm]){ add(ar, new THREE.SphereGeometry(armW*0.7,7,6), skin, 0,-armLen+0.02,0);    // hands
+    for (let fI=0; fI<3; fI++) add(ar, new THREE.BoxGeometry(armW*0.22,armW*0.5,armW*0.22), skin, (fI-1)*armW*0.34,-armLen-armW*0.18,armW*0.18);  // fingers
+    add(ar, new THREE.BoxGeometry(armW*0.22,armW*0.4,armW*0.22), skin, armW*0.42,-armLen+0.02,armW*0.12, 0,0,0.5); }   // thumb
 
   // ---- role kit: armor, headgear, weapon (hero branch fills kit.castOrb = the glowing element to flare on cast) ----
   const kit = { body, head, lArm, rArm, g, owner, rk, accent, bulk, shoY, armLen,
@@ -234,6 +240,33 @@ function roleKit(type, k){
       addS(lArm, new THREE.CylinderGeometry(0.24,0.24,0.05,16), MM('#4a3a26',1), 0,handL+0.1,0.16, Math.PI/2,0,0);  // buckler face
       add(lArm, new THREE.TorusGeometry(0.235,0.025,6,18), iron, 0,handL+0.1,0.16);                         // riveted iron rim
       add(lArm, new THREE.SphereGeometry(0.07,8,6), steel, 0,handL+0.1,0.21);                               // central boss
+      break; }
+    case 'halberdier': {                                                                              // tier-2 elite polearm — half-plate over mail + sallet helm + a tall HALBERD (axe-blade + thrust spike + rear hook)
+      // half-plate cuirass with a mail skirt + faction tabard
+      addS(body, new THREE.CylinderGeometry(0.34*bulk,0.37*bulk,0.7,8), steel, 0,1.5,0);              // breastplate
+      add(body, new THREE.CylinderGeometry(0.37*bulk,0.4*bulk,0.18,8), iron, 0,1.18,0);               // mail skirt hem
+      for (const yb of [1.6,1.4]) add(body, new THREE.TorusGeometry(0.355*bulk,0.025,6,16), iron, 0,yb,0, Math.PI/2);  // plate bands
+      add(body, new THREE.BoxGeometry(0.2,0.66,0.4), facM, 0,1.5,0.0);                                 // faction tabard stripe
+      for (const sd of [-1,1]) add(body, new THREE.BoxGeometry(0.03,0.66,0.4), gold, sd*0.12,1.5,0.0); // gold tabard trim
+      add(body, new THREE.BoxGeometry(0.5,0.13,0.42), MM('#2c2018',1), 0,1.2,0.0);                     // belt
+      add(body, new THREE.BoxGeometry(0.12,0.1,0.12), gold, 0,1.2,0.22);                               // buckle
+      for (const s of [-1,1]){                                                                         // ridged pauldrons
+        add(body, new THREE.SphereGeometry(0.17,8,6), steel, s*bulk*0.47,shoY,0);
+        add(body, new THREE.ConeGeometry(0.07,0.2,5), gold, s*bulk*0.47,shoY+0.13,0); }
+      // sallet helm — sleek visored bowl with a tail + breath slit
+      addS(head, new THREE.SphereGeometry(0.3,12,8,0,Math.PI*2,0,Math.PI*0.58), steel, 0,0.18,0);      // helm bowl
+      add(head, new THREE.SphereGeometry(0.3,12,6,0,Math.PI*2,0,Math.PI*0.32), iron, 0,0.04,-0.06);    // swept neck tail
+      add(head, new THREE.BoxGeometry(0.4,0.07,0.1), MM('#0a0a0a',1), 0,0.16,0.24);                    // visor slit
+      add(head, new THREE.TorusGeometry(0.29,0.03,6,16), gold, 0,0.07,0, Math.PI/2);                   // gilt brow band
+      // HALBERD on rArm — long haft, broad axe-blade one side, rear hook, tall top thrust-spike
+      addS(rArm, new THREE.CylinderGeometry(0.05,0.055,2.7,6), wood, 0,handL+0.55,0.06);               // haft
+      for (const yb of [-0.2,0.7,1.6]) add(rArm, new THREE.TorusGeometry(0.058,0.014,6,10), iron, 0,handL+yb,0.06, Math.PI/2);  // haft bindings
+      addS(rArm, new THREE.BoxGeometry(0.5,0.5,0.05), steel, 0.26,handL+1.7,0.06);                     // broad axe-blade
+      add(rArm, new THREE.CylinderGeometry(0.0,0.3,0.5,3), steel, 0.5,handL+1.7,0.06, 0,0,-Math.PI/2); // axe edge bevel
+      add(rArm, new THREE.ConeGeometry(0.08,0.34,4), iron, -0.18,handL+1.78,0.06, 0,0,2.3);            // rear hook spike
+      addS(rArm, new THREE.ConeGeometry(0.07,0.6,6), steel, 0,handL+2.36,0.06);                        // top thrust spike
+      add(rArm, new THREE.TorusGeometry(0.07,0.022,6,12), gold, 0,handL+1.98,0.06, Math.PI/2);         // gold collar under the head
+      add(rArm, new THREE.ConeGeometry(0.05,0.16,6), iron, 0,handL-0.86,0.06, Math.PI);                // butt counterweight
       break; }
     case 'raider': {                                                                                  // fast flanker — light leather, crossed straps, faction cape, curved sabre + target shield
       // light leather harness with a belt
@@ -573,6 +606,37 @@ function roleKit(type, k){
         add(rArm, new THREE.ConeGeometry(0.08,0.3,5), steel, -0.2,handL+1.7,0.05, 0,0,Math.PI/2);        // rear hook
       }
       break; }
+    case 'golem': {                                                                                   // ancient STONE GUARDIAN — craggy rock slabs, mossy back, a glowing molten core, boulder fists (no weapon — it pounds)
+      const rock = MM('#6f6a63',1), rockDk = MM('#4e4a44',1), rockLt = MM('#867f75',1), moss = MM('#566b34',1);
+      const core = MM('#ffb060',0.3,0,'#ff5a1a',2.4);                                                  // molten core glow (faction-independent)
+      // bulky stone torso slabs layered over the base body
+      addS(body, new THREE.BoxGeometry(0.92*bulk,0.82,0.62*bulk), rock, 0,1.56,0);                     // chest block
+      addS(body, new THREE.BoxGeometry(0.74*bulk,0.42,0.52*bulk), rockDk, 0,1.16,0);                   // gut block
+      add(body, new THREE.IcosahedronGeometry(0.2,0), rockLt, 0.3,1.72,0.18);                          // craggy chunks
+      add(body, new THREE.IcosahedronGeometry(0.16,0), rockLt, -0.28,1.42,0.22);
+      add(body, new THREE.BoxGeometry(0.56,0.5,0.06), moss, 0,1.5,-0.33);                              // mossy back slab
+      for (const s of [-1,1]) add(body, new THREE.IcosahedronGeometry(0.1,0), moss, s*0.26,1.74,0.06); // moss tufts on the shoulders
+      // glowing molten core set into the chest + radiating cracks
+      add(body, new THREE.SphereGeometry(0.17,12,10), core, 0,1.55,0.31);
+      for (let i=0;i<5;i++){ const a=i/5*6.283; add(body, new THREE.BoxGeometry(0.04,0.22,0.03), core, Math.cos(a)*0.16,1.55+Math.sin(a)*0.16,0.3, 0,0,a); }
+      // boulder shoulders
+      for (const s of [-1,1]) addS(body, new THREE.IcosahedronGeometry(0.26,0), rock, s*bulk*0.5,shoY+0.04,0);
+      // craggy boulder head — heavy brow, glowing eyes, jutting jaw crystals
+      addS(head, new THREE.IcosahedronGeometry(0.35,0), rock, 0,0.16,0);
+      add(head, new THREE.BoxGeometry(0.42,0.09,0.1), rockDk, 0,0.27,0.2);                             // heavy brow ridge
+      add(head, new THREE.SphereGeometry(0.065,8,6), core, 0.11,0.18,0.25);                            // glowing eyes
+      add(head, new THREE.SphereGeometry(0.065,8,6), core, -0.11,0.18,0.25);
+      for (const s of [-1,1]) add(head, new THREE.ConeGeometry(0.05,0.2,5), rockLt, s*0.12,0.0,0.2, 0.5,0,0);  // jaw crystals
+      add(head, new THREE.ConeGeometry(0.07,0.26,5), rockLt, 0,0.42,-0.04);                            // crown crag
+      // massive boulder FISTS on both arms + stone forearm plates
+      for (const arm of [lArm, rArm]){
+        addS(arm, new THREE.IcosahedronGeometry(0.34,0), rock, 0,handL-0.12,0.04);                     // boulder fist
+        add(arm, new THREE.IcosahedronGeometry(0.13,0), rockLt, 0.2,handL-0.12,0.08);                  // knuckle chunks
+        add(arm, new THREE.IcosahedronGeometry(0.1,0), rockLt, -0.16,handL-0.04,0.06);
+        add(arm, new THREE.BoxGeometry(0.28,0.5,0.28), rockDk, 0,handL+0.18,0);                        // stone forearm plate
+        add(arm, new THREE.SphereGeometry(0.05,8,6), core, 0,handL+0.18,0.15);                         // core seam in the forearm
+      }
+      break; }
     case 'creep': case 'behemoth': {
       const huge = type==='behemoth';
       const hide = MM('#4a3a2a',1), darkHide = MM('#3a2e20',1), fur = MM('#5a4632',1), bone = MM('#d8cdb0',0.85), boneLt = MM('#cfc3a4',0.85);
@@ -683,6 +747,36 @@ function roleKit(type, k){
         add(rArm, new THREE.BoxGeometry(0.05,0.45,0.04), steel, 0,handL-0.2,0.05);                      // hand dagger
         add(rArm, new THREE.BoxGeometry(0.16,0.05,0.05), gold, 0,handL+0.02,0.05);
         k.castOrb = nock;
+      } else if (cls==='templar'){                                                                     // TEMPLAR — holy paladin: gilded plate, white cross-tabard, winged halo-helm, glowing holy maul + cross kite shield
+        addS(body, new THREE.CylinderGeometry(0.37*bulk,0.4*bulk,0.76,8), steel, 0,1.5,0);            // gilded plate
+        add(body, new THREE.CylinderGeometry(0.39*bulk,0.39*bulk,0.2,8), gold, 0,1.76,0);              // gilt gorget
+        add(body, new THREE.BoxGeometry(0.26,0.8,0.42), MM('#f4f0e6',0.9), 0,1.5,0);                   // white tabard
+        add(body, new THREE.BoxGeometry(0.1,0.5,0.04), MM(accent,0.5,0.2,accent,0.7), 0,1.52,0.22);    // tabard cross — vertical
+        add(body, new THREE.BoxGeometry(0.3,0.1,0.04), MM(accent,0.5,0.2,accent,0.7), 0,1.62,0.22);    // tabard cross — horizontal
+        add(body, new THREE.OctahedronGeometry(0.07,0), gem, 0,1.34,0.23);                              // chest gem
+        add(body, new THREE.TorusGeometry(0.38*bulk,0.035,6,16), gold, 0,1.26,0, Math.PI/2);           // gilt fauld rim
+        for (const s of [-1,1]){ add(body, new THREE.SphereGeometry(0.22,10,8), steel, s*bulk*0.5,shoY,0);   // pauldrons
+          add(body, new THREE.TorusGeometry(0.2,0.03,6,14), gold, s*bulk*0.5,shoY+0.02,0, Math.PI/2);  // gilt rim
+          add(body, new THREE.ConeGeometry(0.07,0.22,5), gold, s*bulk*0.5,shoY+0.16,0); }              // gilt spikes
+        addS(head, new THREE.SphereGeometry(0.3,12,8,0,Math.PI*2,0,Math.PI*0.6), steel, 0,0.18,0);     // great helm
+        add(head, new THREE.BoxGeometry(0.1,0.3,0.12), steel, 0,0.08,0.27);                            // nasal
+        add(head, new THREE.BoxGeometry(0.46,0.07,0.06), gold, 0,0.24,0.24);                           // gilt brow band
+        add(head, new THREE.SphereGeometry(0.04,7,6), gem, 0,0.24,0.27);                               // helm gem
+        for (const s of [-1,1]) add(head, new THREE.ConeGeometry(0.06,0.4,4), MM('#f4f0e6',0.7), s*0.22,0.4,-0.02, 0,0,s*0.9);  // feathered helm wings
+        add(head, new THREE.TorusGeometry(0.26,0.025,6,18), MM(accent,0.3,0,accent,1.7), 0,0.62,0, -0.2);  // floating golden halo
+        add(rArm, new THREE.CylinderGeometry(0.055,0.06,1.5,8), MM('#3a2a1a',1), 0,handL-0.4,0.06);    // maul haft
+        add(rArm, new THREE.CylinderGeometry(0.18,0.18,0.36,8), gold, 0,handL-1.18,0.06);              // maul head core
+        addS(rArm, new THREE.BoxGeometry(0.34,0.34,0.34), steel, 0,handL-1.18,0.06);                   // squared maul faces
+        const maulCore = add(rArm, new THREE.OctahedronGeometry(0.1,0), MM(accent,0.2,0,accent,2.3), 0,handL-1.18,0.06);  // glowing holy core
+        add(rArm, new THREE.ConeGeometry(0.06,0.2,6), gold, 0,handL-1.46,0.06);                        // top spike
+        add(rArm, new THREE.SphereGeometry(0.06,8,6), gold, 0,handL+0.08,0.06);                        // pommel
+        addS(lArm, new THREE.BoxGeometry(0.5,0.8,0.06), MM('#f4f0e6',0.7), 0,handL+0.06,0.18);         // white kite shield
+        add(lArm, new THREE.ConeGeometry(0.28,0.4,4), MM('#f4f0e6',0.7), 0,handL-0.42,0.18, Math.PI, Math.PI/4,0);  // tapered base
+        for (const sd of [-1,1]) add(lArm, new THREE.BoxGeometry(0.04,0.8,0.07), gold, sd*0.25,handL+0.06,0.18);   // gold edge trim
+        add(lArm, new THREE.BoxGeometry(0.5,0.05,0.07), gold, 0,handL+0.46,0.18);                      // top rim
+        add(lArm, new THREE.BoxGeometry(0.1,0.52,0.03), MM(accent,0.5,0.2,accent,0.7), 0,handL+0.1,0.22);  // shield cross — vertical
+        add(lArm, new THREE.BoxGeometry(0.34,0.1,0.03), MM(accent,0.5,0.2,accent,0.7), 0,handL+0.2,0.22);  // shield cross — horizontal
+        k.castOrb = maulCore;
       } else {                                                                                          // WARDEN — frontline guardian; weapon by race (greatsword / axe / twin daggers)
         addS(body, new THREE.CylinderGeometry(0.36*bulk,0.39*bulk,0.74,8), steel, 0,1.5,0);            // plate
         add(body, new THREE.CylinderGeometry(0.38*bulk,0.38*bulk,0.22,8), iron, 0,1.74,0);              // gorget / upper plate band

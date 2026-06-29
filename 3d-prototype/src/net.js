@@ -76,6 +76,12 @@ function handleServer(m){
     case 'active':  emit('active', m); break;   // peer active-item use → host applies it
     case 'host':    emit('host', m); break;   // authority migrated to a new host mid-match
     case 'ping':    emit('ping', m.d); break;
+    // --- social layer (friends + chat) ---
+    case 'friends':      emit('friends', { friends: m.friends||[], requests: m.requests||[] }); break;
+    case 'chat':         emit('chat', { with: m.with, from: m.from, fromName: m.fromName, text: m.text, ts: m.ts }); break;
+    case 'chat_history': emit('chathistory', { with: m.with, msgs: m.msgs||[] }); break;
+    case 'finfo':        emit('finfo', m.msg); break;
+    case 'ferror':       emit('ferror', m.msg); break;
   }
 }
 const sendWs = msg => { if (ws && ws.readyState === 1) ws.send(JSON.stringify(msg)); };
@@ -108,8 +114,8 @@ function seedMockGames(){ _games = [
 // ---------- lobby / room ----------
 const BOT_NAMES = ['Korgath','Sable','Aelryn','Vex','Mira','Thorne','Lyra','Drak'];
 const pick = a => a[(Math.random()*a.length)|0];
-function buildLocalRoom(map, asHost){
-  const cap = 6, per = cap/2, slots = [];
+function buildLocalRoom(map, asHost, size){
+  const per = (size===5 ? 5 : 3), cap = per*2, slots = [];   // 5v5 (10 slots) or 3v3 (6 slots)
   for (let i=0;i<cap;i++) slots.push({ id:'bot'+i, team:i<per?'A':'B', bot:true, ready:true,
     name:BOT_NAMES[i%BOT_NAMES.length], race:pick(RACE_PICKS), hero:pick(HERO_PICKS), ult:pick(ULTIMATE_PICKS) });
   const me = slots[0]; me.bot=false; me.ready=false; me.isMe=true; me.isHost=asHost; me.name=currentName();
@@ -118,8 +124,8 @@ function buildLocalRoom(map, asHost){
   emit('room', room);
 }
 const liveWs = () => transport === 'ws' && sessioned;   // a real, authenticated server session
-export function createRoom(map='Rift Clash'){ if (liveWs()){ sendWs({ t:'create', map, mode:'moba' }); return; } buildLocalRoom(map, true); }
-export function joinRoom(id){ if (liveWs()){ sendWs({ t:'join', id }); return; } buildLocalRoom('Rift Clash', false); }
+export function createRoom(map='Rift Clash', size=5){ if (liveWs()){ sendWs({ t:'create', map, mode:'moba', size }); return; } buildLocalRoom(map, true, size); }
+export function joinRoom(id){ if (liveWs()){ sendWs({ t:'join', id }); return; } buildLocalRoom('Rift Clash', false, 5); }
 export const joinGame = joinRoom, createGame = createRoom;
 export function autoConnect(){ const open=_games.filter(g=>g.players<g.cap).sort((a,b)=>b.players-a.players)[0]; return open?joinRoom(open.id):createRoom(); }
 export function setMyPick(p){ if (liveWs() && room && !room.local){ sendWs({ t:'pick', ...p }); return; }
@@ -155,3 +161,15 @@ export const sendBuyback = d => sendWs({ t:'buyback', d }); // peer buyback requ
 export const sendBuy = d => sendWs({ t:'buy', d });         // peer shop purchase → host (authoritative gold + items)
 export const sendActive = d => sendWs({ t:'active', d });   // peer active-item use → host (applies it authoritatively, e.g. Smoke/potion/blink)
 export const myClientId = () => netState.playerId;
+
+// ---------- social layer (friends + chat) — online only ----------
+// All friend/chat actions go straight to the server (no local mock); they no-op offline. Subscribe via
+// on('friends'|'chat'|'chathistory'|'finfo'|'ferror', fn) to receive pushes.
+export const socialAvailable = () => transport === 'ws';
+export function refreshFriends(){ if (liveWs()) sendWs({ t: 'friends' }); }
+export function addFriend(name){ if (liveWs()) sendWs({ t: 'friend_add', name }); }
+export function acceptFriend(email){ if (liveWs()) sendWs({ t: 'friend_accept', email }); }
+export function declineFriend(email){ if (liveWs()) sendWs({ t: 'friend_decline', email }); }
+export function removeFriend(email){ if (liveWs()) sendWs({ t: 'friend_remove', email }); }
+export function sendChat(to, text){ if (liveWs()) sendWs({ t: 'chat', to, text }); }
+export function loadChat(withEmail){ if (liveWs()) sendWs({ t: 'chat_history', with: withEmail }); }
