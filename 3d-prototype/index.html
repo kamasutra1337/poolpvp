@@ -479,6 +479,65 @@
   @keyframes auShine{0%,62%{left:-60%}82%,100%{left:135%}}
   .au-note{text-align:center;color:var(--muted);font-size:10.5px;margin-top:14px;line-height:1.5}
 
+  /* ===== nickname / retro-TV entry ===== */
+  #nick{position:fixed;inset:0;z-index:30;display:none;flex-direction:column;align-items:center;justify-content:center;gap:26px;
+    padding:26px;box-sizing:border-box;overflow:auto;
+    background:radial-gradient(120% 120% at 50% 22%,#161d29 0%,#0a0d14 58%,#04050a 100%)}
+  #nick.show{display:flex}
+  #nick::after{content:"";position:absolute;inset:0;pointer-events:none;z-index:0;opacity:.28;mix-blend-mode:multiply;
+    background:repeating-linear-gradient(0deg,transparent 0 2px,rgba(0,0,0,.5) 2px 3px)}
+  .tv{position:relative;z-index:1;width:min(540px,92vw);aspect-ratio:4/3;border-radius:34px/28px;box-sizing:border-box;
+    padding:26px 104px 30px 30px;border:1px solid rgba(0,0,0,.55);
+    background:linear-gradient(158deg,#4a3b2c 0%,#2c2118 55%,#180f08 100%);
+    box-shadow:0 34px 70px rgba(0,0,0,.6), inset 0 3px 4px rgba(255,255,255,.09), inset 0 -10px 24px rgba(0,0,0,.6)}
+  .tv-screen{position:relative;width:100%;height:100%;border-radius:22px/26px;overflow:hidden;
+    display:flex;align-items:center;justify-content:center;
+    background:radial-gradient(120% 120% at 50% 42%,#0c2b2a 0%,#04100f 68%,#010604 100%);
+    box-shadow:inset 0 0 46px rgba(0,0,0,.92), inset 0 0 8px rgba(120,255,220,.18);
+    animation:tvFlicker 5.5s steps(1) infinite}
+  @keyframes tvFlicker{0%,96%,100%{filter:brightness(1)}97%{filter:brightness(1.14)}98%{filter:brightness(.9)}}
+  .tv-screen::before{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:3;
+    background:radial-gradient(78% 52% at 30% 16%,rgba(255,255,255,.16),transparent 60%)}
+  .tv-scan{position:absolute;inset:0;pointer-events:none;z-index:2;opacity:.5;
+    background:repeating-linear-gradient(0deg,rgba(0,0,0,.32) 0 2px,transparent 2px 4px);
+    animation:tvRoll 7s linear infinite}
+  @keyframes tvRoll{to{background-position:0 -420px}}
+  .tv-text{position:relative;z-index:2;display:flex;align-items:center;gap:.06em;max-width:92%;
+    font-family:'Arial Black',Impact,system-ui,sans-serif;font-weight:900;text-transform:uppercase;
+    font-size:clamp(30px,9.5vw,66px);letter-spacing:5px;line-height:1.02;text-align:center}
+  .tv-line{word-break:break-word;
+    background:linear-gradient(90deg,#ff3b3b,#ff9a1f,#ffe814,#3bff5a,#22d3ff,#7a5cff,#ff5cf0,#ff3b3b);
+    background-size:220% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;
+    -webkit-text-fill-color:transparent;filter:drop-shadow(0 0 12px rgba(120,255,220,.4));
+    animation:tvRainbow 3s linear infinite}
+  .tv-text.empty .tv-line{opacity:.26}
+  @keyframes tvRainbow{to{background-position:220% 0}}
+  .tv-caret{color:#9dffe6;-webkit-text-fill-color:#9dffe6;text-shadow:0 0 10px rgba(120,255,220,.7);
+    animation:tvBlink 1.05s steps(1) infinite}
+  @keyframes tvBlink{0%,50%{opacity:1}51%,100%{opacity:0}}
+  .tv-side{position:absolute;top:28px;right:26px;bottom:28px;width:60px;display:flex;flex-direction:column;align-items:center;gap:16px}
+  .tv-brand{font-size:9px;letter-spacing:2px;color:#c9b48a;text-align:center;font-weight:800;text-shadow:0 1px 1px #000}
+  .tv-knob{position:relative;width:38px;height:38px;border-radius:50%;border:1px solid #000;
+    background:radial-gradient(circle at 34% 30%,#7a6349,#241a12);
+    box-shadow:inset 0 2px 3px rgba(255,255,255,.2),0 3px 5px rgba(0,0,0,.55)}
+  .tv-knob::after{content:"";position:absolute;left:50%;top:5px;width:3px;height:11px;border-radius:2px;background:#efe2c4;transform:translateX(-50%)}
+  .tv-grille{margin-top:6px;width:44px;height:52px;border-radius:6px;background:
+    repeating-linear-gradient(0deg,#120c07 0 3px,#3a2c1e 3px 6px);box-shadow:inset 0 0 6px rgba(0,0,0,.6)}
+  .nick-panel{position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;gap:14px;width:min(540px,92vw)}
+  #nick-label{color:#cbb98a;letter-spacing:3px;text-transform:uppercase;font-size:12px}
+  #nick-input{width:100%;box-sizing:border-box;text-align:center;text-transform:uppercase;
+    padding:15px 16px;border-radius:13px;background:rgba(10,14,22,.9);border:1px solid rgba(231,198,106,.4);
+    color:#fff;font-size:19px;letter-spacing:4px;font-weight:800;outline:none}
+  #nick-input::placeholder{letter-spacing:2px;color:#5c667a;text-transform:none;font-weight:600}
+  #nick-input:focus{border-color:var(--gold);box-shadow:0 0 0 3px rgba(231,198,106,.18)}
+  .nick-go{cursor:pointer;padding:14px 46px;border-radius:13px;font-weight:900;letter-spacing:2px;font-size:15px;
+    color:#1a1206;border:1px solid rgba(231,198,106,.75);background:linear-gradient(180deg,#f2dc8e,#caa53f);
+    box-shadow:0 10px 24px rgba(0,0,0,.45);transition:transform .12s,filter .2s}
+  .nick-go:hover{filter:brightness(1.1);transform:translateY(-1px)} .nick-go:active{transform:translateY(0)}
+  .nick-go.shake{animation:nickShake .36s}
+  @keyframes nickShake{0%,100%{transform:translateX(0)}20%,60%{transform:translateX(-7px)}40%,80%{transform:translateX(7px)}}
+  @media (max-width:520px){ .tv{padding:20px 78px 24px 20px} .tv-side{width:46px;right:18px} .tv-knob{width:30px;height:30px} .tv-grille{width:34px} }
+
   #menu{position:fixed;inset:0;z-index:16;display:none;flex-direction:column;background:radial-gradient(120% 90% at 50% 10%,#16213a,#080b12 70%)}
   #menu.show{display:flex}
   .mn-top{display:flex;align-items:center;gap:14px;padding:14px 18px}
@@ -704,6 +763,27 @@
     <div id="au-err" class="au-err"></div>
     <div id="au-submit" class="au-btn">Sign in</div>
     <div class="au-note">No email confirmation needed while registration is open.</div>
+  </div>
+</div>
+
+<!-- ===== NICKNAME: retro-TV entry (rainbow letters inside an old TV) ===== -->
+<div id="nick">
+  <div class="tv">
+    <div class="tv-screen">
+      <div class="tv-scan"></div>
+      <div id="tv-text" class="tv-text empty"><span id="tv-line" class="tv-line">PLAYER</span><span class="tv-caret">▮</span></div>
+    </div>
+    <div class="tv-side">
+      <div class="tv-brand">POOL-TRON</div>
+      <div class="tv-knob"></div>
+      <div class="tv-knob"></div>
+      <div class="tv-grille"></div>
+    </div>
+  </div>
+  <div class="nick-panel">
+    <label id="nick-label" for="nick-input">Enter your nickname</label>
+    <input id="nick-input" maxlength="16" placeholder="type here…" autocomplete="off" spellcheck="false">
+    <button id="nick-go" class="nick-go">ENTER ▸</button>
   </div>
 </div>
 

@@ -17,6 +17,9 @@ export function toggleLang(){ setLang(SUPPORTED[(SUPPORTED.indexOf(lang)+1) % SU
 
 // English source string -> Russian
 const RU = {
+  // ---- nickname / retro-TV entry ----
+  'ENTER YOUR NICKNAME':'ВВЕДИ СВОЙ НИК','type here…':'печатай тут…','PLAYER':'ИГРОК','ENTER':'ВОЙТИ',
+  'At least 2 characters':'Минимум 2 символа',
   // ---- generic HUD / commands ----
   'Selection':'Выбор', 'Left-drag to box-select · right-click to move':'Рамка — выделение · ПКМ — движение',
   'units':'юнитов','Group selected':'Группа выделена', 'enemy':'враг','queue':'очередь','building':'строится',
@@ -89,6 +92,9 @@ const RU = {
 
 // English source string -> Armenian (Հայերեն)
 const HY = {
+  // ---- nickname / retro-TV entry ----
+  'ENTER YOUR NICKNAME':'ՄՈՒՏՔԱԳՐԻՐ ՄԱԿԱՆՈՒՆԴ','type here…':'գրիր այստեղ…','PLAYER':'ԽԱՂԱՑՈՂ','ENTER':'ՄՈՒՏՔ',
+  'At least 2 characters':'Առնվազն 2 նիշ',
   'Selection':'Ընտրություն','Left-drag to box-select · right-click to move':'Ձախ քաշ՝ ընտրել · աջ սեղմ՝ շարժվել',
   'units':'միավոր','Group selected':'Խումբն ընտրված է','enemy':'թշնամի','queue':'հերթ','building':'կառուցվում է',
   'Train':'Մարզել','Build':'Կառուցել','Repair':'Վերանորոգել','Sell':'Վաճառել','refund':'վերադարձ','send worker':'ուղարկել բանվոր',
@@ -151,6 +157,9 @@ const HY = {
 
 // English source string -> Turkish (Türkçe)
 const TR = {
+  // ---- nickname / retro-TV entry ----
+  'ENTER YOUR NICKNAME':'TAKMA ADINI GİR','type here…':'buraya yaz…','PLAYER':'OYUNCU','ENTER':'GİRİŞ',
+  'At least 2 characters':'En az 2 karakter',
   'Selection':'Seçim','Left-drag to box-select · right-click to move':'Sol sürükle: seç · sağ tık: hareket',
   'units':'birim','Group selected':'Grup seçildi','enemy':'düşman','queue':'sıra','building':'inşa ediliyor',
   'Train':'Eğit','Build':'İnşa et','Repair':'Onar','Sell':'Sat','refund':'iade','send worker':'işçi gönder',

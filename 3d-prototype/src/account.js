@@ -32,3 +32,11 @@ export function setSession(user){ if (user && user.email!==undefined) save(SESSI
 // stored credentials for the logged-in user (used to re-establish a server session when going online)
 export function credentials(){ const s = load(SESSION); const u = s && users()[s.email]; return u ? { email:u.email, pass:u.pass, name:u.name } : (s ? { email:s.email||'', pass:'', name:s.name } : null); }
 export function logout(){ try { localStorage.removeItem(SESSION); } catch(e){} }
+// rename the current player (chosen on the nickname screen). Updates the live session and,
+// if this email is a registered local user, its stored record too. No-op when logged out.
+export function rename(name){
+  name = (name||'').trim().slice(0,16); if (!name) return;
+  const s = load(SESSION); if (!s) return;
+  s.name = name; save(SESSION, s);
+  const all = users(); if (s.email && all[s.email]){ all[s.email].name = name; save(USERS, all); }
+}

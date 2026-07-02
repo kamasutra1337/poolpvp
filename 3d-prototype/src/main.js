@@ -1149,8 +1149,44 @@ function showBriefing(def){
 
 // ============ ACCOUNT → MENU → LOBBY → ROOM → MATCH ============
 const $id = id => document.getElementById(id);
-const hideScreens = () => { stopTips(); ['auth','menu','lobby','room','heropick','friends'].forEach(s => { const e=$id(s); if (e){ e.style.display='none'; e.classList.remove('show'); } }); };
+const hideScreens = () => { stopTips(); ['nick','auth','menu','lobby','room','heropick','friends'].forEach(s => { const e=$id(s); if (e){ e.style.display='none'; e.classList.remove('show'); } }); };
 let online = false;
+
+// ---- NICKNAME (retro-TV entry) ----
+let _nickWired = false;
+function paintNick(v){
+  const wrap = $id('tv-text'), line = $id('tv-line'); if (!wrap || !line) return;
+  if (v){ line.textContent = v; wrap.classList.remove('empty'); }
+  else  { line.textContent = ''; wrap.classList.add('empty'); }   // empty TV — just the blinking caret, no ghost text
+}
+function translateNick(){
+  const lb=$id('nick-label'); if (lb) lb.textContent = t('ENTER YOUR NICKNAME');
+  const ip=$id('nick-input'); if (ip) ip.placeholder = t('type here…');
+  const go=$id('nick-go'); if (go) go.textContent = t('ENTER') + ' ▸';
+}
+function confirmNick(){
+  const ip = $id('nick-input'); if (!ip) return;
+  const v = (ip.value||'').replace(/\s+/g,' ').trim().slice(0,16);
+  if (v.length < 2){ const go=$id('nick-go'); if (go){ go.classList.remove('shake'); void go.offsetWidth; go.classList.add('shake'); } ip.focus(); return; }
+  try { localStorage.setItem('so_nick', v); } catch(e){}
+  net.setName(v); account.rename(v);                 // persist as the player's display name
+  const rn = $id('au-name'); if (rn) rn.value = v;    // prefill the register form too
+  if (account.isLoggedIn()) showMenu(); else showAuth();
+}
+function showNick(){
+  hideScreens(); const n=$id('nick'); if (!n){ if (account.isLoggedIn()) showMenu(); else showAuth(); return; }
+  const ip = $id('nick-input');
+  if (!_nickWired){ _nickWired = true;
+    ip.addEventListener('input', () => paintNick(ip.value.replace(/\s+/g,' ').trim()));
+    ip.addEventListener('keydown', e => { if (e.key === 'Enter'){ e.preventDefault(); confirmNick(); } });
+    $id('nick-go').onclick = confirmNick;
+  }
+  ip.value = '';            // always start blank so the player types their nick from scratch
+  paintNick('');
+  translateNick();
+  n.classList.add('show'); n.style.display='flex';
+  setTimeout(() => { try { ip.focus(); ip.select(); } catch(e){} }, 60);
+}
 
 // ---- AUTH ----
 let _authWired = false, _authTab = 'login';
@@ -1696,8 +1732,8 @@ if (_params.get('leapdiag')){                     // ?leapdiag → force a Warde
     else if (_mp==='room'){ online=true; showLobby(); net.createRoom('Rift Clash'); }
     else showMenu();
   } else if (_params.get('pick')){ if (!account.isLoggedIn()) account.register('tester@strategy.online','1234','Tester'); showHeroPick(); }   // ?pick=1 → jump to the mode/hero screen (debug/screenshots)
-  else if (account.isLoggedIn()) showMenu();       // returning player → straight to the menu
-  else showAuth();                                 // new session → register / sign in first
+  else if (_params.get('nick')==='0'){ if (account.isLoggedIn()) showMenu(); else showAuth(); }   // ?nick=0 → skip the retro-TV nickname screen (debug)
+  else showNick();                                 // at launch: pick a nickname on the retro TV, then auth/menu
   checkForUpdate(!!_params.get('update'));         // on entry: compare baked version vs server → offer ОБНОВИТЬ (?update=1 forces it)
 }
 
